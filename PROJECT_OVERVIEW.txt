@@ -1,0 +1,263 @@
+AI CAREER LEARNING & READINESS PLATFORM Project Overview
+=====================================
+
+1.  PROJECT SUMMARY
+
+An AI-powered learning and career-preparation platform for engineering
+students and fresh graduates.
+
+The platform acts as a personal AI teacher and learning companion. It
+helps students understand their current technical abilities, learn
+concepts step by step, practise what they learn, track their progress,
+and prepare for software engineering interviews.
+
+The initial target is students preparing for Backend Engineer roles. The
+design should allow us to add SDE, Full Stack, and other technical
+career tracks later.
+
+Core cycle:
+
+ASSESS -> PLAN -> LEARN -> PRACTISE -> EVALUATE -> ADAPT
+
+The platform should continuously adapt to the learner using evidence
+from their actual performance.
+
+2.  THE PROBLEM
+
+Many students preparing for placements rely on disconnected resources: -
+Roadmaps that are the same for everyone. - YouTube videos and
+documentation without guided learning. - Practice questions that do not
+account for their current ability. - Generic mock interviews. - Study
+plans that are difficult to maintain. - Little feedback about whether
+they have genuinely understood a concept.
+
+A student may spend hours studying but still not know what they
+understand, what they are weak at, or what they should study next.
+
+3.  OUR SOLUTION
+
+Build one platform that connects learning, practice, evaluation,
+planning, and interview preparation.
+
+The platform should: - Assess the student’s current knowledge. -
+Maintain a skill profile backed by assessment evidence. - Create a
+manageable personalized learning plan. - Teach concepts through an AI
+tutor. - Generate exercises and evaluate responses. - Track progress and
+identify knowledge gaps. - Recommend the next useful learning
+activity. - Help students stay consistent through reminders and positive
+reinforcement.
+
+It should be more than a chatbot or a static roadmap generator.
+
+4.  TARGET USERS AND INITIAL SCOPE
+
+Primary users: - Engineering students preparing for internships and
+placements. - Fresh graduates preparing for entry-level software
+engineering roles.
+
+Initial learning track: - Backend Engineer.
+
+Possible future tracks: - Software Development Engineer. - Full Stack
+Engineer. - AI/ML Engineer and other technical roles.
+
+We will start with one track so that the learning content, assessments,
+and evaluation can be made useful and reliable before expanding.
+
+5.  CORE PRODUCT MODULES
+
+A. INITIAL ASSESSMENT AND STUDENT INTELLIGENCE - Conduct a baseline
+assessment. - Track skills across backend engineering topics. - Store
+assessment results and evidence. - Identify strengths and knowledge
+gaps. - Update the learner profile as new evidence is collected.
+
+Important: Skill estimates should be based on actual answers, exercises,
+and performance. We should not let an LLM invent arbitrary skill scores.
+
+B. AI TEACHING ENGINE - Explain concepts in small, understandable
+steps. - Adjust explanations to the learner’s demonstrated level. -
+Provide examples and practical exercises. - Answer follow-up doubts. -
+Ask questions to check understanding.
+
+C. ASSESSMENT AND PRACTICE ENGINE - Topic-based quizzes. - Short
+technical explanations. - Coding and practical exercises. - Rubric-based
+evaluation. - Progress history and revision of weak topics.
+
+D. PERSONALIZED STUDY PLANNER - Create daily and weekly study plans. -
+Track completed, pending, and missed tasks. - Recommend what to study
+next. - Adapt future tasks when the learner falls behind. - Ask before
+making significant changes to the schedule.
+
+E. REMINDERS AND MOTIVATION - Remind learners about planned sessions. -
+Notify them about unfinished tasks at appropriate times. - Let learners
+configure reminder preferences. - Offer optional break-time activities
+such as quick CS quizzes, tech facts, brain teasers, or small coding
+challenges. - Celebrate meaningful milestones and progress.
+
+These features should remain lightweight. No complex gamification
+system, reward economy, or unnecessary AI agents.
+
+F. INTERVIEW PREPARATION - Generate questions based on studied topics
+and skill gaps. - Conduct text-based AI mock interviews. - Ask
+project-related technical questions. - Provide structured feedback using
+clear rubrics.
+
+G. LEARNING RESOURCES AND RETRIEVAL - Recommend relevant documentation,
+articles, and selected videos. - Retrieve useful learning material when
+answering questions. - Ground explanations in trusted resources where
+possible.
+
+6.  EXAMPLE STUDENT JOURNEY
+
+7.  A student registers and selects Backend Engineer preparation.
+
+8.  The platform conducts a baseline assessment.
+
+9.  It creates an initial skill profile.
+
+10. It generates a manageable study plan.
+
+11. The student opens a topic and learns with the AI tutor.
+
+12. The student completes an exercise or quiz.
+
+13. The platform evaluates the response and records the evidence.
+
+14. The skill profile and progress are updated.
+
+15. The planner recommends the next activity.
+
+16. Reminders help the student return to planned work.
+
+17. The student can take optional short activities during breaks.
+
+18. As preparation progresses, the student practises through mock
+    interviews.
+
+19. PROPOSED TECHNOLOGY STACK
+
+Frontend: - React - Vite
+
+Backend: - Python - FastAPI
+
+Initial database: - SQLite
+
+Local AI: - Ollama - Qwen 2.5 1.5B as the initial model to test
+
+Retrieval: - Sentence Transformers: all-MiniLM-L6-v2 - FAISS CPU
+
+Scheduling: - APScheduler or a simple Python scheduled worker
+
+Testing: - Pytest
+
+Version control: - Git - GitHub
+
+Possible later additions: - PostgreSQL for a more deployment-oriented
+database setup. - Redis for caching and distributed background jobs. -
+LangGraph for complex stateful AI workflows. - Langfuse for LLM tracing
+and observability. - Docker for reproducible environments. - CI/CD for
+automated testing and releases.
+
+We will not install every technology at the beginning. We will add tools
+only when the product requires them.
+
+8.  HIGH-LEVEL ARCHITECTURE
+
+React frontend | v FastAPI backend | +– Authentication and learner
+profiles | +– Study planner and reminder services | +– Assessment and
+evaluation services | +– Student intelligence service | +– AI teaching
+and interview workflows | +– Ollama / local language model +– Embeddings
+and FAISS retrieval | v SQLite database and local learning-resource
+files
+
+Core business rules should remain in normal application code. The LLM
+should handle language-heavy tasks such as explanations and feedback.
+Scoring, permissions, scheduling rules, and validation should be
+controlled by the application wherever possible.
+
+9.  ZERO-COST DEVELOPMENT APPROACH
+
+The first version is intended to be developed and tested locally using
+open-source tools and local model inference.
+
+Development machine constraints: - 8 GB RAM. - No dedicated GPU. - At
+least 20 GB free storage.
+
+We must test the local model’s memory use and response speed before
+adding more services.
+
+Limitations: - Small models are less capable than large hosted models. -
+CPU inference may be slow. - Running many services simultaneously may
+exceed available memory. - Free hosting services have usage limits.
+
+Zero-cost local development is achievable. Unlimited zero-cost
+production hosting and inference should not be assumed.
+
+10. DEVELOPMENT MILESTONES
+
+Milestone 0: Verify local AI feasibility. Install Ollama, test the small
+model, and measure memory and response time.
+
+Milestone 1: Foundation. Set up React, FastAPI, authentication, learner
+profiles, and SQLite.
+
+Milestone 2: Initial assessment. Build baseline questions, scoring, and
+the first skill profile.
+
+Milestone 3: AI teaching prototype. Build topic explanations, follow-up
+questions, and exercises.
+
+Milestone 4: Assessment and progress. Add quizzes, practical exercises,
+evaluation, and evidence-based skill updates.
+
+Milestone 5: Planner and reminders. Add study plans, task completion,
+reminders, and lightweight motivation activities.
+
+Milestone 6: Learning resource retrieval. Add curated resources,
+embeddings, and FAISS-based retrieval.
+
+Milestone 7: Interview preparation. Add text-based mock interviews and
+structured feedback.
+
+Milestone 8: Quality and deployment. Add tests, security checks,
+documentation, observability experiments, and deployment.
+
+Indicative timeline: - Focused MVP: approximately 4-6 weeks. - More
+complete portfolio-ready first release: approximately 10-12 weeks.
+
+Actual duration depends on available development time, implementation
+depth, and local model performance.
+
+11. WHAT MAKES THIS PROJECT VALUABLE
+
+The project should demonstrate: - End-to-end product development. -
+Backend architecture and API design. - Practical local LLM
+integration. - Retrieval-augmented generation. - Evidence-based skill
+assessment. - Adaptive learning workflows. - AI evaluation and
+regression testing. - Security and reliability. - Monitoring and
+deployment practices.
+
+The differentiator is not the number of AI agents or frameworks. It is
+the ability to connect teaching, assessment, and learner progress into a
+useful feedback loop.
+
+12. SCOPE DISCIPLINE
+
+Build first: - One track: Backend Engineer. - Text-based AI tutor. -
+Baseline assessment. - Skill profile backed by evidence. - Quizzes and
+practical exercises. - Personalized study planner. - Basic reminders and
+optional break activities. - Curated resources with retrieval. -
+Text-based mock interviews.
+
+Consider later: - Additional career tracks. - Voice-based learning and
+interviews. - Peer-to-peer interviews and mentor sessions. - Advanced
+agent workflows. - Complex gamification and social features. -
+Production-scale infrastructure.
+
+PROJECT PRINCIPLE
+
+Build a useful learning product first. Add infrastructure and AI
+complexity only when the product needs it.
+
+The goal is to help students become better engineers while demonstrating
+strong product thinking, backend engineering, practical AI integration,
+evaluation, and reliability.
