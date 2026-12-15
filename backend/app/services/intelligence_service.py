@@ -201,6 +201,109 @@ def _state_evidence_units(state: StudentSkillState) -> float:
     return compute_evidence_units([None] * state.graded_questions_count)
 
 
+def _event_tally(event: LearningEvidence) -> tuple[int, int, int]:
+    """Return `(counted, counted correct, mistakes)` for one event.
+
+    Mistakes include repeated questions: getting the same question wrong again is
+    a useful revision hint. Getting one right again is ignored.
+    """
+    if not event.questions:
+        total = event.questions_total if event.affects_proficiency else 0
+        correct = event.questions_correct if event.affects_proficiency else 0
+        return total, correct, total - correct
+    counted = [q for q in event.questions if q.counts_as_evidence]
+    return (
+        len(counted),
+        sum(1 for q in counted if q.is_correct),
+        sum(1 for q in event.questions if q.is_correct is False),
+    )
+
+
+@dataclass(frozen=True)
+class EvidenceScore:
+    """A skill's proficiency and confidence, calculated from evidence events."""
+
+    proficiency_score: float
+    proficiency_band: str
+    confidence_score: float
+    confidence_level: str
+    session_count: int
+    graded_count: int
+    correct_count: int
+    evidence_units: float
+    last_assessed_at: datetime
+
+
+def _score_evidence(
+    events: Sequence[LearningEvidence],
+    now: datetime,
+) -> EvidenceScore | None:
+    """Score one skill's evidence, or return None when nothing counts.
+
+    Question references decide what counts when an event has them. Totals stored
+    on the event are only used for older events without references.
+    """
+    proficiency_events = sorted(
+        (ev for ev in events if ev.evidence_weight > 0 and _event_tally(ev)[0]),
+        key=lambda ev: (_ensure_utc(ev.recorded_at), ev.id),
+    )
+    if not proficiency_events:
+        return None
+
+    # Merge topic-level slices from the same session (source_type + source_id)
+    sessions: dict[tuple, list[LearningEvidence]] = defaultdict(list)
+    for ev in proficiency_events:
+        key = (
+            (ev.source_type, ev.source_id)
+            if ev.source_id is not None
+            else ("event", ev.id)
+        )
+        sessions[key].append(ev)
+
+    graded_count = 0
+    correct_count = 0
+    weighted_sum = 0.0
+    total_weight = 0.0
+    for idx, session_events in enumerate(sessions.values()):
+        tallies = [_event_tally(ev) for ev in session_events]
+        session_total = sum(total for total, _, _ in tallies)
+        session_correct = sum(correct for _, correct, _ in tallies)
+        graded_count += session_total
+        correct_count += session_correct
+
+        steps_from_latest = (len(sessions) - 1) - idx
+        weight = (
+            max(ev.evidence_weight for ev in session_events)
+            * min(session_total, 5)
+            * RECENCY_DECAY_FACTOR**steps_from_latest
+        )
+        weighted_sum += (session_correct / session_total) * 100.0 * weight
+        total_weight += weight
+
+    proficiency_score = round(weighted_sum / total_weight, 2)
+    evidence_units = compute_evidence_units(_counted_difficulties(proficiency_events))
+    last_assessed_at = _ensure_utc(proficiency_events[-1].recorded_at)
+    confidence_score, confidence_level = compute_confidence(
+        session_count=len(sessions),
+        evidence_units=evidence_units,
+        last_assessed_at=last_assessed_at,
+        now=now,
+    )
+    return EvidenceScore(
+        proficiency_score=proficiency_score,
+        proficiency_band=classify_proficiency_band(
+            proficiency_score, graded_count, evidence_units
+        ),
+        confidence_score=confidence_score,
+        confidence_level=confidence_level,
+        session_count=len(sessions),
+        graded_count=graded_count,
+        correct_count=correct_count,
+        evidence_units=evidence_units,
+        last_assessed_at=last_assessed_at,
+    )
+
+
 def recompute_student_skill_state(
     db: Session,
     user_id: int,
@@ -239,13 +342,8 @@ def recompute_student_skill_state(
         else None
     )
 
-    proficiency_events = [
-        ev
-        for ev in all_events
-        if ev.affects_proficiency and ev.questions_total > 0 and ev.evidence_weight > 0
-    ]
-
-    if not proficiency_events:
+    score = _score_evidence(all_events, ref_now)
+    if score is None:
         state.proficiency_score = None
         state.proficiency_band = "untested"
         state.confidence_score = 0.0
@@ -260,74 +358,15 @@ def recompute_student_skill_state(
         db.flush()
         return state
 
-    # Merge topic-level slices from the same session (source_type + source_id)
-    sessions_map: dict[tuple, list[LearningEvidence]] = defaultdict(list)
-    session_order: list[tuple] = []
-    for ev in proficiency_events:
-        key = (
-            (ev.source_type, ev.source_id)
-            if ev.source_id is not None
-            else ("event", ev.id)
-        )
-        if key not in sessions_map:
-            session_order.append(key)
-        sessions_map[key].append(ev)
-
-    session_summaries: list[tuple[float, float, int]] = []
-    total_graded = 0
-    total_correct = 0
-
-    for key in session_order:
-        ev_group = sessions_map[key]
-        s_total = sum(ev.questions_total for ev in ev_group)
-        s_correct = sum(ev.questions_correct for ev in ev_group)
-        total_graded += s_total
-        total_correct += s_correct
-
-        if all(ev.score_percentage is not None for ev in ev_group):
-            s_score = (
-                sum((ev.score_percentage or 0.0) * ev.questions_total for ev in ev_group)
-                / s_total
-            )
-        else:
-            s_score = (s_correct / s_total) * 100.0
-
-        s_weight = max(ev.evidence_weight for ev in ev_group)
-        session_summaries.append((s_score, s_weight, s_total))
-
-    num_sessions = len(session_summaries)
-    weighted_sum = 0.0
-    total_weight = 0.0
-    for idx, (s_score, base_weight, s_total) in enumerate(session_summaries):
-        steps_from_latest = (num_sessions - 1) - idx
-        recency_factor = RECENCY_DECAY_FACTOR ** steps_from_latest
-        volume_weight = min(s_total, 5)
-        combined_weight = base_weight * volume_weight * recency_factor
-        weighted_sum += s_score * combined_weight
-        total_weight += combined_weight
-
-    proficiency_score = round(weighted_sum / total_weight, 2)
-    evidence_units = compute_evidence_units(_counted_difficulties(proficiency_events))
-    proficiency_band = classify_proficiency_band(
-        proficiency_score, total_graded, evidence_units
-    )
-    last_assessed_at = max(_ensure_utc(ev.recorded_at) for ev in proficiency_events)
-    confidence_score, confidence_level = compute_confidence(
-        session_count=num_sessions,
-        evidence_units=evidence_units,
-        last_assessed_at=last_assessed_at,
-        now=ref_now,
-    )
-
-    state.proficiency_score = proficiency_score
-    state.proficiency_band = proficiency_band
-    state.confidence_score = confidence_score
-    state.confidence_level = confidence_level
-    state.evidence_count = num_sessions
-    state.graded_questions_count = total_graded
-    state.correct_questions_count = total_correct
-    state.evidence_units = evidence_units
-    state.last_assessed_at = last_assessed_at
+    state.proficiency_score = score.proficiency_score
+    state.proficiency_band = score.proficiency_band
+    state.confidence_score = score.confidence_score
+    state.confidence_level = score.confidence_level
+    state.evidence_count = score.session_count
+    state.graded_questions_count = score.graded_count
+    state.correct_questions_count = score.correct_count
+    state.evidence_units = score.evidence_units
+    state.last_assessed_at = score.last_assessed_at
     state.last_activity_at = last_activity_at
     state.updated_at = ref_now
     db.flush()
@@ -737,24 +776,6 @@ def backfill_intelligence_from_assessments(db: Session) -> int:
     return synced_count
 
 
-def _topic_tally(event: LearningEvidence) -> tuple[int, int, int]:
-    """Return `(counted, counted correct, mistakes)` for one event.
-
-    Mistakes include repeated questions: getting the same question wrong again is
-    a useful revision hint. Getting one right again is ignored.
-    """
-    if not event.questions:
-        total = event.questions_total if event.affects_proficiency else 0
-        correct = event.questions_correct if event.affects_proficiency else 0
-        return total, correct, total - correct
-    counted = [q for q in event.questions if q.counts_as_evidence]
-    return (
-        len(counted),
-        sum(1 for q in counted if q.is_correct),
-        sum(1 for q in event.questions if q.is_correct is False),
-    )
-
-
 def _aggregate_topic_evidence(
     db: Session,
     user_id: int,
@@ -781,7 +802,7 @@ def _aggregate_topic_evidence(
 
     grouped: dict[tuple[int, int], list[LearningEvidence]] = defaultdict(list)
     for ev in events:
-        counted, _, mistakes = _topic_tally(ev)
+        counted, _, mistakes = _event_tally(ev)
         if ev.topic is not None and (counted or mistakes):
             grouped[(ev.skill_id, ev.topic_id)].append(ev)
 
@@ -805,7 +826,7 @@ def _aggregate_topic_evidence(
                     "mistakes": 0,
                     "recorded_at": _ensure_utc(ev.recorded_at),
                 }
-            counted, correct, mistakes = _topic_tally(ev)
+            counted, correct, mistakes = _event_tally(ev)
             session_buckets[key]["total"] += counted
             session_buckets[key]["correct"] += correct
             session_buckets[key]["mistakes"] += mistakes
@@ -1070,6 +1091,78 @@ def get_student_skills_intelligence(
     return {"summary": summary, "skills": items}
 
 
+def _serialize_history(
+    db: Session,
+    user_id: int,
+    rows: Sequence[SkillProgressHistory],
+) -> list[dict]:
+    """Describe progress entries under the current rules.
+
+    Stored entries keep the values of their time, including bands the current
+    rules would not give. Each is replayed from the evidence recorded up to it,
+    and entries that added no new evidence are left out. An entry whose evidence
+    is missing is shown as stored.
+    """
+    events_by_skill: dict[int, list[LearningEvidence]] = defaultdict(list)
+    for ev in (
+        db.query(LearningEvidence)
+        .options(selectinload(LearningEvidence.questions))
+        .filter(
+            LearningEvidence.user_id == user_id,
+            LearningEvidence.skill_id.in_({row.skill_id for row in rows}),
+        )
+        .order_by(LearningEvidence.id)
+    ):
+        events_by_skill[ev.skill_id].append(ev)
+
+    history: list[dict] = []
+    for row in rows:
+        previous_score, previous_band = row.previous_score, row.previous_band
+        new_score, new_band = row.new_score, row.new_band
+        confidence_after = row.confidence_after
+
+        events = events_by_skill[row.skill_id]
+        source_events = [
+            ev
+            for ev in events
+            if (ev.source_type, ev.source_id) == (row.source_type, row.source_id)
+        ]
+        if source_events:
+            if not any(_event_tally(ev)[0] for ev in source_events):
+                continue
+            first_id, last_id = source_events[0].id, source_events[-1].id
+            recorded_at = _ensure_utc(row.recorded_at)
+            before = _score_evidence(
+                [ev for ev in events if ev.id < first_id], recorded_at
+            )
+            after = _score_evidence(
+                [ev for ev in events if ev.id <= last_id], recorded_at
+            )
+            previous_score = before.proficiency_score if before else None
+            previous_band = before.proficiency_band if before else "untested"
+            if after is not None:
+                new_score, new_band = after.proficiency_score, after.proficiency_band
+                confidence_after = after.confidence_score
+
+        history.append(
+            {
+                "id": row.id,
+                "skill_id": row.skill_id,
+                "skill_name": row.skill.name,
+                "source_type": row.source_type,
+                "source_id": row.source_id,
+                "previous_score": _visible_score(previous_score, previous_band),
+                "new_score": _visible_score(new_score, new_band),
+                "previous_band": previous_band,
+                "new_band": new_band,
+                "confidence_after": confidence_after,
+                "summary_reason": row.summary_reason,
+                "recorded_at": _ensure_utc(row.recorded_at),
+            }
+        )
+    return history
+
+
 def get_student_skill_detail(
     db: Session,
     user_id: int,
@@ -1153,23 +1246,7 @@ def get_student_skill_detail(
             }
             for ev in evidence_rows
         ],
-        "progress_history": [
-            {
-                "id": h.id,
-                "skill_id": h.skill_id,
-                "skill_name": skill.name,
-                "source_type": h.source_type,
-                "source_id": h.source_id,
-                "previous_score": _visible_score(h.previous_score, h.previous_band),
-                "new_score": _visible_score(h.new_score, h.new_band),
-                "previous_band": h.previous_band,
-                "new_band": h.new_band,
-                "confidence_after": h.confidence_after,
-                "summary_reason": h.summary_reason,
-                "recorded_at": _ensure_utc(h.recorded_at),
-            }
-            for h in history_rows
-        ],
+        "progress_history": _serialize_history(db, user_id, history_rows),
     }
 
 
@@ -1206,23 +1283,7 @@ def get_student_progress_history(
 
     return {
         "summary": overview["summary"],
-        "history": [
-            {
-                "id": row.id,
-                "skill_id": row.skill_id,
-                "skill_name": row.skill.name,
-                "source_type": row.source_type,
-                "source_id": row.source_id,
-                "previous_score": _visible_score(row.previous_score, row.previous_band),
-                "new_score": _visible_score(row.new_score, row.new_band),
-                "previous_band": row.previous_band,
-                "new_band": row.new_band,
-                "confidence_after": row.confidence_after,
-                "summary_reason": row.summary_reason,
-                "recorded_at": _ensure_utc(row.recorded_at),
-            }
-            for row in rows
-        ],
+        "history": _serialize_history(db, user_id, rows),
     }
 
 
