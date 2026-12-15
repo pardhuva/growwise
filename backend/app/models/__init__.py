@@ -15,6 +15,7 @@ from app.models.catalog import (
 )
 from app.models.intelligence import (
     LearningEvidence,
+    LearningEvidenceQuestion,
     SkillProgressHistory,
     StudentSkillState,
 )
@@ -37,5 +38,6 @@ __all__ = [
     "SkillAssessmentResult",
     "StudentSkillState",
     "LearningEvidence",
+    "LearningEvidenceQuestion",
     "SkillProgressHistory",
 ]

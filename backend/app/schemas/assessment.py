@@ -101,8 +101,13 @@ class SkillResultResponse(BaseModel):
     skill_scope: str
     total_questions: int
     correct_count: int
-    score_percentage: float
+    # The counts above describe the attempt. The percentage and band use only the
+    # new, answered questions; None when there are too few to support one.
+    score_percentage: float | None = None
+    evidence_questions_count: int
+    evidence_correct_count: int
     proficiency_band: str
+    is_provisional: bool
     is_gap: bool
 
 
@@ -129,6 +134,7 @@ class SkillGapReportResponse(BaseModel):
     moderate_skills: list[str]
     developing_skills: list[str]
     gap_skills: list[str]
+    insufficient_evidence_skills: list[str]
     untested_skills: list[str]
     recommended_next_steps: list[str]
 

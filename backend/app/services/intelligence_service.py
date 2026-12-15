@@ -1,18 +1,36 @@
 from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.assessment import Assessment, AssessmentQuestion, StudentAnswer
-from app.models.catalog import Skill, Topic
+from app.models.catalog import Question, Skill
 from app.models.intelligence import (
     LearningEvidence,
+    LearningEvidenceQuestion,
     SkillProgressHistory,
     StudentSkillState,
 )
 from app.models.student_profile import StudentProfile
+from app.models.user import User
 from app.services.catalog_service import get_resolved_skills_for_path
+from app.services.scoring import (
+    DEFAULT_POLICY,
+    INSUFFICIENT_EVIDENCE,
+    classify_proficiency_band,
+    compute_confidence,
+    compute_evidence_units,
+    compute_freshness_status,
+    ensure_utc as _ensure_utc,
+    has_band,
+    is_provisional,
+)
+
+BASELINE_ASSESSMENT = "baseline_assessment"
 
 SOURCE_BASE_WEIGHTS: dict[str, float] = {
     "baseline_assessment": 1.0,
@@ -32,81 +50,153 @@ class InvalidEvidenceError(ValueError):
     """Raised when learning evidence violates count or proficiency invariants."""
 
 
-def _ensure_utc(dt: datetime | None) -> datetime | None:
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+@dataclass(frozen=True)
+class AnsweredQuestion:
+    """One answer reported by a tutor, practice or interview feature.
 
-
-def classify_proficiency_band(score_percentage: float | None) -> str:
-    """Classify a numeric proficiency score into a Phase 3/4 band."""
-    if score_percentage is None:
-        return "untested"
-    if score_percentage >= 85.0:
-        return "strong"
-    if score_percentage >= 70.0:
-        return "moderate"
-    if score_percentage >= 50.0:
-        return "developing"
-    return "needs_improvement"
-
-
-def compute_freshness_status(
-    last_assessed_at: datetime | None,
-    now: datetime | None = None,
-) -> str:
-    """Compute evidence freshness dynamically at read time."""
-    assessed = _ensure_utc(last_assessed_at)
-    if assessed is None:
-        return "untested"
-    ref_now = _ensure_utc(now) or datetime.now(timezone.utc)
-    age_days = max(0, (ref_now - assessed).days)
-    if age_days <= 14:
-        return "fresh"
-    if age_days <= 30:
-        return "aging"
-    return "stale"
-
-
-def compute_confidence(
-    evidence_count: int,
-    graded_questions_count: int,
-    last_assessed_at: datetime | None,
-    now: datetime | None = None,
-) -> tuple[float, str]:
-    """Compute deterministic freshness-adjusted confidence score (0.0-1.0) and level.
-
-    This is the authoritative source of truth for current confidence served by
-    APIs and consumed by future AI agents. The `confidence_score` and
-    `confidence_level` columns persisted on `StudentSkillState` are write-time
-    snapshots from the last update and intentionally do not trigger background
-    cron recalculation as time passes.
+    `is_correct` is None when the question was left blank. Generated questions
+    must be saved to the `questions` table before they can be reported here.
     """
-    if evidence_count <= 0 or graded_questions_count <= 0:
-        return 0.0, "low"
 
-    volume_factor = min(graded_questions_count / 6.0, 1.0)
-    # Single-session cap: one quiz/assessment alone cannot reach high confidence.
-    raw_confidence = min(volume_factor, 0.65) if evidence_count < 2 else volume_factor
+    question_id: int
+    is_correct: bool | None
 
-    freshness = compute_freshness_status(last_assessed_at, now=now)
-    recency_multiplier = {
-        "fresh": 1.0,
-        "aging": 0.85,
-        "stale": 0.65,
-        "untested": 0.0,
-    }[freshness]
 
-    score = round(raw_confidence * recency_multiplier, 2)
-    if score >= 0.75:
-        level = "high"
-    elif score >= 0.40:
-        level = "medium"
-    else:
-        level = "low"
-    return score, level
+@dataclass(frozen=True)
+class GradedQuestion:
+    """An assessment question with its outcome and whether it is new evidence."""
+
+    skill_id: int
+    topic_id: int
+    question_id: int
+    difficulty: str
+    is_correct: bool | None
+    counts_as_evidence: bool
+
+
+def lock_student(db: Session, user_id: int) -> None:
+    """Serialize evidence writes for one student (a no-op on SQLite).
+
+    Callers that also lock an assessment must lock the student first, matching
+    `create_assessment_for_user`, or the two can deadlock.
+    """
+    db.query(User.id).filter(User.id == user_id).with_for_update().first()
+
+
+def _revealed_question_ids(
+    db: Session,
+    *,
+    user_id: int,
+    question_ids: Sequence[int],
+    before_assessment: Assessment | None = None,
+) -> set[int]:
+    """Return which questions the student has already seen the answer to.
+
+    Submitting an assessment reveals every answer, including for questions left
+    blank. Abandoned assessments reveal nothing. With `before_assessment`, only
+    events earlier than that assessment are considered, so the result is the
+    same at submission and whenever it is worked out again later.
+    """
+    from_assessments = (
+        db.query(AssessmentQuestion.question_id)
+        .join(Assessment, Assessment.id == AssessmentQuestion.assessment_id)
+        .filter(
+            Assessment.user_id == user_id,
+            Assessment.status == "submitted",
+            AssessmentQuestion.question_id.in_(question_ids),
+        )
+    )
+    from_other_sources = (
+        db.query(LearningEvidenceQuestion.question_id)
+        .join(
+            LearningEvidence,
+            LearningEvidence.id == LearningEvidenceQuestion.evidence_id,
+        )
+        .filter(
+            LearningEvidence.user_id == user_id,
+            LearningEvidence.source_type != BASELINE_ASSESSMENT,
+            LearningEvidenceQuestion.question_id.in_(question_ids),
+        )
+    )
+    if before_assessment is not None:
+        submitted_at = _ensure_utc(before_assessment.submitted_at)
+        from_assessments = from_assessments.filter(
+            or_(
+                Assessment.submitted_at < submitted_at,
+                and_(
+                    Assessment.submitted_at == submitted_at,
+                    Assessment.id < before_assessment.id,
+                ),
+            )
+        )
+        from_other_sources = from_other_sources.filter(
+            LearningEvidence.recorded_at < submitted_at
+        )
+    return {row[0] for row in from_assessments.union(from_other_sources)}
+
+
+def grade_assessment_evidence(
+    db: Session,
+    assessment: Assessment,
+) -> list[GradedQuestion]:
+    """Decide which answers in a submitted assessment are proficiency evidence."""
+    questions = (
+        db.query(AssessmentQuestion)
+        .filter(AssessmentQuestion.assessment_id == assessment.id)
+        .order_by(AssessmentQuestion.order_index)
+        .all()
+    )
+    answers = {
+        answer.assessment_question_id: answer
+        for answer in db.query(StudentAnswer).filter(
+            StudentAnswer.assessment_id == assessment.id
+        )
+    }
+    revealed = _revealed_question_ids(
+        db,
+        user_id=assessment.user_id,
+        question_ids=[q.question_id for q in questions],
+        before_assessment=assessment,
+    )
+
+    graded: list[GradedQuestion] = []
+    for q in questions:
+        answer = answers.get(q.id)
+        is_blank = answer is None or not (answer.submitted_answer or "").strip()
+        graded.append(
+            GradedQuestion(
+                skill_id=q.skill_id,
+                topic_id=q.topic_id,
+                question_id=q.question_id,
+                difficulty=q.difficulty,
+                is_correct=None if is_blank else answer.is_correct,
+                counts_as_evidence=not is_blank and q.question_id not in revealed,
+            )
+        )
+    return graded
+
+
+def _counted_difficulties(events: list[LearningEvidence]) -> list[str | None]:
+    """List the difficulty of every counted question in these events.
+
+    Evidence recorded before question references existed has unknown difficulty.
+    """
+    difficulties: list[str | None] = []
+    for event in events:
+        if event.questions:
+            difficulties += [
+                q.difficulty for q in event.questions if q.counts_as_evidence
+            ]
+        else:
+            difficulties += [None] * event.questions_total
+    return difficulties
+
+
+def _state_evidence_units(state: StudentSkillState) -> float:
+    """Return stored units, assuming the lowest weight for older states."""
+    if state.evidence_units is not None:
+        return state.evidence_units
+    return compute_evidence_units([None] * state.graded_questions_count)
 
 
 def recompute_student_skill_state(
@@ -120,6 +210,7 @@ def recompute_student_skill_state(
 
     all_events = (
         db.query(LearningEvidence)
+        .options(selectinload(LearningEvidence.questions))
         .filter(
             LearningEvidence.user_id == user_id,
             LearningEvidence.skill_id == skill_id,
@@ -160,6 +251,7 @@ def recompute_student_skill_state(
         state.evidence_count = 0
         state.graded_questions_count = 0
         state.correct_questions_count = 0
+        state.evidence_units = 0.0
         state.last_assessed_at = None
         state.last_activity_at = last_activity_at
         state.updated_at = ref_now
@@ -213,11 +305,14 @@ def recompute_student_skill_state(
         total_weight += combined_weight
 
     proficiency_score = round(weighted_sum / total_weight, 2)
-    proficiency_band = classify_proficiency_band(proficiency_score)
+    evidence_units = compute_evidence_units(_counted_difficulties(proficiency_events))
+    proficiency_band = classify_proficiency_band(
+        proficiency_score, total_graded, evidence_units
+    )
     last_assessed_at = max(_ensure_utc(ev.recorded_at) for ev in proficiency_events)
     confidence_score, confidence_level = compute_confidence(
-        evidence_count=num_sessions,
-        graded_questions_count=total_graded,
+        session_count=num_sessions,
+        evidence_units=evidence_units,
         last_assessed_at=last_assessed_at,
         now=ref_now,
     )
@@ -229,6 +324,7 @@ def recompute_student_skill_state(
     state.evidence_count = num_sessions
     state.graded_questions_count = total_graded
     state.correct_questions_count = total_correct
+    state.evidence_units = evidence_units
     state.last_assessed_at = last_assessed_at
     state.last_activity_at = last_activity_at
     state.updated_at = ref_now
@@ -278,6 +374,53 @@ def _get_or_create_skill_state(
     return recompute_student_skill_state(db, user_id=user_id, skill_id=skill_id, now=now)
 
 
+def _grade_reported_answers(
+    db: Session,
+    *,
+    user_id: int,
+    skill_id: int,
+    topic_id: int | None,
+    answers: Sequence[AnsweredQuestion],
+    affects_proficiency: bool,
+) -> list[LearningEvidenceQuestion]:
+    """Check reported answers against the question bank and mark which count."""
+    question_ids = [answer.question_id for answer in answers]
+    if len(set(question_ids)) != len(question_ids):
+        raise InvalidEvidenceError("Each question may appear only once per event.")
+
+    questions = {
+        q.id: q for q in db.query(Question).filter(Question.id.in_(question_ids))
+    }
+    for question_id in question_ids:
+        question = questions.get(question_id)
+        if question is None:
+            raise InvalidEvidenceError(f"Question {question_id} does not exist.")
+        if question.skill_id != skill_id:
+            raise InvalidEvidenceError(
+                f"Question {question_id} does not belong to skill {skill_id}."
+            )
+        if topic_id is not None and question.topic_id != topic_id:
+            raise InvalidEvidenceError(
+                f"Question {question_id} does not belong to topic {topic_id}."
+            )
+
+    revealed = _revealed_question_ids(db, user_id=user_id, question_ids=question_ids)
+    return [
+        LearningEvidenceQuestion(
+            user_id=user_id,
+            question_id=answer.question_id,
+            difficulty=questions[answer.question_id].difficulty,
+            is_correct=answer.is_correct,
+            counts_as_evidence=(
+                affects_proficiency
+                and answer.is_correct is not None
+                and answer.question_id not in revealed
+            ),
+        )
+        for answer in answers
+    ]
+
+
 def record_learning_evidence(
     db: Session,
     *,
@@ -286,56 +429,36 @@ def record_learning_evidence(
     topic_id: int | None,
     source_type: str,
     source_id: int | None = None,
-    questions_total: int = 0,
-    questions_correct: int = 0,
-    score_percentage: float | None = None,
-    affects_proficiency: bool | None = None,
+    answers: Sequence[AnsweredQuestion] = (),
+    affects_proficiency: bool = True,
     metadata_json: dict | None = None,
     recorded_at: datetime | None = None,
     summary_reason: str | None = None,
 ) -> StudentSkillState:
-    """Record a single evidence event idempotently with count and constraint safety.
+    """Record a single evidence event idempotently.
 
-    - Proficiency-bearing events require `questions_total > 0` and
-      `0 <= questions_correct <= questions_total`.
-    - Non-proficiency-bearing events (`lesson_completed` or `affects_proficiency=False`)
-      may have zero evaluated questions and only update `last_activity_at`.
-    - Duplicate `(user_id, source_type, source_id, skill_id, topic_id)` events are
-      ignored safely via pre-check and savepoint-guarded DB unique constraints.
+    - Graded events must name their source and every question asked. Totals are
+      derived here, so a caller cannot claim evidence it cannot identify.
+    - Blank answers and questions whose answer was already revealed are stored
+      for revision hints but never count towards proficiency or confidence.
+    - Pass `affects_proficiency=False` to log answers whose grading is not
+      trusted yet, such as unvalidated LLM grading.
+    - `lesson_completed` events carry no answers and only update activity.
+    - Repeating `(user_id, source_type, source_id, skill_id, topic_id)` is ignored.
     """
     if not source_type or not source_type.strip():
         raise InvalidEvidenceError("source_type must be a non-empty string.")
-    if questions_total < 0:
-        raise InvalidEvidenceError("questions_total must be greater than or equal to 0.")
-    if questions_correct < 0 or questions_correct > questions_total:
-        raise InvalidEvidenceError(
-            "questions_correct must be between 0 and questions_total."
-        )
-    if score_percentage is not None and not (0.0 <= float(score_percentage) <= 100.0):
-        raise InvalidEvidenceError("score_percentage must be between 0 and 100.")
+    if source_type == "lesson_completed":
+        if answers:
+            raise InvalidEvidenceError("lesson_completed events cannot have answers.")
+        affects_proficiency = False
+    if affects_proficiency and not answers:
+        raise InvalidEvidenceError("Proficiency-bearing evidence must have answers.")
+    if answers and source_id is None:
+        raise InvalidEvidenceError("Graded evidence must have a source_id.")
 
     event_time = _ensure_utc(recorded_at) or datetime.now(timezone.utc)
-    is_lesson = source_type == "lesson_completed"
-    effective_affects = False if is_lesson else (
-        True if affects_proficiency is None else bool(affects_proficiency)
-    )
-
-    if effective_affects:
-        if questions_total <= 0:
-            raise InvalidEvidenceError(
-                "Proficiency-bearing evidence must have questions_total > 0."
-            )
-        base_weight = SOURCE_BASE_WEIGHTS.get(source_type, 0.5)
-        computed_score = (
-            round(float(score_percentage), 2)
-            if score_percentage is not None
-            else round((questions_correct / questions_total) * 100.0, 2)
-        )
-    else:
-        base_weight = 0.0
-        questions_total = 0
-        questions_correct = 0
-        computed_score = None
+    lock_student(db, user_id)
 
     if source_id is not None:
         existing = _find_existing_evidence(
@@ -350,6 +473,18 @@ def record_learning_evidence(
             return _get_or_create_skill_state(
                 db, user_id=user_id, skill_id=skill_id, now=event_time
             )
+
+    evidence_questions = _grade_reported_answers(
+        db,
+        user_id=user_id,
+        skill_id=skill_id,
+        topic_id=topic_id,
+        answers=answers,
+        affects_proficiency=affects_proficiency,
+    )
+    counted = [q for q in evidence_questions if q.counts_as_evidence]
+    questions_total = len(counted)
+    questions_correct = sum(1 for q in counted if q.is_correct)
 
     prior_state = (
         db.query(StudentSkillState)
@@ -368,13 +503,18 @@ def record_learning_evidence(
         topic_id=topic_id,
         source_type=source_type,
         source_id=source_id,
-        affects_proficiency=effective_affects,
-        evidence_weight=base_weight,
+        affects_proficiency=bool(counted),
+        evidence_weight=SOURCE_BASE_WEIGHTS.get(source_type, 0.5) if counted else 0.0,
         questions_total=questions_total,
         questions_correct=questions_correct,
-        score_percentage=computed_score,
+        score_percentage=(
+            round((questions_correct / questions_total) * 100.0, 2)
+            if counted
+            else None
+        ),
         metadata_json=metadata_json,
         recorded_at=event_time,
+        questions=evidence_questions,
     )
     try:
         with db.begin_nested():
@@ -392,7 +532,7 @@ def record_learning_evidence(
         now=event_time,
     )
 
-    if effective_affects and updated_state.proficiency_score is not None:
+    if counted and updated_state.proficiency_score is not None:
         existing_history = None
         if source_id is not None:
             existing_history = (
@@ -442,6 +582,7 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
     if assessment.status != "submitted":
         return False
 
+    lock_student(db, assessment.user_id)
     already_recorded = (
         db.query(LearningEvidence.id)
         .filter(
@@ -454,50 +595,20 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
     if already_recorded is not None:
         return False
 
-    questions = (
-        db.query(AssessmentQuestion)
-        .filter(AssessmentQuestion.assessment_id == assessment.id)
-        .order_by(AssessmentQuestion.order_index)
-        .all()
-    )
-    answers_by_aq = {
-        ans.assessment_question_id: ans
-        for ans in db.query(StudentAnswer)
-        .filter(StudentAnswer.assessment_id == assessment.id)
-        .all()
-    }
-
-    if not questions:
+    graded = grade_assessment_evidence(db, assessment)
+    if not graded:
         return False
 
     recorded_at = _ensure_utc(assessment.submitted_at) or datetime.now(timezone.utc)
 
     # Aggregate into (skill_id, topic_id) slices for topic-level evidence
-    topic_slices: dict[tuple[int, int], dict] = {}
-    skill_totals: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    topic_slices: dict[tuple[int, int], list[GradedQuestion]] = defaultdict(list)
+    for item in graded:
+        topic_slices[(item.skill_id, item.topic_id)].append(item)
 
-    for aq in questions:
-        ans = answers_by_aq.get(aq.id)
-        is_correct = bool(ans.is_correct) if ans is not None else False
-        key = (aq.skill_id, aq.topic_id)
-        if key not in topic_slices:
-            topic_slices[key] = {
-                "total": 0,
-                "correct": 0,
-                "difficulties": set(),
-            }
-        topic_slices[key]["total"] += 1
-        if is_correct:
-            topic_slices[key]["correct"] += 1
-        topic_slices[key]["difficulties"].add(aq.difficulty)
-
-        skill_totals[aq.skill_id][0] += 1
-        if is_correct:
-            skill_totals[aq.skill_id][1] += 1
-
-    affected_skill_ids = sorted(skill_totals.keys())
+    affected_skill_ids = sorted({item.skill_id for item in graded})
     prior_states = {
-        st.skill_id: st
+        st.skill_id: (st.proficiency_score, st.proficiency_band)
         for st in db.query(StudentSkillState)
         .filter(
             StudentSkillState.user_id == assessment.user_id,
@@ -506,36 +617,48 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
         .all()
     }
 
-    for (skill_id, topic_id), slice_data in topic_slices.items():
-        total_q = slice_data["total"]
-        correct_q = slice_data["correct"]
+    for (skill_id, topic_id), items in topic_slices.items():
+        counted = [item for item in items if item.counts_as_evidence]
+        correct = sum(1 for item in counted if item.is_correct)
         db.add(
             LearningEvidence(
                 user_id=assessment.user_id,
                 skill_id=skill_id,
                 topic_id=topic_id,
-                source_type="baseline_assessment",
+                source_type=BASELINE_ASSESSMENT,
                 source_id=assessment.id,
-                affects_proficiency=True,
-                evidence_weight=SOURCE_BASE_WEIGHTS["baseline_assessment"],
-                questions_total=total_q,
-                questions_correct=correct_q,
-                score_percentage=round((correct_q / total_q) * 100.0, 2),
+                affects_proficiency=bool(counted),
+                evidence_weight=(
+                    SOURCE_BASE_WEIGHTS[BASELINE_ASSESSMENT] if counted else 0.0
+                ),
+                questions_total=len(counted),
+                questions_correct=correct,
+                score_percentage=(
+                    round((correct / len(counted)) * 100.0, 2) if counted else None
+                ),
                 metadata_json={
                     "attempt_number": assessment.attempt_number,
                     "experience_level": assessment.experience_level,
-                    "difficulties": sorted(slice_data["difficulties"]),
+                    "difficulties": sorted({item.difficulty for item in items}),
                 },
                 recorded_at=recorded_at,
+                questions=[
+                    LearningEvidenceQuestion(
+                        user_id=assessment.user_id,
+                        question_id=item.question_id,
+                        difficulty=item.difficulty,
+                        is_correct=item.is_correct,
+                        counts_as_evidence=item.counts_as_evidence,
+                    )
+                    for item in items
+                ],
             )
         )
 
     db.flush()
 
     for skill_id in affected_skill_ids:
-        prior = prior_states.get(skill_id)
-        previous_score = prior.proficiency_score if prior else None
-        previous_band = prior.proficiency_band if prior else "untested"
+        previous_score, previous_band = prior_states.get(skill_id, (None, "untested"))
 
         updated = recompute_student_skill_state(
             db,
@@ -544,8 +667,13 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
             now=recorded_at,
         )
 
-        s_total, s_correct = skill_totals[skill_id]
-        if updated.proficiency_score is not None:
+        counted = [
+            item
+            for item in graded
+            if item.skill_id == skill_id and item.counts_as_evidence
+        ]
+        if counted and updated.proficiency_score is not None:
+            s_correct = sum(1 for item in counted if item.is_correct)
             existing_hist = (
                 db.query(SkillProgressHistory.id)
                 .filter(
@@ -570,7 +698,7 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
                         confidence_after=updated.confidence_score,
                         summary_reason=(
                             f"Baseline assessment #{assessment.attempt_number}: "
-                            f"{s_correct}/{s_total} correct"
+                            f"{s_correct}/{len(counted)} correct"
                         ),
                         recorded_at=recorded_at,
                     )
@@ -607,6 +735,24 @@ def backfill_intelligence_from_assessments(db: Session) -> int:
     return synced_count
 
 
+def _topic_tally(event: LearningEvidence) -> tuple[int, int, int]:
+    """Return `(counted, counted correct, mistakes)` for one event.
+
+    Mistakes include repeated questions: getting the same question wrong again is
+    a useful revision hint. Getting one right again is ignored.
+    """
+    if not event.questions:
+        total = event.questions_total if event.affects_proficiency else 0
+        correct = event.questions_correct if event.affects_proficiency else 0
+        return total, correct, total - correct
+    counted = [q for q in event.questions if q.counts_as_evidence]
+    return (
+        len(counted),
+        sum(1 for q in counted if q.is_correct),
+        sum(1 for q in event.questions if q.is_correct is False),
+    )
+
+
 def _aggregate_topic_evidence(
     db: Session,
     user_id: int,
@@ -618,12 +764,13 @@ def _aggregate_topic_evidence(
 
     events = (
         db.query(LearningEvidence)
-        .options(selectinload(LearningEvidence.topic))
+        .options(
+            selectinload(LearningEvidence.topic),
+            selectinload(LearningEvidence.questions),
+        )
         .filter(
             LearningEvidence.user_id == user_id,
             LearningEvidence.skill_id.in_(skill_ids),
-            LearningEvidence.affects_proficiency.is_(True),
-            LearningEvidence.questions_total > 0,
             LearningEvidence.topic_id.is_not(None),
         )
         .order_by(LearningEvidence.recorded_at.asc(), LearningEvidence.id.asc())
@@ -632,7 +779,8 @@ def _aggregate_topic_evidence(
 
     grouped: dict[tuple[int, int], list[LearningEvidence]] = defaultdict(list)
     for ev in events:
-        if ev.topic_id is not None and ev.topic is not None:
+        counted, _, mistakes = _topic_tally(ev)
+        if ev.topic is not None and (counted or mistakes):
             grouped[(ev.skill_id, ev.topic_id)].append(ev)
 
     by_skill: dict[int, list[dict]] = defaultdict(list)
@@ -652,10 +800,13 @@ def _aggregate_topic_evidence(
                 session_buckets[key] = {
                     "total": 0,
                     "correct": 0,
+                    "mistakes": 0,
                     "recorded_at": _ensure_utc(ev.recorded_at),
                 }
-            session_buckets[key]["total"] += ev.questions_total
-            session_buckets[key]["correct"] += ev.questions_correct
+            counted, correct, mistakes = _topic_tally(ev)
+            session_buckets[key]["total"] += counted
+            session_buckets[key]["correct"] += correct
+            session_buckets[key]["mistakes"] += mistakes
             ev_time = _ensure_utc(ev.recorded_at)
             if ev_time and ev_time > session_buckets[key]["recorded_at"]:
                 session_buckets[key]["recorded_at"] = ev_time
@@ -665,20 +816,24 @@ def _aggregate_topic_evidence(
         correct_q = sum(s["correct"] for s in session_stats)
         incorrect_q = total_q - correct_q
         sessions_with_mistakes = sum(
-            1 for s in session_stats if s["correct"] < s["total"]
+            1 for s in session_stats if s["mistakes"] > 0
         )
         multiple_mistakes_in_session = any(
-            (s["total"] - s["correct"]) >= 2 for s in session_stats
+            s["mistakes"] >= 2 for s in session_stats
         )
         repeated_mistakes = sessions_with_mistakes >= 2
         latest = session_stats[-1]
-        latest_incorrect = latest["correct"] < latest["total"]
+        latest_incorrect = latest["mistakes"] > 0
         needs_revision = (
             repeated_mistakes
             or multiple_mistakes_in_session
             or latest_incorrect
         )
-        accuracy = round((correct_q / total_q) * 100.0, 2) if total_q > 0 else 0.0
+        accuracy = (
+            round((correct_q / total_q) * 100.0, 2)
+            if total_q >= DEFAULT_POLICY.min_questions_for_band
+            else None
+        )
 
         by_skill[skill_id].append(
             {
@@ -700,7 +855,11 @@ def _aggregate_topic_evidence(
         by_skill[skill_id].sort(
             key=lambda item: (
                 not item["needs_revision"],
-                item["accuracy_percentage"],
+                (
+                    item["questions_correct"] / item["questions_total"]
+                    if item["questions_total"]
+                    else 0.0
+                ),
                 item["topic_name"],
             )
         )
@@ -751,6 +910,11 @@ def _get_track_skills_for_user(
     return scope_map, ordered
 
 
+def _visible_score(score: float | None, band: str) -> float | None:
+    """Hide a percentage that too little evidence supports."""
+    return score if has_band(band) else None
+
+
 def _build_skill_snapshot(
     *,
     skill_id: int,
@@ -770,6 +934,7 @@ def _build_skill_snapshot(
             "skill_scope": skill_scope,
             "proficiency_score": None,
             "proficiency_band": "untested",
+            "is_provisional": False,
             "confidence_score": 0.0,
             "confidence_level": "low",
             "freshness_status": "untested",
@@ -783,9 +948,13 @@ def _build_skill_snapshot(
             "weak_topics": weak_topics,
         }
 
+    evidence_units = _state_evidence_units(state)
+    band = classify_proficiency_band(
+        state.proficiency_score, state.graded_questions_count, evidence_units
+    )
     conf_score, conf_level = compute_confidence(
-        evidence_count=state.evidence_count,
-        graded_questions_count=state.graded_questions_count,
+        session_count=state.evidence_count,
+        evidence_units=evidence_units,
         last_assessed_at=state.last_assessed_at,
         now=ref_now,
     )
@@ -795,8 +964,9 @@ def _build_skill_snapshot(
         "skill_slug": skill_slug,
         "skill_name": skill_name,
         "skill_scope": skill_scope,
-        "proficiency_score": state.proficiency_score,
-        "proficiency_band": state.proficiency_band,
+        "proficiency_score": _visible_score(state.proficiency_score, band),
+        "proficiency_band": band,
+        "is_provisional": is_provisional(band, evidence_units),
         "confidence_score": conf_score,
         "confidence_level": conf_level,
         "freshness_status": freshness,
@@ -871,11 +1041,12 @@ def get_student_skills_intelligence(
         "developing": 1,
         "moderate": 2,
         "strong": 3,
-        "untested": 4,
+        INSUFFICIENT_EVIDENCE: 4,
+        "untested": 5,
     }
     items.sort(
         key=lambda x: (
-            band_order.get(x["proficiency_band"], 5),
+            band_order.get(x["proficiency_band"], 6),
             x["proficiency_score"] if x["proficiency_score"] is not None else 999.0,
             x["skill_name"],
         )
@@ -888,6 +1059,9 @@ def get_student_skills_intelligence(
         "developing_count": sum(1 for i in items if i["proficiency_band"] == "developing"),
         "needs_improvement_count": sum(
             1 for i in items if i["proficiency_band"] == "needs_improvement"
+        ),
+        "insufficient_evidence_count": sum(
+            1 for i in items if i["proficiency_band"] == INSUFFICIENT_EVIDENCE
         ),
         "untested_count": sum(1 for i in items if i["proficiency_band"] == "untested"),
     }
@@ -984,8 +1158,8 @@ def get_student_skill_detail(
                 "skill_name": skill.name,
                 "source_type": h.source_type,
                 "source_id": h.source_id,
-                "previous_score": h.previous_score,
-                "new_score": h.new_score,
+                "previous_score": _visible_score(h.previous_score, h.previous_band),
+                "new_score": _visible_score(h.new_score, h.new_band),
                 "previous_band": h.previous_band,
                 "new_band": h.new_band,
                 "confidence_after": h.confidence_after,
@@ -1037,8 +1211,8 @@ def get_student_progress_history(
                 "skill_name": row.skill.name,
                 "source_type": row.source_type,
                 "source_id": row.source_id,
-                "previous_score": row.previous_score,
-                "new_score": row.new_score,
+                "previous_score": _visible_score(row.previous_score, row.previous_band),
+                "new_score": _visible_score(row.new_score, row.new_band),
                 "previous_band": row.previous_band,
                 "new_band": row.new_band,
                 "confidence_after": row.confidence_after,
@@ -1097,6 +1271,16 @@ def get_revision_recommendations(
                 reasons.append("Repeated mistakes detected across sessions.")
             else:
                 reasons.append("Multiple mistakes detected in a single session.")
+        elif band == INSUFFICIENT_EVIDENCE:
+            # A known mistake is more useful to act on than an untested skill.
+            priority_rank = 3 if revision_topics else 4
+            priority_level = "medium"
+            reasons.append(
+                f"Not enough evidence yet: {s['correct_questions_count']} of "
+                f"{s['graded_questions_count']} correct, and at least "
+                f"{DEFAULT_POLICY.min_questions_for_band} different questions "
+                "are needed."
+            )
         elif freshness == "stale":
             priority_rank = 3
             priority_level = "medium"

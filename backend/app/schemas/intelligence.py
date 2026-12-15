@@ -9,6 +9,7 @@ class IntelligenceSummaryCounts(BaseModel):
     moderate_count: int
     developing_count: int
     needs_improvement_count: int
+    insufficient_evidence_count: int
     untested_count: int
 
 
@@ -19,8 +20,10 @@ class StudentSkillStateResponse(BaseModel):
     skill_slug: str
     skill_name: str
     skill_scope: str | None = None
+    # None when untested or when there is not enough evidence for a percentage.
     proficiency_score: float | None = None
     proficiency_band: str
+    is_provisional: bool
     confidence_score: float
     confidence_level: str
     freshness_status: str
@@ -45,7 +48,7 @@ class TopicEvidenceResponse(BaseModel):
     questions_incorrect: int
     sessions_with_mistakes: int
     multiple_mistakes_in_session: bool
-    accuracy_percentage: float
+    accuracy_percentage: float | None = None
     repeated_mistakes: bool
     needs_revision: bool
     last_practiced_at: datetime
@@ -71,7 +74,7 @@ class SkillProgressHistoryResponse(BaseModel):
     source_type: str
     source_id: int | None = None
     previous_score: float | None = None
-    new_score: float
+    new_score: float | None = None
     previous_band: str
     new_band: str
     confidence_after: float

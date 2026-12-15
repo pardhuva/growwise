@@ -17,11 +17,13 @@ from app.models.assessment import (
 from app.models.catalog import CareerField, Question, Skill, TechnologyPath, Topic
 from app.models.intelligence import (
     LearningEvidence,
+    LearningEvidenceQuestion,
     SkillProgressHistory,
     StudentSkillState,
 )
 from app.models.student_profile import StudentProfile
 from app.services.intelligence_service import (
+    AnsweredQuestion,
     InvalidEvidenceError,
     backfill_intelligence_from_assessments,
     compute_confidence,
@@ -63,6 +65,32 @@ def _get_backend_fastapi_ids(db_session: Session) -> tuple[int, int]:
     )
     assert field is not None and path is not None
     return field.id, path.id
+
+
+def _answers(
+    db: Session,
+    skill: Skill,
+    topic: Topic | None = None,
+    *,
+    right: int = 0,
+    wrong: int = 0,
+) -> list[AnsweredQuestion]:
+    """Create new advanced questions for a skill and return answers to them."""
+    topic = topic or db.query(Topic).filter(Topic.skill_id == skill.id).first()
+    answers = []
+    for is_correct in [True] * right + [False] * wrong:
+        question = Question(
+            skill_id=skill.id,
+            topic_id=topic.id,
+            question_type="objective",
+            difficulty="advanced",
+            prompt="Test question",
+            correct_answer="right",
+        )
+        db.add(question)
+        db.flush()
+        answers.append(AnsweredQuestion(question.id, is_correct))
+    return answers
 
 
 def test_intelligence_endpoints_require_auth(client: TestClient):
@@ -135,8 +163,9 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
     assert skills_res.status_code == 200
     overview = skills_res.json()
     assert overview["summary"]["total_skills"] == 10
-    assert overview["summary"]["strong_count"] == 3
-    assert overview["summary"]["needs_improvement_count"] == 3
+    assert overview["summary"]["strong_count"] == 0
+    assert overview["summary"]["needs_improvement_count"] == 0
+    assert overview["summary"]["insufficient_evidence_count"] == 6
     assert overview["summary"]["untested_count"] == 4
 
     # Cross-user isolation: User B has no assessed skills and no shared evidence
@@ -147,8 +176,12 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
 
     # Check single-session confidence cap (1 question -> low confidence <= 0.65)
     assessed_skill = next(
-        s for s in overview["skills"] if s["proficiency_band"] == "needs_improvement"
+        s
+        for s in overview["skills"]
+        if s["graded_questions_count"] == 1 and s["correct_questions_count"] == 0
     )
+    assert assessed_skill["proficiency_band"] == "insufficient_evidence"
+    assert assessed_skill["proficiency_score"] is None
     assert assessed_skill["confidence_score"] <= 0.65
     assert assessed_skill["freshness_status"] == "fresh"
 
@@ -167,15 +200,16 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
     assert prog_res.status_code == 200
     assert len(prog_res.json()["history"]) == 6
 
-    # Revision recommendations prioritize needs_improvement before untested skills
+    # Skills with a known mistake come before the other unverified skills
     recs = client.get(
         "/intelligence/revision-recommendations",
         headers=headers_a,
     ).json()
-    assert len(recs) == 7  # 3 needs_improvement + 4 untested
-    assert recs[0]["proficiency_band"] == "needs_improvement"
-    assert recs[0]["priority_level"] == "high"
-    assert recs[-1]["proficiency_band"] == "untested"
+    assert len(recs) == 10  # 6 insufficient evidence + 4 untested
+    assert all(r["proficiency_band"] == "insufficient_evidence" for r in recs[:3])
+    assert all(r["focus_topics"] for r in recs[:3])
+    assert "0 of 1 correct" in recs[0]["reason"]
+    assert not any(r["focus_topics"] for r in recs[3:])
 
 
 def test_lesson_completed_does_not_increase_proficiency_and_recency_weighting_evolves(
@@ -217,13 +251,12 @@ def test_lesson_completed_does_not_increase_proficiency_and_recency_weighting_ev
         topic_id=topic.id,
         source_type="practice_quiz",
         source_id=201,
-        questions_total=2,
-        questions_correct=0,
+        answers=_answers(db_session, skill, topic, wrong=2),
         recorded_at=t1,
     )
     db_session.commit()
     assert state_attempt_1.proficiency_score == 0.0
-    assert state_attempt_1.proficiency_band == "needs_improvement"
+    assert state_attempt_1.proficiency_band == "insufficient_evidence"
     assert state_attempt_1.confidence_score <= 0.65  # single-session cap
 
     # 3. Strong recent practice attempt (4/4 = 100%) lifts score above simple 50% average
@@ -234,8 +267,7 @@ def test_lesson_completed_does_not_increase_proficiency_and_recency_weighting_ev
         topic_id=topic.id,
         source_type="practice_quiz",
         source_id=202,
-        questions_total=4,
-        questions_correct=4,
+        answers=_answers(db_session, skill, topic, right=4),
         recorded_at=t2,
     )
     db_session.commit()
@@ -290,8 +322,7 @@ def test_topic_repeated_mistakes_detected_without_topic_proficiency_engine(
         topic_id=topic_strong.id,
         source_type="practice_quiz",
         source_id=301,
-        questions_total=2,
-        questions_correct=2,
+        answers=_answers(db_session, skill, topic_strong, right=2),
     )
     record_learning_evidence(
         db_session,
@@ -300,8 +331,7 @@ def test_topic_repeated_mistakes_detected_without_topic_proficiency_engine(
         topic_id=topic_weak.id,
         source_type="practice_quiz",
         source_id=302,
-        questions_total=1,
-        questions_correct=0,
+        answers=_answers(db_session, skill, topic_weak, wrong=1),
     )
     record_learning_evidence(
         db_session,
@@ -310,8 +340,7 @@ def test_topic_repeated_mistakes_detected_without_topic_proficiency_engine(
         topic_id=topic_weak.id,
         source_type="practice_quiz",
         source_id=303,
-        questions_total=1,
-        questions_correct=0,
+        answers=_answers(db_session, skill, topic_weak, wrong=1),
     )
     db_session.commit()
 
@@ -369,7 +398,7 @@ def test_freshness_confidence_decay_and_idempotent_backfill(
         headers=headers,
         json={
             "answers": [
-                {"assessment_question_id": q["id"], "submitted_answer": None}
+                {"assessment_question_id": q["id"], "submitted_answer": "WRONG"}
                 for q in start_res["questions"]
             ]
         },
@@ -377,6 +406,7 @@ def test_freshness_confidence_decay_and_idempotent_backfill(
 
     # Clear intelligence tables to simulate pre-Phase-4 data
     db_session.query(SkillProgressHistory).delete()
+    db_session.query(LearningEvidenceQuestion).delete()
     db_session.query(LearningEvidence).delete()
     db_session.query(StudentSkillState).delete()
     db_session.commit()
@@ -422,7 +452,7 @@ def test_backfill_savepoint_isolation_partial_recovery_and_caller_transaction(
             headers=headers,
             json={
                 "answers": [
-                    {"assessment_question_id": q["id"], "submitted_answer": None}
+                    {"assessment_question_id": q["id"], "submitted_answer": "WRONG"}
                     for q in start_res["questions"]
                 ]
             },
@@ -432,6 +462,7 @@ def test_backfill_savepoint_isolation_partial_recovery_and_caller_transaction(
 
     # Clear intelligence tables to simulate un-backfilled history
     db_session.query(SkillProgressHistory).delete()
+    db_session.query(LearningEvidenceQuestion).delete()
     db_session.query(LearningEvidence).delete()
     db_session.query(StudentSkillState).delete()
     db_session.commit()
@@ -490,6 +521,7 @@ def test_backfill_savepoint_isolation_partial_recovery_and_caller_transaction(
     # Now test partial failure (RuntimeError on #2) followed by safe rerun recovery
     monkeypatch.undo()
     db_session.query(SkillProgressHistory).delete()
+    db_session.query(LearningEvidenceQuestion).delete()
     db_session.query(LearningEvidence).delete()
     db_session.query(StudentSkillState).delete()
     db_session.commit()
@@ -525,7 +557,15 @@ def test_backfill_savepoint_isolation_partial_recovery_and_caller_transaction(
         for row in db_session.query(LearningEvidence.source_id).distinct().all()
     }
     assert final_source_ids == set(assessment_ids)
-    assert db_session.query(SkillProgressHistory).count() == 18  # 3 assessments * 6 skills
+    # Every attempt is in the ledger, but only new evidence creates history.
+    proficiency_changes = (
+        db_session.query(LearningEvidence.source_id, LearningEvidence.skill_id)
+        .filter(LearningEvidence.affects_proficiency.is_(True))
+        .distinct()
+        .count()
+    )
+    assert proficiency_changes >= 6
+    assert db_session.query(SkillProgressHistory).count() == proficiency_changes
 
 
 def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
@@ -539,47 +579,35 @@ def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
     skill = db_session.query(Skill).filter(Skill.slug == "database-fundamentals").first()
     topic = db_session.query(Topic).filter(Topic.skill_id == skill.id).first()
 
-    # Zero-question proficiency-bearing events must be rejected
-    with pytest.raises(InvalidEvidenceError):
-        record_learning_evidence(
-            db_session,
-            user_id=me_id,
-            skill_id=skill.id,
-            topic_id=topic.id,
-            source_type="practice_quiz",
-            source_id=500,
-            questions_total=0,
-            questions_correct=0,
-            score_percentage=80.0,
-        )
+    other_skill = db_session.query(Skill).filter(Skill.slug == "caching").first()
+    other_topic = (
+        db_session.query(Topic)
+        .filter(Topic.skill_id == skill.id, Topic.id != topic.id)
+        .first()
+    )
+    valid = _answers(db_session, skill, topic, right=1)
 
-    # Negative or out-of-bounds question counts must be rejected
-    for bad_total, bad_correct in [(-1, 0), (3, -1), (3, 4)]:
+    # Evidence that cannot be tied to real, matching questions must be rejected
+    invalid_events = {
+        "no answers": {"answers": []},
+        "no source": {"answers": valid, "source_id": None},
+        "same question twice": {"answers": valid * 2},
+        "unknown question": {"answers": [AnsweredQuestion(999_999, True)]},
+        "wrong skill": {"answers": _answers(db_session, other_skill, right=1)},
+        "wrong topic": {"answers": _answers(db_session, skill, other_topic, right=1)},
+        "lesson with answers": {"answers": valid, "source_type": "lesson_completed"},
+    }
+    for overrides in invalid_events.values():
+        event = {"source_type": "practice_quiz", "source_id": 500, **overrides}
         with pytest.raises(InvalidEvidenceError):
             record_learning_evidence(
                 db_session,
                 user_id=me_id,
                 skill_id=skill.id,
                 topic_id=topic.id,
-                source_type="practice_quiz",
-                source_id=501,
-                questions_total=bad_total,
-                questions_correct=bad_correct,
+                **event,
             )
-
-    # Out-of-range score_percentage must be rejected
-    with pytest.raises(InvalidEvidenceError):
-        record_learning_evidence(
-            db_session,
-            user_id=me_id,
-            skill_id=skill.id,
-            topic_id=topic.id,
-            source_type="practice_quiz",
-            source_id=501,
-            questions_total=2,
-            questions_correct=2,
-            score_percentage=105.0,
-        )
+    assert db_session.query(LearningEvidence).count() == 0
 
     # Repeated lesson_completed updates activity only and is idempotent
     lesson_time_1 = datetime.now(timezone.utc) - timedelta(days=2)
@@ -616,6 +644,7 @@ def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
     assert db_session.query(SkillProgressHistory).filter_by(user_id=me_id).count() == 0
 
     # Duplicate practice_quiz event is idempotent via pre-check and DB constraint savepoint
+    quiz_answers = _answers(db_session, skill, topic, right=2, wrong=1)
     record_learning_evidence(
         db_session,
         user_id=me_id,
@@ -623,8 +652,7 @@ def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
         topic_id=topic.id,
         source_type="practice_quiz",
         source_id=801,
-        questions_total=3,
-        questions_correct=2,
+        answers=quiz_answers,
     )
     dup_state = record_learning_evidence(
         db_session,
@@ -633,8 +661,7 @@ def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
         topic_id=topic.id,
         source_type="practice_quiz",
         source_id=801,
-        questions_total=3,
-        questions_correct=2,
+        answers=quiz_answers,
     )
     assert dup_state.evidence_count == 1
     assert dup_state.graded_questions_count == 3
@@ -651,8 +678,7 @@ def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
         topic_id=topic.id,
         source_type="practice_quiz",
         source_id=801,
-        questions_total=3,
-        questions_correct=2,
+        answers=quiz_answers,
     )
     monkeypatch.undo()
 
@@ -673,8 +699,7 @@ def test_zero_question_invalid_counts_and_duplicate_evidence_handling(
         topic_id=topic.id,
         source_type="practice_quiz",
         source_id=802,
-        questions_total=3,
-        questions_correct=3,
+        answers=_answers(db_session, skill, topic, right=3),
     )
     db_session.commit()
     assert next_state.evidence_count == 2
@@ -802,8 +827,7 @@ def test_declining_trajectory_and_mixed_source_weights(
         topic_id=None,
         source_type="baseline_assessment",
         source_id=9101,
-        questions_total=4,
-        questions_correct=4,
+        answers=_answers(db_session, skill_decline, right=4),
         recorded_at=t1,
     )
     declined = record_learning_evidence(
@@ -813,8 +837,7 @@ def test_declining_trajectory_and_mixed_source_weights(
         topic_id=None,
         source_type="baseline_assessment",
         source_id=9102,
-        questions_total=4,
-        questions_correct=0,
+        answers=_answers(db_session, skill_decline, wrong=4),
         recorded_at=t2,
     )
     # (100 * 0.8 + 0 * 1.0) / 1.8 = 44.44
@@ -830,8 +853,7 @@ def test_declining_trajectory_and_mixed_source_weights(
         topic_id=None,
         source_type="tutor_check",
         source_id=9201,
-        questions_total=2,
-        questions_correct=0,
+        answers=_answers(db_session, skill_mixed, wrong=2),
         recorded_at=t1,
     )
     mixed = record_learning_evidence(
@@ -841,8 +863,7 @@ def test_declining_trajectory_and_mixed_source_weights(
         topic_id=None,
         source_type="baseline_assessment",
         source_id=9202,
-        questions_total=2,
-        questions_correct=2,
+        answers=_answers(db_session, skill_mixed, right=2),
         recorded_at=t2,
     )
     db_session.commit()
@@ -919,6 +940,10 @@ def test_topic_mistake_semantics_single_session_vs_repeated_sessions(
     assert len(topics) >= 2
     topic_single_multi, topic_recovered = topics[0], topics[1]
 
+    single_session_answers = _answers(
+        db_session, skill, topic_single_multi, right=1, wrong=2
+    )
+
     # Single session with 2 mistakes -> multiple_mistakes_in_session=True, repeated_mistakes=False
     record_learning_evidence(
         db_session,
@@ -927,8 +952,7 @@ def test_topic_mistake_semantics_single_session_vs_repeated_sessions(
         topic_id=topic_single_multi.id,
         source_type="practice_quiz",
         source_id=401,
-        questions_total=3,
-        questions_correct=1,
+        answers=single_session_answers,
     )
     # Duplicate call must NOT inflate counts or sessions_with_mistakes
     record_learning_evidence(
@@ -938,8 +962,7 @@ def test_topic_mistake_semantics_single_session_vs_repeated_sessions(
         topic_id=topic_single_multi.id,
         source_type="practice_quiz",
         source_id=401,
-        questions_total=3,
-        questions_correct=1,
+        answers=single_session_answers,
     )
 
     # Single mistake in session 1, then full mastery in session 2 -> needs_revision=False
@@ -952,8 +975,7 @@ def test_topic_mistake_semantics_single_session_vs_repeated_sessions(
         topic_id=topic_recovered.id,
         source_type="practice_quiz",
         source_id=402,
-        questions_total=2,
-        questions_correct=1,
+        answers=_answers(db_session, skill, topic_recovered, right=1, wrong=1),
         recorded_at=t_old,
     )
     record_learning_evidence(
@@ -963,8 +985,7 @@ def test_topic_mistake_semantics_single_session_vs_repeated_sessions(
         topic_id=topic_recovered.id,
         source_type="practice_quiz",
         source_id=403,
-        questions_total=2,
-        questions_correct=2,
+        answers=_answers(db_session, skill, topic_recovered, right=2),
         recorded_at=t_new,
     )
     db_session.commit()
@@ -1013,8 +1034,7 @@ def test_untested_skill_detail_and_filtered_progress_endpoint(
         topic_id=None,
         source_type="practice_quiz",
         source_id=602,
-        questions_total=2,
-        questions_correct=2,
+        answers=_answers(db_session, assessed_skill, right=2),
     )
     db_session.commit()
 

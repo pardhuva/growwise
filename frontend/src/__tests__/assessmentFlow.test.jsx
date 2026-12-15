@@ -103,9 +103,12 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           skill_scope: "path_specific",
           total_questions: 1,
           correct_count: 0,
-          score_percentage: 0.0,
-          proficiency_band: "needs_improvement",
-          is_gap: true,
+          score_percentage: null,
+          evidence_questions_count: 1,
+          evidence_correct_count: 0,
+          proficiency_band: "insufficient_evidence",
+          is_provisional: false,
+          is_gap: false,
         },
         {
           skill_id: 1,
@@ -113,22 +116,26 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           skill_scope: "common",
           total_questions: 1,
           correct_count: 1,
-          score_percentage: 100.0,
-          proficiency_band: "strong",
+          score_percentage: null,
+          evidence_questions_count: 0,
+          evidence_correct_count: 0,
+          proficiency_band: "insufficient_evidence",
+          is_provisional: false,
           is_gap: false,
         },
       ],
       skill_gap_report: {
-        overall_proficiency_band: "developing",
+        overall_proficiency_band: "insufficient_evidence",
         common_skills_score: 100.0,
         path_specific_skills_score: 0.0,
-        strong_skills: ["HTTP and REST APIs"],
+        strong_skills: [],
         moderate_skills: [],
         developing_skills: [],
-        gap_skills: ["FastAPI"],
+        gap_skills: [],
+        insufficient_evidence_skills: ["FastAPI", "HTTP and REST APIs"],
         untested_skills: [],
         recommended_next_steps: [
-          "Build foundational mastery first in: FastAPI.",
+          "Answer more new questions to verify: FastAPI, HTTP and REST APIs.",
         ],
       },
       question_reviews: [
@@ -335,9 +342,20 @@ describe("Growwise Phase 3 Assessment Flow", () => {
       })
     ).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByText(/priority gaps/i)).toBeInTheDocument();
+    // One answer per skill shows a count, never a percentage, band or gap claim.
     expect(
-      screen.getByText(/build foundational mastery first in: fastapi/i)
+      screen.getByText("0 of 1 correct — insufficient evidence")
+    ).toBeInTheDocument();
+    expect(screen.getByText(/not enough new answers/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no critical skill gaps/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/priority gaps/i)).not.toBeInTheDocument();
+    // Only the skill with a blank or repeated question explains itself.
+    expect(
+      screen.getByText(/this attempt: 1 of 1 correct, 0 counted as new evidence/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/counted as new evidence/i)).toHaveLength(1);
+    expect(
+      screen.getByText(/answer more new questions to verify: fastapi/i)
     ).toBeInTheDocument();
   });
 });

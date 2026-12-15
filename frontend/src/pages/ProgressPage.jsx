@@ -7,9 +7,10 @@ import {
   getSkillIntelligence,
 } from "../services/intelligenceService";
 import { getApiErrorMessage } from "../utils/errorMessages";
+import { formatBand, formatProficiency } from "../utils/proficiency";
 
-function formatLabel(value) {
-  return value ? value.replace(/_/g, " ") : "";
+function formatHistoryScore(score, band) {
+  return score !== null ? `${score}% (${formatBand(band)})` : formatBand(band);
 }
 
 export default function ProgressPage() {
@@ -115,12 +116,15 @@ export default function ProgressPage() {
                 </span>
               </div>
               <div className="metric-box">
-                <span className="metric-label">Untested Skills</span>
+                <span className="metric-label">Unverified Skills</span>
                 <strong className="metric-value">
-                  {overview.summary.untested_count}
+                  {overview.summary.insufficient_evidence_count +
+                    overview.summary.untested_count}
                 </strong>
                 <span className="field-hint">
-                  Skills in your path without graded evidence yet
+                  Not enough evidence:{" "}
+                  {overview.summary.insufficient_evidence_count} · Untested:{" "}
+                  {overview.summary.untested_count}
                 </span>
               </div>
             </div>
@@ -187,17 +191,18 @@ export default function ProgressPage() {
                           : ""}
                       </dt>
                       <dd>
-                        {skill.proficiency_score !== null
-                          ? `${skill.proficiency_score}%`
-                          : "Untested"}{" "}
-                        — {formatLabel(skill.proficiency_band)}
+                        {formatProficiency({
+                          score: skill.proficiency_score,
+                          correct: skill.correct_questions_count,
+                          total: skill.graded_questions_count,
+                          band: skill.proficiency_band,
+                          isProvisional: skill.is_provisional,
+                        })}
                       </dd>
                       <p className="field-hint">
                         Confidence: {skill.confidence_level} (
                         {skill.confidence_score}) · Freshness:{" "}
-                        {skill.freshness_status} · Items:{" "}
-                        {skill.correct_questions_count}/
-                        {skill.graded_questions_count}
+                        {skill.freshness_status}
                       </p>
                       {skill.weak_topics.length > 0 && (
                         <p className="field-hint">
@@ -248,8 +253,10 @@ export default function ProgressPage() {
                               <strong>{topic.topic_name}</strong>
                               <p className="field-hint">
                                 {topic.questions_correct}/
-                                {topic.questions_total} correct (
-                                {topic.accuracy_percentage}%)
+                                {topic.questions_total} correct
+                                {topic.accuracy_percentage !== null
+                                  ? ` (${topic.accuracy_percentage}%)`
+                                  : ""}
                                 {topic.repeated_mistakes
                                   ? topic.sessions_with_mistakes !== undefined
                                     ? ` · Repeated mistakes (${topic.sessions_with_mistakes} sessions)`
@@ -280,12 +287,14 @@ export default function ProgressPage() {
                         <div>
                           <strong>{entry.skill_name}</strong>
                           <p className="field-hint">
-                            {entry.previous_score !== null
-                              ? `${entry.previous_score}% (${formatLabel(
+                            {entry.previous_band !== "untested"
+                              ? formatHistoryScore(
+                                  entry.previous_score,
                                   entry.previous_band
-                                )}) → `
-                              : "Initial → "}
-                            {entry.new_score}% ({formatLabel(entry.new_band)}) ·{" "}
+                                )
+                              : "Initial"}{" "}
+                            → {formatHistoryScore(entry.new_score, entry.new_band)}{" "}
+                            ·{" "}
                             {entry.summary_reason}
                           </p>
                         </div>

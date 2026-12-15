@@ -9,6 +9,7 @@ from app.models.assessment import Assessment, SkillAssessmentResult, StudentAnsw
 from app.models.catalog import CareerField, TechnologyPath
 from app.models.intelligence import (
     LearningEvidence,
+    LearningEvidenceQuestion,
     SkillProgressHistory,
     StudentSkillState,
 )
@@ -161,6 +162,9 @@ def test_postgresql_concurrent_assessment_creation_and_submission():
                 cleanup_db.query(SkillProgressHistory).filter(
                     SkillProgressHistory.user_id == user_id
                 ).delete()
+                cleanup_db.query(LearningEvidenceQuestion).filter(
+                    LearningEvidenceQuestion.user_id == user_id
+                ).delete()
                 cleanup_db.query(LearningEvidence).filter(
                     LearningEvidence.user_id == user_id
                 ).delete()
@@ -180,5 +184,96 @@ def test_postgresql_concurrent_assessment_creation_and_submission():
                 if ephemeral_user is not None:
                     cleanup_db.delete(ephemeral_user)
                 cleanup_db.commit()
+        finally:
+            cleanup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_concurrent_tracks_count_shared_questions_once():
+    """Two tracks share common questions; submitting both at once must not double count."""
+    setup_db = SessionLocal()
+    user = User(
+        name="PG Shared Questions",
+        email=f"pg_shared_{uuid.uuid4().hex[:12]}@example.com",
+        is_active=True,
+    )
+    setup_db.add(user)
+    setup_db.commit()
+    user_id = user.id
+
+    try:
+        submissions = []
+        question_ids = []
+        for slug in ("python-fastapi", "python-django"):
+            path = setup_db.query(TechnologyPath).filter_by(slug=slug).one()
+            assessment = create_assessment_for_user(
+                setup_db,
+                user_id,
+                AssessmentCreateRequest(
+                    career_field_id=path.career_field_id,
+                    technology_path_id=path.id,
+                    question_count=10,
+                ),
+            )
+            question_ids.append({q.question_id for q in assessment.questions})
+            submissions.append(
+                (
+                    assessment.id,
+                    [
+                        AnswerSubmissionItem(
+                            assessment_question_id=q.id,
+                            submitted_answer=q.correct_answer_snapshot,
+                        )
+                        for q in assessment.questions
+                    ],
+                )
+            )
+        assert question_ids[0] & question_ids[1]
+        setup_db.close()
+
+        barrier = threading.Barrier(2)
+
+        def submit(submission):
+            assessment_id, answers = submission
+            db = SessionLocal()
+            try:
+                barrier.wait(timeout=5)
+                submit_assessment_answers(
+                    db, user_id, assessment_id, AssessmentSubmitRequest(answers=answers)
+                )
+            finally:
+                db.close()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(submit, submissions))
+
+        check_db = SessionLocal()
+        try:
+            counted = [
+                row.question_id
+                for row in check_db.query(LearningEvidenceQuestion).filter_by(
+                    user_id=user_id, counts_as_evidence=True
+                )
+            ]
+            assert sorted(counted) == sorted(question_ids[0] | question_ids[1])
+            states = check_db.query(StudentSkillState).filter_by(user_id=user_id).all()
+            assert sum(s.graded_questions_count for s in states) == len(counted)
+        finally:
+            check_db.close()
+    finally:
+        cleanup_db = SessionLocal()
+        try:
+            for model in (
+                LearningEvidenceQuestion,
+                SkillProgressHistory,
+                LearningEvidence,
+                StudentSkillState,
+            ):
+                cleanup_db.query(model).filter_by(user_id=user_id).delete()
+            for assessment in cleanup_db.query(Assessment).filter_by(user_id=user_id):
+                cleanup_db.delete(assessment)
+            cleanup_db.flush()
+            cleanup_db.query(User).filter_by(id=user_id).delete()
+            cleanup_db.commit()
         finally:
             cleanup_db.close()

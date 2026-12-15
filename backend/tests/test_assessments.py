@@ -12,7 +12,7 @@ from app.models.catalog import (
     TechnologyPathSkill,
     Topic,
 )
-from app.services.assessment_service import _classify_proficiency
+from app.services.scoring import classify_proficiency_band
 
 
 def _register_and_login(
@@ -171,7 +171,11 @@ def test_submit_assessment_grades_deterministically_and_builds_gap_report(
     assert result_data["assessment"]["correct_count"] == expected_correct
     assert result_data["skill_gap_report"]["common_skills_score"] == 100.0
     assert result_data["skill_gap_report"]["path_specific_skills_score"] == 0.0
-    assert len(result_data["skill_gap_report"]["gap_skills"]) >= 1
+    # One question per skill is too little evidence to call anything a gap
+    assert result_data["skill_gap_report"]["gap_skills"] == []
+    assert len(result_data["skill_gap_report"]["insufficient_evidence_skills"]) == 10
+    assert all(r["score_percentage"] is None for r in result_data["skill_results"])
+    assert not any(r["is_gap"] for r in result_data["skill_results"])
     assert len(result_data["skill_gap_report"]["recommended_next_steps"]) >= 1
     assert len(result_data["question_reviews"]) == 10
 
@@ -417,14 +421,17 @@ def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
     client: TestClient,
     db_session: Session,
 ):
-    # Direct boundary unit assertions
-    assert _classify_proficiency(49.99) == "needs_improvement"
-    assert _classify_proficiency(50.0) == "developing"
-    assert _classify_proficiency(69.99) == "developing"
-    assert _classify_proficiency(70.0) == "moderate"
-    assert _classify_proficiency(84.99) == "moderate"
-    assert _classify_proficiency(85.0) == "strong"
-    assert _classify_proficiency(100.0) == "strong"
+    # Direct boundary unit assertions, with ample evidence
+    def classify(score: float) -> str:
+        return classify_proficiency_band(score, question_count=10, evidence_units=10.0)
+
+    assert classify(49.99) == "needs_improvement"
+    assert classify(50.0) == "developing"
+    assert classify(69.99) == "developing"
+    assert classify(70.0) == "moderate"
+    assert classify(84.99) == "moderate"
+    assert classify(85.0) == "strong"
+    assert classify(100.0) == "strong"
 
     # Build a custom track with exact question counts to hit 50%, 70%, 85%, and 25%
     field = CareerField(slug="test-field", name="Test Field")

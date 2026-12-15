@@ -69,6 +69,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
               moderate_count: 0,
               developing_count: 1,
               needs_improvement_count: 0,
+              insufficient_evidence_count: 0,
               untested_count: 0,
             },
             skills: [
@@ -79,6 +80,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
                 skill_scope: "common",
                 proficiency_score: 50.0,
                 proficiency_band: "developing",
+                is_provisional: true,
                 confidence_score: 0.65,
                 confidence_level: "medium",
                 freshness_status: "fresh",
@@ -96,6 +98,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
                 skill_scope: "common",
                 proficiency_score: 100.0,
                 proficiency_band: "strong",
+                is_provisional: false,
                 confidence_score: 0.85,
                 confidence_level: "high",
                 freshness_status: "fresh",
@@ -150,6 +153,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
               moderate_count: 0,
               developing_count: 1,
               needs_improvement_count: 0,
+              insufficient_evidence_count: 0,
               untested_count: 0,
             },
             history: [
@@ -205,7 +209,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
                 questions_incorrect: 2,
                 sessions_with_mistakes: 2,
                 multiple_mistakes_in_session: true,
-                accuracy_percentage: 0.0,
+                accuracy_percentage: null,
                 repeated_mistakes: true,
                 needs_revision: true,
                 last_practiced_at: "2026-12-15T12:00:00Z",
@@ -238,6 +242,11 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
       screen.getByText(/baseline assessment #1: 2\/4 correct/i)
     ).toBeInTheDocument();
 
+    expect(
+      screen.getByText("50% (2 of 4 correct) — developing (provisional)")
+    ).toBeInTheDocument();
+    expect(screen.getByText("100% (6 of 6 correct) — strong")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: /inspect topics/i }));
 
     expect(
@@ -247,7 +256,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /0\/2 correct \(0%\).*repeated mistakes \(2 sessions\).*multiple mistakes in a session/i
+        /0\/2 correct ·.*repeated mistakes \(2 sessions\).*multiple mistakes in a session/i
       )
     ).toBeInTheDocument();
   });
@@ -280,6 +289,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
               moderate_count: 0,
               developing_count: 0,
               needs_improvement_count: 0,
+              insufficient_evidence_count: 0,
               untested_count: 0,
             },
             skills: [],
@@ -348,6 +358,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
               moderate_count: 0,
               developing_count: 0,
               needs_improvement_count: 0,
+              insufficient_evidence_count: 0,
               untested_count: 1,
             },
             skills: [
@@ -358,6 +369,7 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
                 skill_scope: "common",
                 proficiency_score: null,
                 proficiency_band: "untested",
+                is_provisional: false,
                 confidence_score: 0.0,
                 confidence_level: "low",
                 freshness_status: "untested",
@@ -414,8 +426,8 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
 
     renderApp("/progress");
 
-    expect(await screen.findByText(/untested — untested/i)).toBeInTheDocument();
-    expect(screen.queryByText(/0% — untested/i)).not.toBeInTheDocument();
+    expect(await screen.findByText("untested")).toBeInTheDocument();
+    expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
 
     const inspectBtn = screen.getByRole("button", { name: /inspect topics/i });
     await user.click(inspectBtn);

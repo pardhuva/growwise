@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import zip_longest
 import logging
@@ -24,7 +25,20 @@ from app.services.catalog_service import (
     get_resolved_skills_for_path,
     validate_field_and_path,
 )
-from app.services.intelligence_service import record_assessment_intelligence
+from app.services.intelligence_service import (
+    GradedQuestion,
+    grade_assessment_evidence,
+    lock_student,
+    record_assessment_intelligence,
+)
+from app.services.scoring import (
+    INSUFFICIENT_EVIDENCE,
+    UNTESTED,
+    classify_proficiency_band,
+    compute_evidence_units,
+    has_band,
+    is_provisional,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,15 +87,46 @@ def _normalize_experience_level(
     return "beginner"
 
 
-def _classify_proficiency(score_percentage: float) -> str:
-    """Classify a percentage score into mutually exclusive bands."""
-    if score_percentage >= 85.0:
-        return "strong"
-    if score_percentage >= 70.0:
-        return "moderate"
-    if score_percentage >= 50.0:
-        return "developing"
-    return "needs_improvement"
+@dataclass(frozen=True)
+class EvidenceSummary:
+    """What one assessment shows about proficiency, separate from its score."""
+
+    question_count: int
+    correct_count: int
+    score_percentage: float | None
+    band: str
+    provisional: bool
+
+    @property
+    def is_gap(self) -> bool:
+        return self.band in {"needs_improvement", "developing"}
+
+
+def _summarize_evidence(graded: list[GradedQuestion]) -> EvidenceSummary:
+    """Classify using only new, answered questions, as the skill profile does."""
+    counted = [item for item in graded if item.counts_as_evidence]
+    correct = sum(1 for item in counted if item.is_correct)
+    units = compute_evidence_units(item.difficulty for item in counted)
+    score = round((correct / len(counted)) * 100.0, 2) if counted else None
+    band = classify_proficiency_band(score, len(counted), units)
+    return EvidenceSummary(
+        question_count=len(counted),
+        correct_count=correct,
+        score_percentage=score if has_band(band) else None,
+        band=INSUFFICIENT_EVIDENCE if band == UNTESTED else band,
+        provisional=is_provisional(band, units),
+    )
+
+
+def _summarize_evidence_by_skill(
+    graded: list[GradedQuestion],
+) -> dict[int, EvidenceSummary]:
+    by_skill: dict[int, list[GradedQuestion]] = defaultdict(list)
+    for item in graded:
+        by_skill[item.skill_id].append(item)
+    return {
+        skill_id: _summarize_evidence(items) for skill_id, items in by_skill.items()
+    }
 
 
 def _interleave_skills(
@@ -444,6 +489,10 @@ def submit_assessment_answers(
     payload: AssessmentSubmitRequest,
 ) -> Assessment:
     """Evaluate submitted answers deterministically and persist skill results."""
+    # Lock the student first: whether a question is a repeat depends on their
+    # other submissions, and assessment creation takes locks in this order too.
+    lock_student(db, user_id)
+
     # Acquire a row-level lock on the Assessment row in PostgreSQL before grading
     # so concurrent submissions serialize cleanly instead of racing.
     locked_assessment = (
@@ -520,21 +569,6 @@ def submit_assessment_answers(
         else 0.0
     )
 
-    for skill_id, stats in skill_stats.items():
-        skill_score = round((stats["correct"] / stats["total"]) * 100.0, 2)
-        db.add(
-            SkillAssessmentResult(
-                assessment_id=assessment.id,
-                skill_id=skill_id,
-                skill_scope=stats["skill_scope"],
-                total_questions=stats["total"],
-                correct_count=stats["correct"],
-                score_percentage=skill_score,
-                proficiency_band=_classify_proficiency(skill_score),
-                is_gap=skill_score < 70.0,
-            )
-        )
-
     assessment.correct_count = total_correct
     assessment.total_questions = total_questions
     assessment.score_percentage = overall_score
@@ -542,6 +576,26 @@ def submit_assessment_answers(
     assessment.submitted_at = now
 
     try:
+        db.flush()
+        evidence_by_skill = _summarize_evidence_by_skill(
+            grade_assessment_evidence(db, assessment)
+        )
+        for skill_id, stats in skill_stats.items():
+            evidence = evidence_by_skill[skill_id]
+            db.add(
+                SkillAssessmentResult(
+                    assessment_id=assessment.id,
+                    skill_id=skill_id,
+                    skill_scope=stats["skill_scope"],
+                    total_questions=stats["total"],
+                    correct_count=stats["correct"],
+                    score_percentage=round(
+                        (stats["correct"] / stats["total"]) * 100.0, 2
+                    ),
+                    proficiency_band=evidence.band,
+                    is_gap=evidence.is_gap,
+                )
+            )
         db.flush()
         record_assessment_intelligence(db, assessment)
         db.commit()
@@ -591,6 +645,11 @@ def get_assessment_results_data(
         key=lambda r: (r.score_percentage, r.skill.name),
     )
 
+    # Bands come from the original answers, not the stored results, so attempts
+    # made before the evidence rules existed are shown consistently.
+    graded = grade_assessment_evidence(db, assessment)
+    evidence_by_skill = _summarize_evidence_by_skill(graded)
+
     _, _, common_skills, path_specific_skills = get_resolved_skills_for_path(
         db,
         assessment.technology_path_id,
@@ -606,18 +665,18 @@ def get_assessment_results_data(
     moderate_skills: list[str] = []
     developing_skills: list[str] = []
     gap_skills: list[str] = []
+    insufficient_evidence_skills: list[str] = []
     common_totals = [0, 0]
     path_totals = [0, 0]
 
     for res in sorted_skill_results:
-        if res.proficiency_band == "strong":
-            strong_skills.append(res.skill.name)
-        elif res.proficiency_band == "moderate":
-            moderate_skills.append(res.skill.name)
-        elif res.proficiency_band == "developing":
-            developing_skills.append(res.skill.name)
-        else:
-            gap_skills.append(res.skill.name)
+        {
+            "strong": strong_skills,
+            "moderate": moderate_skills,
+            "developing": developing_skills,
+            "needs_improvement": gap_skills,
+            INSUFFICIENT_EVIDENCE: insufficient_evidence_skills,
+        }[evidence_by_skill[res.skill_id].band].append(res.skill.name)
 
         if res.skill_scope == "common":
             common_totals[0] += res.correct_count
@@ -650,11 +709,21 @@ def get_assessment_results_data(
         recommendations.append(
             f"Solidify intermediate concepts and edge cases in: {', '.join(moderate_skills[:3])}."
         )
+    if insufficient_evidence_skills:
+        recommendations.append(
+            "Answer more new questions to verify: "
+            f"{', '.join(insufficient_evidence_skills)}."
+        )
     if untested_skills:
         recommendations.append(
             f"Skills not yet covered in this baseline: {', '.join(untested_skills)}."
         )
-    if not gap_skills and not developing_skills and not moderate_skills and strong_skills:
+    if strong_skills and not (
+        gap_skills
+        or developing_skills
+        or moderate_skills
+        or insufficient_evidence_skills
+    ):
         recommendations.append(
             "Strong baseline performance across all assessed skills. Move forward with higher-difficulty practice."
         )
@@ -681,10 +750,6 @@ def get_assessment_results_data(
         for aq in sorted(assessment.questions, key=lambda q: q.order_index)
     ]
 
-    overall_score = (
-        assessment.score_percentage if assessment.score_percentage is not None else 0.0
-    )
-
     return {
         "assessment": serialize_assessment_summary(assessment),
         "skill_results": [
@@ -694,20 +759,26 @@ def get_assessment_results_data(
                 "skill_scope": r.skill_scope,
                 "total_questions": r.total_questions,
                 "correct_count": r.correct_count,
-                "score_percentage": r.score_percentage,
-                "proficiency_band": r.proficiency_band,
-                "is_gap": r.is_gap,
+                "score_percentage": evidence_by_skill[r.skill_id].score_percentage,
+                "evidence_questions_count": (
+                    evidence_by_skill[r.skill_id].question_count
+                ),
+                "evidence_correct_count": evidence_by_skill[r.skill_id].correct_count,
+                "proficiency_band": evidence_by_skill[r.skill_id].band,
+                "is_provisional": evidence_by_skill[r.skill_id].provisional,
+                "is_gap": evidence_by_skill[r.skill_id].is_gap,
             }
             for r in sorted_skill_results
         ],
         "skill_gap_report": {
-            "overall_proficiency_band": _classify_proficiency(overall_score),
+            "overall_proficiency_band": _summarize_evidence(graded).band,
             "common_skills_score": common_score,
             "path_specific_skills_score": path_score,
             "strong_skills": strong_skills,
             "moderate_skills": moderate_skills,
             "developing_skills": developing_skills,
             "gap_skills": gap_skills,
+            "insufficient_evidence_skills": insufficient_evidence_skills,
             "untested_skills": untested_skills,
             "recommended_next_steps": recommendations,
         },

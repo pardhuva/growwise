@@ -67,6 +67,8 @@ class StudentSkillState(Base):
         default=0,
         nullable=False,
     )
+    # Difficulty-weighted evidence. NULL until the state is next recomputed.
+    evidence_units: Mapped[float | None] = mapped_column(Float, nullable=True)
     last_assessed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -151,6 +153,56 @@ class LearningEvidence(Base):
     user = relationship("User")
     skill = relationship("Skill")
     topic = relationship("Topic")
+    questions = relationship(
+        "LearningEvidenceQuestion",
+        back_populates="evidence",
+        order_by="LearningEvidenceQuestion.id",
+    )
+
+
+class LearningEvidenceQuestion(Base):
+    """One question a student met in an evidence event, whether or not it counts.
+
+    `counts_as_evidence` is false for blank answers and repeated questions. The
+    partial unique index guarantees a question counts at most once per student,
+    whichever feature asked it.
+    """
+
+    __tablename__ = "learning_evidence_questions"
+    __table_args__ = (
+        UniqueConstraint("evidence_id", "question_id", name="uq_evidence_question"),
+        Index(
+            "uq_evidence_question_counted_once",
+            "user_id",
+            "question_id",
+            unique=True,
+            postgresql_where=text("counts_as_evidence"),
+            sqlite_where=text("counts_as_evidence"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evidence_id: Mapped[int] = mapped_column(
+        ForeignKey("learning_evidence.id"),
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("questions.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    difficulty: Mapped[str] = mapped_column(String(30), nullable=False)
+    # NULL means the question was left blank.
+    is_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    counts_as_evidence: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+    evidence = relationship("LearningEvidence", back_populates="questions")
+    question = relationship("Question")
 
 
 class SkillProgressHistory(Base):

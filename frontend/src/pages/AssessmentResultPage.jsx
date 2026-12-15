@@ -2,10 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getAssessmentResults } from "../services/assessmentService";
 import { getApiErrorMessage } from "../utils/errorMessages";
-
-function formatBand(band) {
-  return band.replace("_", " ");
-}
+import { formatBand, formatProficiency } from "../utils/proficiency";
 
 export default function AssessmentResultPage() {
   const { id } = useParams();
@@ -66,8 +63,8 @@ export default function AssessmentResultPage() {
                 </strong>
                 <span className="field-hint">
                   {results.assessment.correct_count} /{" "}
-                  {results.assessment.total_questions} correct (
-                  {formatBand(results.skill_gap_report.overall_proficiency_band)})
+                  {results.assessment.total_questions} correct · New answers:{" "}
+                  {formatBand(results.skill_gap_report.overall_proficiency_band)}
                 </span>
               </div>
 
@@ -109,9 +106,24 @@ export default function AssessmentResultPage() {
                     </p>
                   )}
                 </div>
+              ) : results.skill_gap_report.insufficient_evidence_skills.length >
+                0 ? (
+                <p className="banner banner-info">
+                  Not enough new answers to confirm skill gaps yet.
+                </p>
               ) : (
                 <p className="banner banner-success">
                   No critical skill gaps detected across assessed skills.
+                </p>
+              )}
+
+              {results.skill_gap_report.insufficient_evidence_skills.length >
+                0 && (
+                <p>
+                  <strong>Not Enough Evidence Yet:</strong>{" "}
+                  {results.skill_gap_report.insufficient_evidence_skills.join(
+                    ", "
+                  )}
                 </p>
               )}
 
@@ -158,11 +170,24 @@ export default function AssessmentResultPage() {
                     )
                   </dt>
                   <dd>
-                    {skill.score_percentage}% ({skill.correct_count}/
-                    {skill.total_questions}) —{" "}
-                    {formatBand(skill.proficiency_band)}
+                    {formatProficiency({
+                      score: skill.score_percentage,
+                      correct: skill.evidence_correct_count,
+                      total: skill.evidence_questions_count,
+                      band: skill.proficiency_band,
+                      isProvisional: skill.is_provisional,
+                    })}
                     {skill.is_gap ? " · Gap" : ""}
                   </dd>
+                  {skill.evidence_questions_count < skill.total_questions && (
+                    <p className="field-hint">
+                      This attempt: {skill.correct_count} of{" "}
+                      {skill.total_questions} correct,{" "}
+                      {skill.evidence_questions_count} counted as new evidence.
+                      Blank and repeated questions are not used to judge
+                      proficiency.
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
