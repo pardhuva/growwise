@@ -20,7 +20,6 @@ dist/
 coverage/
 
 # AI models and caches
-models/
 ollama_models/
 .cache/
 huggingface_cache/
