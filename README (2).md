@@ -1,3 +1,6 @@
+> **Historical document:** this describes the original plan, not the current one.
+> Current direction: [GROWWISE_CONTEXT.md](GROWWISE_CONTEXT.md). Build order and status: [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
+
 # AI Career Learning & Readiness Platform
 
 An AI-powered learning and career-preparation platform for engineering students and fresh graduates. It helps learners understand their current skills, follow a personalized learning plan, learn technical concepts with an AI tutor, practice through assessments, and prepare for software engineering interviews.

@@ -1,3 +1,6 @@
+> **Historical document:** this describes the original plan, not the current one.
+> Current direction: [GROWWISE_CONTEXT.md](GROWWISE_CONTEXT.md). Build order and status: [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
+
 # Growwise — Technology Stack
 
 ## 1. Project Overview
