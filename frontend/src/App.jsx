@@ -2,6 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import { ProtectedRoute, PublicOnlyRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthProvider";
+import AssessmentResultPage from "./pages/AssessmentResultPage";
+import AssessmentStartPage from "./pages/AssessmentStartPage";
+import AssessmentTakePage from "./pages/AssessmentTakePage";
 import DashboardPage from "./pages/DashboardPage";
 import LoginPage from "./pages/LoginPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -21,6 +24,12 @@ export function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/assessments/new" element={<AssessmentStartPage />} />
+          <Route path="/assessments/:id" element={<AssessmentTakePage />} />
+          <Route
+            path="/assessments/:id/results"
+            element={<AssessmentResultPage />}
+          />
         </Route>
 
         <Route path="*" element={<Navigate to="/profile" replace />} />

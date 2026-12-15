@@ -21,6 +21,7 @@ export default function Navbar() {
           {isAuthenticated ? (
             <>
               <NavLink to="/dashboard">Dashboard</NavLink>
+              <NavLink to="/assessments/new">Assessments</NavLink>
               <NavLink to="/profile">Student Profile</NavLink>
               <span className="nav-user">{user?.name}</span>
               <button

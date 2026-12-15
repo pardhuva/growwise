@@ -10,6 +10,8 @@ class StudentProfileBase(BaseModel):
     graduation_year: int | None = Field(default=None, ge=1950, le=2100)
     career_goal: str | None = Field(default=None, max_length=100)
     experience_level: str | None = Field(default=None, max_length=50)
+    career_field_id: int | None = Field(default=None, ge=1)
+    technology_path_id: int | None = Field(default=None, ge=1)
 
     @field_validator(
         "college",

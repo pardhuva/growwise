@@ -9,6 +9,7 @@ from app.schemas.profile import (
     StudentProfileResponse,
     StudentProfileUpdate,
 )
+from app.services.catalog_service import InvalidCareerSelectionError
 from app.services.profile_service import (
     ProfileAlreadyExistsError,
     ProfileNotFoundError,
@@ -33,6 +34,11 @@ def create_my_profile(
     """Create the authenticated user's student profile."""
     try:
         return create_profile_for_user(db, current_user.id, profile_data)
+    except InvalidCareerSelectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
     except ProfileAlreadyExistsError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -64,6 +70,11 @@ def update_my_profile(
     """Update the authenticated user's student profile."""
     try:
         return update_profile_for_user(db, current_user.id, profile_data)
+    except InvalidCareerSelectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
     except ProfileNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

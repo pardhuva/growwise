@@ -1,0 +1,343 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppRoutes } from "../App";
+import { AuthProvider } from "../context/AuthProvider";
+import api from "../services/api";
+
+const originalAdapter = api.defaults.adapter;
+
+function renderApp(initialRoute = "/assessments/new") {
+  return render(
+    <MemoryRouter initialEntries={[initialRoute]}>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </MemoryRouter>
+  );
+}
+
+describe("Growwise Phase 3 Assessment Flow", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    api.defaults.adapter = originalAdapter;
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+  });
+
+  it("redirects unauthenticated users from /assessments/new to /login", async () => {
+    renderApp("/assessments/new");
+
+    expect(
+      await screen.findByRole("heading", { name: /log in to growwise/i })
+    ).toBeInTheDocument();
+  });
+
+  it("allows selecting a track, starting an assessment, answering questions, and viewing the skill gap report", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("growwise_access_token", "valid-jwt");
+
+    const sampleAssessment = {
+      id: 42,
+      career_field_id: 1,
+      career_field_name: "Backend Engineering",
+      technology_path_id: 1,
+      technology_path_name: "Python + FastAPI",
+      experience_level: "beginner",
+      attempt_number: 1,
+      status: "in_progress",
+      total_questions: 2,
+      correct_count: 0,
+      score_percentage: null,
+      started_at: "2026-12-15T12:00:00Z",
+      submitted_at: null,
+      questions: [
+        {
+          id: 101,
+          order_index: 1,
+          skill_id: 1,
+          skill_name: "HTTP and REST APIs",
+          skill_scope: "common",
+          topic_id: 1,
+          topic_name: "HTTP Methods & Status Codes",
+          question_type: "mcq",
+          difficulty: "beginner",
+          prompt: "Which HTTP status code indicates resource creation?",
+          options: [
+            { key: "A", text: "200 OK" },
+            { key: "B", text: "201 Created" },
+          ],
+        },
+        {
+          id: 102,
+          order_index: 2,
+          skill_id: 8,
+          skill_name: "FastAPI",
+          skill_scope: "path_specific",
+          topic_id: 15,
+          topic_name: "Dependency Injection",
+          question_type: "objective",
+          difficulty: "beginner",
+          prompt: "Which FastAPI function declares a dependency?",
+          options: null,
+        },
+      ],
+    };
+
+    const sampleResults = {
+      assessment: {
+        ...sampleAssessment,
+        status: "submitted",
+        correct_count: 1,
+        score_percentage: 50.0,
+        submitted_at: "2026-12-15T12:05:00Z",
+      },
+      skill_results: [
+        {
+          skill_id: 8,
+          skill_name: "FastAPI",
+          skill_scope: "path_specific",
+          total_questions: 1,
+          correct_count: 0,
+          score_percentage: 0.0,
+          proficiency_band: "needs_improvement",
+          is_gap: true,
+        },
+        {
+          skill_id: 1,
+          skill_name: "HTTP and REST APIs",
+          skill_scope: "common",
+          total_questions: 1,
+          correct_count: 1,
+          score_percentage: 100.0,
+          proficiency_band: "strong",
+          is_gap: false,
+        },
+      ],
+      skill_gap_report: {
+        overall_proficiency_band: "developing",
+        common_skills_score: 100.0,
+        path_specific_skills_score: 0.0,
+        strong_skills: ["HTTP and REST APIs"],
+        moderate_skills: [],
+        developing_skills: [],
+        gap_skills: ["FastAPI"],
+        untested_skills: [],
+        recommended_next_steps: [
+          "Build foundational mastery first in: FastAPI.",
+        ],
+      },
+      question_reviews: [
+        {
+          assessment_question_id: 101,
+          order_index: 1,
+          skill_name: "HTTP and REST APIs",
+          topic_name: "HTTP Methods & Status Codes",
+          difficulty: "beginner",
+          question_type: "mcq",
+          prompt: "Which HTTP status code indicates resource creation?",
+          options: sampleAssessment.questions[0].options,
+          submitted_answer: "B",
+          correct_answer: "B",
+          is_correct: true,
+          explanation: "201 Created indicates resource creation.",
+        },
+        {
+          assessment_question_id: 102,
+          order_index: 2,
+          skill_name: "FastAPI",
+          topic_name: "Dependency Injection",
+          difficulty: "beginner",
+          question_type: "objective",
+          prompt: "Which FastAPI function declares a dependency?",
+          options: null,
+          submitted_answer: "Inject",
+          correct_answer: "Depends",
+          is_correct: false,
+          explanation: "FastAPI uses Depends().",
+        },
+      ],
+    };
+
+    let submitted = false;
+
+    api.defaults.adapter = async (config) => {
+      expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
+
+      if (config.url === "/auth/me" && config.method === "get") {
+        return {
+          data: {
+            id: 1,
+            name: "Asha Kumar",
+            email: "asha@example.com",
+            is_active: true,
+            created_at: "2026-12-15T10:00:00Z",
+          },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/career-fields" && config.method === "get") {
+        return {
+          data: [
+            {
+              id: 1,
+              slug: "backend-engineering",
+              name: "Backend Engineering",
+              description: "Server-side APIs",
+            },
+          ],
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (
+        config.url === "/career-fields/1/technology-paths" &&
+        config.method === "get"
+      ) {
+        return {
+          data: [
+            {
+              id: 1,
+              career_field_id: 1,
+              slug: "python-fastapi",
+              name: "Python + FastAPI",
+              description: "Async Python APIs",
+            },
+          ],
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/technology-paths/1/skills" && config.method === "get") {
+        return {
+          data: {
+            career_field: {
+              id: 1,
+              slug: "backend-engineering",
+              name: "Backend Engineering",
+            },
+            technology_path: {
+              id: 1,
+              career_field_id: 1,
+              slug: "python-fastapi",
+              name: "Python + FastAPI",
+            },
+            common_skills: [
+              {
+                id: 1,
+                slug: "http-rest-apis",
+                name: "HTTP and REST APIs",
+                skill_scope: "common",
+                topics: [],
+              },
+            ],
+            path_specific_skills: [
+              {
+                id: 8,
+                slug: "fastapi",
+                name: "FastAPI",
+                skill_scope: "path_specific",
+                topics: [],
+              },
+            ],
+          },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/profiles/me" && config.method === "get") {
+        return Promise.reject({
+          response: { status: 404, data: { detail: "Student profile not found" } },
+          config,
+        });
+      }
+      if (config.url === "/assessments" && config.method === "get") {
+        return { data: [], status: 200, statusText: "OK", headers: {}, config };
+      }
+      if (config.url === "/assessments" && config.method === "post") {
+        return {
+          data: sampleAssessment,
+          status: 201,
+          statusText: "Created",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/assessments/42" && config.method === "get") {
+        return {
+          data: submitted ? sampleResults.assessment : sampleAssessment,
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/assessments/42/submit" && config.method === "post") {
+        submitted = true;
+        return {
+          data: sampleResults,
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/assessments/42/results" && config.method === "get") {
+        return {
+          data: sampleResults,
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderApp("/assessments/new");
+
+    expect(
+      await screen.findByText(/skills covered in this assessment/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText("HTTP and REST APIs")).toBeInTheDocument();
+    expect(screen.getByText("FastAPI")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /start assessment/i }));
+
+    expect(
+      await screen.findByText(
+        /which http status code indicates resource creation/i
+      )
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/201 Created/i));
+    await user.type(screen.getByLabelText(/your answer/i), "Inject");
+    await user.click(
+      screen.getByRole("button", { name: /submit assessment/i })
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /assessment & skill gap report/i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByText(/priority gaps/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/build foundational mastery first in: fastapi/i)
+    ).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/useAuth";
 import {
+  getCareerFields,
+  getTechnologyPaths,
+} from "../services/catalogService";
+import {
   createMyProfile,
   getMyProfile,
   updateMyProfile,
@@ -14,6 +18,8 @@ const EMPTY_FORM = {
   graduation_year: "",
   career_goal: "",
   experience_level: "",
+  career_field_id: "",
+  technology_path_id: "",
 };
 
 function profileToFormState(profile) {
@@ -27,6 +33,15 @@ function profileToFormState(profile) {
         : "",
     career_goal: profile?.career_goal ?? "",
     experience_level: profile?.experience_level ?? "",
+    career_field_id:
+      profile?.career_field_id !== null && profile?.career_field_id !== undefined
+        ? String(profile.career_field_id)
+        : "",
+    technology_path_id:
+      profile?.technology_path_id !== null &&
+      profile?.technology_path_id !== undefined
+        ? String(profile.technology_path_id)
+        : "",
   };
 }
 
@@ -35,6 +50,8 @@ export default function ProfilePage() {
 
   const [profile, setProfile] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const [careerFields, setCareerFields] = useState([]);
+  const [techPaths, setTechPaths] = useState([]);
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,12 +90,30 @@ export default function ProfilePage() {
     let isMounted = true;
 
     const loadInitialProfile = async () => {
+      let loadedFields = [];
+      try {
+        loadedFields = await getCareerFields();
+      } catch {
+        // Career catalog is optional if unavailable
+      }
+      if (!isMounted) return;
+      setCareerFields(loadedFields);
+
       try {
         const data = await getMyProfile();
         if (!isMounted) return;
         setProfile(data);
         setFormData(profileToFormState(data));
         setIsEditing(false);
+
+        if (data?.career_field_id) {
+          try {
+            const paths = await getTechnologyPaths(data.career_field_id);
+            if (isMounted) setTechPaths(paths);
+          } catch {
+            if (isMounted) setTechPaths([]);
+          }
+        }
       } catch (error) {
         if (!isMounted) return;
         if (error?.response?.status === 404) {
@@ -103,6 +138,29 @@ export default function ProfilePage() {
       isMounted = false;
     };
   }, []);
+
+  const handleCareerFieldChange = async (event) => {
+    const newFieldId = event.target.value;
+    setFormData((prev) => ({
+      ...prev,
+      career_field_id: newFieldId,
+      technology_path_id: "",
+    }));
+    if (formError) setFormError("");
+    if (successMessage) setSuccessMessage("");
+
+    if (!newFieldId) {
+      setTechPaths([]);
+      return;
+    }
+
+    try {
+      const paths = await getTechnologyPaths(Number(newFieldId));
+      setTechPaths(paths);
+    } catch {
+      setTechPaths([]);
+    }
+  };
 
   const handleFieldChange = (event) => {
     const { name, value } = event.target;
@@ -133,6 +191,12 @@ export default function ProfilePage() {
         graduation_year: parsedYear,
         career_goal: formData.career_goal.trim() || null,
         experience_level: formData.experience_level.trim() || null,
+        career_field_id: formData.career_field_id
+          ? Number(formData.career_field_id)
+          : null,
+        technology_path_id: formData.technology_path_id
+          ? Number(formData.technology_path_id)
+          : null,
       },
     };
   };
@@ -240,6 +304,26 @@ export default function ProfilePage() {
                 <dt>Experience Level</dt>
                 <dd>{profile.experience_level || "Not provided"}</dd>
               </div>
+              {careerFields.length > 0 && (
+                <>
+                  <div>
+                    <dt>Career Field</dt>
+                    <dd>
+                      {careerFields.find(
+                        (f) => f.id === profile.career_field_id
+                      )?.name || "Not selected"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Technology Path</dt>
+                    <dd>
+                      {techPaths.find(
+                        (p) => p.id === profile.technology_path_id
+                      )?.name || "Not selected"}
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
 
             <button
@@ -328,6 +412,47 @@ export default function ProfilePage() {
                 onChange={handleFieldChange}
               />
             </div>
+
+            {careerFields.length > 0 && (
+              <>
+                <div className="form-field">
+                  <label htmlFor="profile-career-field">Career Field</label>
+                  <select
+                    id="profile-career-field"
+                    name="career_field_id"
+                    value={formData.career_field_id}
+                    onChange={handleCareerFieldChange}
+                  >
+                    <option value="">Select career field (optional)</option>
+                    {careerFields.map((field) => (
+                      <option key={field.id} value={field.id}>
+                        {field.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="profile-technology-path">
+                    Technology Path
+                  </label>
+                  <select
+                    id="profile-technology-path"
+                    name="technology_path_id"
+                    value={formData.technology_path_id}
+                    onChange={handleFieldChange}
+                    disabled={!formData.career_field_id}
+                  >
+                    <option value="">Select technology path (optional)</option>
+                    {techPaths.map((path) => (
+                      <option key={path.id} value={path.id}>
+                        {path.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
 
             <div className="form-field">
               <label htmlFor="profile-experience-level">Experience Level</label>

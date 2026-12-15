@@ -215,19 +215,19 @@ A student can register, log in, complete onboarding, and access a personalized d
 
 ### Features
 
-- [ ] Define Backend Engineer skill categories.
-- [ ] Define individual topics under each category.
-- [ ] Create a structured question bank.
-- [ ] Support multiple-choice questions.
-- [ ] Support short technical explanations.
-- [ ] Support difficulty levels.
-- [ ] Implement assessment sessions.
-- [ ] Save submitted answers.
-- [ ] Evaluate objective answers deterministically.
-- [ ] Evaluate written explanations using a defined rubric.
-- [ ] Calculate skill-level results.
-- [ ] Identify strong and weak topics.
-- [ ] Generate an initial skill profile.
+- [x] Define Backend Engineer skill categories. *(6 common backend skills + 4 technology paths with path-specific skills.)*
+- [x] Define individual topics under each category. *(38 curated topics across 19 skills.)*
+- [x] Create a structured question bank. *(57 curated questions seeded idempotently.)*
+- [x] Support multiple-choice questions.
+- [ ] Support short technical explanations. *(Deterministic `objective` short-answer questions implemented; open-ended explanations deferred.)*
+- [x] Support difficulty levels. (`beginner`, `intermediate`, `advanced`)
+- [x] Implement assessment sessions.
+- [x] Save submitted answers.
+- [x] Evaluate objective answers deterministically.
+- [ ] Evaluate written explanations using a defined rubric. *(Deferred; no LLM grading in Phase 3.)*
+- [x] Calculate skill-level results.
+- [ ] Identify strong and weak topics. *(Skill-level gap report & per-question topic reviews implemented; topic-level aggregation deferred to Phase 4.)*
+- [x] Generate an initial skill profile. *(Initial skill gap report produced per submitted assessment.)*
 
 ### Initial Backend Skill Categories
 

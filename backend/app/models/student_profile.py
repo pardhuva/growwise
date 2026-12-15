@@ -1,4 +1,5 @@
-from sqlalchemy import ForeignKey, String
+
+from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -12,7 +13,7 @@ class StudentProfile(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id"),
         unique=True,
-        nullable=False,
+        nullable=False
     )
 
     college: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -27,7 +28,21 @@ class StudentProfile(Base):
 
     experience_level: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
+    career_field_id: Mapped[int | None] = mapped_column(
+        ForeignKey("career_fields.id"),
+        nullable=True,
+        index=True,
+    )
+
+    technology_path_id: Mapped[int | None] = mapped_column(
+        ForeignKey("technology_paths.id"),
+        nullable=True,
+        index=True,
+    )
+
     user = relationship(
         "User",
-        back_populates="student_profile",
+        back_populates="student_profile"
     )
+    career_field = relationship("CareerField")
+    technology_path = relationship("TechnologyPath")

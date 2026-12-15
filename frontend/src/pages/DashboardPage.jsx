@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { listMyAssessments } from "../services/assessmentService";
 import { getMyProfile } from "../services/profileService";
 import { getApiErrorMessage } from "../utils/errorMessages";
 
@@ -8,13 +9,14 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [profileMissing, setProfileMissing] = useState(false);
+  const [assessments, setAssessments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
-    const loadProfileSummary = async () => {
+    const loadDashboard = async () => {
       try {
         const data = await getMyProfile();
         if (isMounted) {
@@ -31,19 +33,28 @@ export default function DashboardPage() {
             getApiErrorMessage(error, "Could not check your profile status.")
           );
         }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+      }
+
+      try {
+        const assessmentList = await listMyAssessments();
+        if (isMounted) setAssessments(assessmentList);
+      } catch {
+        // Non-blocking if assessments haven't been loaded
+      }
+
+      if (isMounted) {
+        setIsLoading(false);
       }
     };
 
-    loadProfileSummary();
+    loadDashboard();
 
     return () => {
       isMounted = false;
     };
   }, []);
+
+  const latestAssessment = assessments[0] || null;
 
   return (
     <main className="page-container">
@@ -91,6 +102,58 @@ export default function DashboardPage() {
             <Link to="/profile" className="btn-secondary inline-link">
               View or Edit Profile
             </Link>
+          </div>
+        )}
+
+        {!isLoading && (
+          <div className="dashboard-summary" style={{ marginTop: "1.5rem" }}>
+            <h2>Initial Skill Assessment</h2>
+            {latestAssessment ? (
+              <div className="banner banner-info">
+                <p>
+                  Latest: <strong>{latestAssessment.technology_path_name}</strong>{" "}
+                  (Attempt #{latestAssessment.attempt_number},{" "}
+                  {latestAssessment.status}
+                  {latestAssessment.score_percentage !== null
+                    ? ` · ${latestAssessment.score_percentage}%`
+                    : ""}
+                  )
+                </p>
+                <div className="button-row">
+                  {latestAssessment.status === "in_progress" ? (
+                    <Link
+                      to={`/assessments/${latestAssessment.id}`}
+                      className="btn-primary inline-link"
+                    >
+                      Resume Assessment
+                    </Link>
+                  ) : latestAssessment.status === "submitted" ? (
+                    <Link
+                      to={`/assessments/${latestAssessment.id}/results`}
+                      className="btn-primary inline-link"
+                    >
+                      View Skill Gap Report
+                    </Link>
+                  ) : null}
+                  <Link
+                    to="/assessments/new"
+                    className="btn-secondary inline-link"
+                  >
+                    New Assessment
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <p className="subtitle">
+                  Measure your baseline across common backend concepts and your
+                  chosen technology stack.
+                </p>
+                <Link to="/assessments/new" className="btn-primary inline-link">
+                  Start Initial Assessment
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </section>

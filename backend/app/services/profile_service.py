@@ -3,6 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.models.student_profile import StudentProfile
 from app.schemas.profile import StudentProfileCreate, StudentProfileUpdate
+from app.services.catalog_service import (
+    InvalidCareerSelectionError,
+    validate_field_and_path,
+)
 
 
 class ProfileAlreadyExistsError(Exception):
@@ -32,6 +36,12 @@ def create_profile_for_user(
     if existing is not None:
         raise ProfileAlreadyExistsError("Student profile already exists.")
 
+    validate_field_and_path(
+        db,
+        profile_data.career_field_id,
+        profile_data.technology_path_id,
+    )
+
     profile = StudentProfile(
         user_id=user_id,
         **profile_data.model_dump(),
@@ -57,6 +67,12 @@ def update_profile_for_user(
     profile = get_profile_by_user_id(db, user_id)
     if profile is None:
         raise ProfileNotFoundError("Student profile not found.")
+
+    validate_field_and_path(
+        db,
+        profile_data.career_field_id,
+        profile_data.technology_path_id,
+    )
 
     for field, value in profile_data.model_dump().items():
         setattr(profile, field, value)
