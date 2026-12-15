@@ -180,27 +180,26 @@ A user can open the frontend, communicate with the backend, and successfully use
 
 ### Features
 
-- [ ] User registration.
-- [ ] User login.
-- [ ] Secure password hashing.
-- [ ] JWT-based authentication.
-- [ ] Protected API endpoints.
-- [ ] Logout/session handling.
-- [ ] Student profile creation.
-- [ ] Profile editing.
-- [ ] Learning-track selection.
-- [ ] Initial onboarding flow.
-- [ ] Basic dashboard.
+- [x] User registration.
+- [x] User login.
+- [x] Secure password hashing.
+- [x] JWT-based authentication.
+- [x] Protected API endpoints.
+- [x] Logout/session handling. *(Client-side token clearing & 401 session handling; server-side token revocation not yet added.)*
+- [x] Student profile creation.
+- [x] Profile editing.
+- [x] Learning-track selection. *(Career field & technology path selection integrated with Phase 3.)*
+- [x] Initial onboarding flow.
+- [x] Basic dashboard.
 
 ### Student Profile Information
 
 - Name.
 - Email.
-- Education details.
-- Target role.
-- Current learning level.
-- Daily available study time.
-- Target placement or preparation timeline.
+- Education details (`college`, `degree`, `branch`, `graduation_year`).
+- Target role / track (`career_goal`, `career_field_id`, `technology_path_id`).
+- Current learning level (`experience_level`).
+- *(Deferred: daily available study time and target preparation timeline — planned for Study Planner in Phase 6.)*
 
 Collect only information needed for the product.
 

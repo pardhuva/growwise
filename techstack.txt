@@ -1,0 +1,441 @@
+# Growwise — Technology Stack
+
+## 1. Project Overview
+
+Growwise is an AI-powered learning and career-readiness platform designed for engineering students and fresh graduates.
+
+The platform will help students:
+
+- Assess their current technical skills.
+- Identify knowledge gaps.
+- Generate personalized learning plans.
+- Learn concepts through an AI tutor.
+- Practise through quizzes and technical exercises.
+- Evaluate their understanding.
+- Adapt their learning plans based on performance.
+- Prepare for technical interviews.
+
+The initial implementation will focus on the Backend Engineer learning track.
+
+Our primary development principles are:
+
+- Zero-cost development.
+- Local-first AI inference.
+- No paid API keys or AI subscriptions.
+- Resource-efficient architecture.
+- Modular and maintainable code.
+- Backend-controlled AI workflows.
+- Testing and reliability over unnecessary complexity.
+
+---
+
+## 2. Frontend
+
+| Technology | Purpose |
+|---|---|
+| React | Build the user interface |
+| Vite | Frontend development server and build tool |
+| JavaScript | Frontend programming |
+| React Router | Client-side navigation |
+| Axios | API communication |
+| CSS | Styling and responsive layouts |
+| Recharts | Progress charts and visual analytics |
+
+We will initially use normal CSS and reusable components.
+
+Tailwind CSS can be introduced if it makes development easier.
+
+The frontend will communicate with the backend through REST APIs.
+
+Responsibilities include:
+
+- Authentication interfaces.
+- Student dashboard.
+- Skill assessment interfaces.
+- Learning plans.
+- AI tutoring interface.
+- Quizzes and practice exercises.
+- Progress tracking.
+- Interview preparation.
+
+---
+
+## 3. Backend
+
+| Technology | Purpose |
+|---|---|
+| Python 3.11 | Backend programming |
+| FastAPI | REST API framework |
+| Pydantic | Request and response validation |
+| SQLAlchemy | Database ORM |
+| Alembic | Database schema migrations |
+| Uvicorn | ASGI application server |
+| PyJWT | JWT authentication |
+| Argon2 | Secure password hashing |
+
+The backend will follow a modular architecture with separation of responsibilities.
+
+Major components:
+
+- API routes
+- Services
+- Database models
+- Schemas
+- Configuration
+- Authentication and authorization
+- AI services
+- Utility functions
+
+The backend will own business logic, student progress, assessment workflows, AI orchestration, and data validation.
+
+The LLM will not independently control important application workflows.
+
+---
+
+## 4. Database
+
+| Technology | Purpose |
+|---|---|
+| SQLite | Initial relational database |
+| SQLAlchemy | Database operations |
+| Alembic | Schema migrations |
+
+We will begin with SQLite because it is lightweight and sufficient for local development and the initial version.
+
+The database will store:
+
+- User accounts.
+- Student profiles.
+- Skills and skill levels.
+- Assessment results.
+- Learning plans.
+- Learning progress.
+- Quiz questions and responses.
+- Evaluation results.
+- Learning resources.
+- Interview practice history.
+
+PostgreSQL can replace SQLite when the application requires more advanced database capabilities or concurrent production workloads.
+
+---
+
+## 5. Local AI and LLM Integration
+
+| Technology | Purpose |
+|---|---|
+| Ollama | Run LLMs locally |
+| Qwen 2.5 1.5B | Baseline LLM selected for initial integration |
+| Ollama API | Communicate with the local model |
+
+### AI capabilities
+
+The local LLM will initially support:
+
+- Concept explanations.
+- Doubt clarification.
+- Step-by-step teaching.
+- Question generation.
+- Answer evaluation.
+- Learning assistance.
+- Interview simulations.
+- Structured feedback.
+
+### Initial model evaluation
+
+Qwen 2.5 1.5B was tested locally and demonstrated:
+
+- Basic technical concept explanations.
+- Multi-turn conversational context retention.
+- Beginner-friendly teaching.
+- Basic answer evaluation.
+- Local inference through the Ollama API.
+
+However, the experiments also revealed limitations:
+
+- Inconsistent instruction following during quiz generation.
+- Occasional factual hallucinations.
+- Incorrect or inconsistent structured JSON output.
+- Limited reasoning reliability.
+- CPU-only inference with restricted memory headroom.
+
+Therefore, Qwen 2.5 1.5B is our baseline model, not a guarantee of production-quality responses.
+
+We will continue evaluating model quality, inference speed, and memory usage during implementation.
+
+### AI integration principle
+
+The LLM generates content, but the backend controls application behavior.
+
+For example:
+
+- The backend controls quiz sequencing.
+- The backend validates generated questions.
+- The backend controls answer visibility.
+- The backend stores assessment results.
+- The backend determines learning progression.
+- The backend validates structured responses.
+
+We will never blindly trust LLM-generated output.
+
+---
+
+## 6. Embeddings and Retrieval-Augmented Generation (RAG)
+
+| Technology | Purpose |
+|---|---|
+| Sentence Transformers | Generate text embeddings |
+| all-MiniLM-L6-v2 | Initial embedding model |
+| FAISS CPU | Vector indexing and similarity search |
+
+The embedding model generates 384-dimensional text embeddings.
+
+### Initial RAG architecture
+
+Documents → Extraction → Chunking → Embeddings → FAISS → Retrieval → Context Verification → LLM → Response
+
+### Intended use cases
+
+- Retrieve relevant technical learning material.
+- Answer questions using curated resources.
+- Provide explanations grounded in learning documents.
+- Support topic-specific learning.
+- Reduce unsupported AI-generated answers.
+
+### Initial feasibility experiments
+
+We successfully:
+
+- Loaded the embedding model locally.
+- Generated text embeddings.
+- Created a FAISS vector index.
+- Retrieved semantically related documents.
+- Connected retrieval results to the local LLM.
+- Tested answerable and unanswerable questions.
+
+A deliberately constructed 10-document Kubernetes dataset retrieved the expected document for all five tested answerable questions.
+
+This is a small feasibility experiment, not a general retrieval accuracy benchmark.
+
+### Known retrieval limitations
+
+Our experiments demonstrated that:
+
+- Similarity does not guarantee answer relevance.
+- Irrelevant documents can receive higher similarity scores than relevant documents.
+- A fixed similarity threshold can produce false positives and false negatives.
+- Retrieved content must be checked before it is used to generate an answer.
+
+We will evaluate retrieval quality using representative test queries, relevance checks, and golden datasets.
+
+We will initially implement retrieval directly rather than introducing a large AI framework.
+
+---
+
+## 7. Background Tasks and Scheduling
+
+| Technology | Purpose |
+|---|---|
+| APScheduler | Schedule reminders and recurring jobs |
+| Python background worker | Execute lightweight background tasks |
+
+Background tasks will initially support:
+
+- Learning reminders.
+- Scheduled notifications.
+- Progress-related tasks.
+- Lightweight recurring operations.
+
+A dedicated distributed task queue is not required initially.
+
+Redis, Celery, or another queueing system can be introduced if actual workload requirements justify them.
+
+---
+
+## 8. Testing and Quality Assurance
+
+| Technology | Purpose |
+|---|---|
+| Pytest | Backend testing |
+| HTTPX | FastAPI integration testing |
+| Vitest | Frontend testing |
+| React Testing Library | Frontend component testing |
+
+### AI evaluation strategy
+
+AI functionality requires additional evaluation beyond conventional application testing.
+
+We will use:
+
+- Golden datasets.
+- Verified reference questions and answers.
+- Rubric-based evaluation.
+- Regression testing.
+- Retrieval quality checks.
+- Structured output validation.
+- Hallucination and grounding checks.
+- Latency and resource measurements.
+
+### Reliability principles
+
+- Validate structured outputs using Pydantic schemas.
+- Never expose correct quiz answers before submission.
+- Use verified reference answers for evaluation.
+- Check retrieved evidence before generating grounded responses.
+- Abstain when available learning material does not support an answer.
+- Do not blindly trust LLM-generated scores or feedback.
+- Track AI quality across repeated test runs.
+
+---
+
+## 9. Development Environment and Tools
+
+| Technology | Purpose |
+|---|---|
+| Windows 11 | Development operating system |
+| Python 3.11 | Backend and AI development |
+| Node.js | Frontend development |
+| npm | JavaScript package management |
+| Git | Version control |
+| GitHub | Remote repository |
+| Antigravity | AI-assisted development |
+| VS Code | Code editing and terminal |
+| PowerShell | Windows command-line operations |
+
+Project development will use a dedicated Python virtual environment and project-specific dependencies.
+
+We will avoid depending on globally installed Python packages.
+
+---
+
+## 10. Future Infrastructure
+
+The following technologies may be introduced when justified by actual application requirements.
+
+| Technology | Future Purpose |
+|---|---|
+| PostgreSQL | Production relational database |
+| Redis | Caching and shared state |
+| Celery / Task Queue | Distributed background jobs |
+| Docker | Containerization |
+| Kubernetes | Container orchestration when needed |
+| LangGraph | Complex stateful AI workflows |
+| Langfuse | LLM tracing and observability |
+| GitHub Actions | CI/CD automation |
+| Cloud Hosting | Public application deployment |
+| API Gateway | Centralized API routing and control |
+| Prometheus | Metrics collection |
+| Grafana | Monitoring and visualization |
+
+These are future possibilities, not mandatory dependencies.
+
+We will not introduce infrastructure merely to increase the technology count.
+
+---
+
+## 11. Verified Development Environment
+
+The following environment details were verified during Phase 0.
+
+| Component | Verified Configuration |
+|---|---|
+| Operating System | Windows 11 |
+| RAM | 8 GB |
+| GPU | No dedicated GPU |
+| Python | 3.11.2 |
+| Node.js | 22.15.1 |
+| npm | 10.4.0 |
+| Git | 2.49.0 |
+| Ollama | 0.40.22 |
+| LLM | Qwen 2.5 1.5B |
+| Embedding Model | all-MiniLM-L6-v2 |
+| Embedding Dimensions | 384 |
+| Vector Search | FAISS CPU |
+
+### Storage configuration
+
+- Ollama model storage is configured on the D: drive.
+- Model downloads should avoid consuming unnecessary space on the C: drive.
+- The Hugging Face cache currently resides on the system drive.
+- Future model downloads should preferably use the D: drive.
+
+### Memory observations
+
+Initial experiments showed:
+
+- Qwen can run locally using CPU inference.
+- The embedding model can be loaded successfully.
+- Both models can operate in the same Python workflow.
+- Available RAM becomes limited when both models are loaded together.
+
+Therefore:
+
+- AI inference should initially be on-demand.
+- Avoid unnecessary concurrent model execution.
+- Stop unused Ollama models to release memory.
+- Monitor memory consumption during development.
+- Avoid unnecessary heavyweight dependencies.
+
+These measurements are specific to the tested machine and workload.
+
+---
+
+## 12. Initial Performance and Feasibility Observations
+
+The Phase 0 experiments established that:
+
+1. Local LLM inference is possible without a dedicated GPU.
+2. Basic teaching and multi-turn conversations work.
+3. Embedding generation works locally.
+4. FAISS retrieval works on a small knowledge collection.
+5. RAG can connect retrieved content to a local LLM.
+6. Basic answer evaluation is possible.
+7. Structured JSON generation is possible but requires validation.
+8. CPU inference and RAM limitations must be considered during application design.
+
+An initial Ollama HTTP generation test completed in approximately four seconds, including request overhead, with the reported model evaluation duration around 1.7 seconds.
+
+This is an initial observation, not a comprehensive performance benchmark.
+
+---
+
+## 13. Technology Selection Principles
+
+We will not use a technology merely because it is popular.
+
+Every technology must solve a real problem in Growwise.
+
+We will prioritize:
+
+- Understanding over blindly copying code.
+- Working functionality over unnecessary abstractions.
+- Reliability over impressive demonstrations.
+- Testing over assumptions.
+- Maintainability over excessive complexity.
+- Resource efficiency over heavyweight infrastructure.
+- Zero-cost development wherever practical.
+
+Technologies will be introduced progressively as the application evolves.
+
+---
+
+## 14. Phase 0 Conclusion
+
+Phase 0 established that the development environment and initial local AI stack are viable for beginning Growwise implementation.
+
+The initial technology choices have been tested through practical experiments rather than selected purely through theoretical research.
+
+The project will proceed with:
+
+- React and Vite for the frontend.
+- FastAPI for the backend.
+- SQLite for the initial database.
+- Ollama with Qwen 2.5 1.5B as the baseline LLM.
+- Sentence Transformers for embeddings.
+- FAISS CPU for vector retrieval.
+- Pytest and Vitest for testing.
+
+All selections remain subject to evaluation as real application requirements emerge.
+
+**Phase 0 objective: Establish a working, zero-cost, resource-conscious development environment and validate the feasibility of the initial local AI stack.**
+
+Status: Ready to proceed to Phase 1 — Project Foundation and App Architecture.
