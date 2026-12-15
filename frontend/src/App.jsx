@@ -1,75 +1,52 @@
-import { useState, useEffect } from "react";
-import api from "./services/api";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import { ProtectedRoute, PublicOnlyRoute } from "./components/ProtectedRoute";
+import { AuthProvider } from "./context/AuthProvider";
+import AssessmentResultPage from "./pages/AssessmentResultPage";
+import AssessmentStartPage from "./pages/AssessmentStartPage";
+import AssessmentTakePage from "./pages/AssessmentTakePage";
+import DashboardPage from "./pages/DashboardPage";
+import LoginPage from "./pages/LoginPage";
+import ProfilePage from "./pages/ProfilePage";
+import ProgressPage from "./pages/ProgressPage";
+import RegisterPage from "./pages/RegisterPage";
 import "./App.css";
 
-function App() {
-  const [users, setUsers] = useState([]);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
-
-  const fetchUsers = async () => {
-    try {
-      const response = await api.get("/users/");
-      setUsers(response.data);
-    } catch (error) {
-      setMessage("Failed to fetch users");
-    }
-  };
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const createUser = async (event) => {
-    event.preventDefault();
-
-    try {
-      await api.post("/users/", { name, email });
-      setName("");
-      setEmail("");
-      setMessage("User created successfully!");
-      fetchUsers();
-    } catch (error) {
-      setMessage(error.response?.data?.detail || "Failed to create user");
-    }
-  };
-
+export function AppRoutes() {
   return (
-    <div>
-      <h1>Growwise</h1>
-      <h2>Create User</h2>
+    <>
+      <Navbar />
+      <Routes>
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
 
-      <form onSubmit={createUser}>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter name"
-          required
-        />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/assessments/new" element={<AssessmentStartPage />} />
+          <Route path="/assessments/:id" element={<AssessmentTakePage />} />
+          <Route
+            path="/assessments/:id/results"
+            element={<AssessmentResultPage />}
+          />
+        </Route>
 
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Enter email"
-          required
-        />
+        <Route path="*" element={<Navigate to="/profile" replace />} />
+      </Routes>
+    </>
+  );
+}
 
-        <button type="submit">Create User</button>
-      </form>
-
-      <p>{message}</p>
-
-      <h2>Registered Users</h2>
-      {users.map((user) => (
-        <div key={user.id}>
-          <p>
-            {user.name} — {user.email}
-          </p>
-        </div>
-      ))}
-    </div>
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

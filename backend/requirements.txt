@@ -1,0 +1,25 @@
+# Direct runtime dependencies only; pip resolves their transitive packages.
+# Install: python -m pip install -r requirements.txt
+
+# API
+fastapi==0.168.0
+uvicorn[standard]==0.57.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+# Required by FastAPI for the OAuth2 login form
+python-multipart==0.0.34
+# Required by Pydantic's EmailStr
+email-validator==2.4.0
+
+# Database
+SQLAlchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
+
+# Authentication
+PyJWT==2.15.1
+pwdlib[argon2]==0.4.2
+
+# LLM providers
+httpx==0.29.0
+anyio==4.16.0

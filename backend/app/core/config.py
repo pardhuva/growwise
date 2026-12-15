@@ -1,0 +1,58 @@
+import os
+from typing import Literal
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class AuthSettings(BaseSettings):
+    """Authentication and JWT configuration loaded from environment variables."""
+
+    JWT_SECRET_KEY: str | None = None
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+class OllamaSettings(BaseSettings):
+    """Local Ollama LLM runtime configuration loaded from environment variables."""
+
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    OLLAMA_MODEL: str = "qwen2.5:1.5b"
+    OLLAMA_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0)
+    OLLAMA_MAX_TOKENS: int = Field(default=400, ge=1, le=4096)
+    OLLAMA_TEMPERATURE: float = Field(default=0.3, ge=0.0, le=2.0)
+    OLLAMA_MAX_CONTEXT_MESSAGES: int = Field(default=8, ge=1, le=50)
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+class LLMSettings(BaseSettings):
+    """Provider-agnostic LLM routing, fallback, and concurrency settings."""
+
+    LLM_PROVIDER: Literal["ollama", "openai_compatible"] = "ollama"
+    LLM_ALLOW_FALLBACK_TO_OLLAMA: bool = False
+    LLM_MAX_CONCURRENT_LOCAL_REQUESTS: int = Field(default=1, ge=1, le=8)
+    LLM_CONCURRENCY_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0)
+
+    OPENAI_COMPAT_BASE_URL: str | None = None
+    OPENAI_COMPAT_API_KEY: str | None = None
+    OPENAI_COMPAT_MODEL: str | None = None
+    OPENAI_COMPAT_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+auth_settings = AuthSettings()
+ollama_settings = OllamaSettings()
+llm_settings = LLMSettings()
+
+
+def get_jwt_secret_key() -> str:
+    """Return the configured JWT signing key or fail closed if missing."""
+    secret_key = os.getenv("JWT_SECRET_KEY") or auth_settings.JWT_SECRET_KEY
+    if not secret_key or not secret_key.strip():
+        raise RuntimeError(
+            "JWT_SECRET_KEY is not configured. Set it in the environment or .env file."
+        )
+    return secret_key

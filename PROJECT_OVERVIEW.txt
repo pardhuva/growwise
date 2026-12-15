@@ -1,3 +1,6 @@
+HISTORICAL DOCUMENT: this describes the original plan, not the current one.
+Current direction: GROWWISE_CONTEXT.md. Build order and status: MASTER_ROADMAP.md.
+
 AI CAREER LEARNING & READINESS PLATFORM Project Overview
 =====================================
 
