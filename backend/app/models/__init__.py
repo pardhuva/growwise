@@ -13,6 +13,11 @@ from app.models.catalog import (
     TechnologyPathSkill,
     Topic,
 )
+from app.models.intelligence import (
+    LearningEvidence,
+    SkillProgressHistory,
+    StudentSkillState,
+)
 from app.models.student_profile import StudentProfile
 from app.models.user import User
 
@@ -30,4 +35,7 @@ __all__ = [
     "AssessmentQuestion",
     "StudentAnswer",
     "SkillAssessmentResult",
+    "StudentSkillState",
+    "LearningEvidence",
+    "SkillProgressHistory",
 ]

@@ -8,6 +8,7 @@ import AssessmentTakePage from "./pages/AssessmentTakePage";
 import DashboardPage from "./pages/DashboardPage";
 import LoginPage from "./pages/LoginPage";
 import ProfilePage from "./pages/ProfilePage";
+import ProgressPage from "./pages/ProgressPage";
 import RegisterPage from "./pages/RegisterPage";
 import "./App.css";
 
@@ -24,6 +25,7 @@ export function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/progress" element={<ProgressPage />} />
           <Route path="/assessments/new" element={<AssessmentStartPage />} />
           <Route path="/assessments/:id" element={<AssessmentTakePage />} />
           <Route

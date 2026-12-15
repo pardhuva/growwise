@@ -7,6 +7,11 @@ import pytest
 from app.db.session import SessionLocal, engine
 from app.models.assessment import Assessment, SkillAssessmentResult, StudentAnswer
 from app.models.catalog import CareerField, TechnologyPath
+from app.models.intelligence import (
+    LearningEvidence,
+    SkillProgressHistory,
+    StudentSkillState,
+)
 from app.models.user import User
 from app.schemas.assessment import (
     AnswerSubmissionItem,
@@ -153,6 +158,15 @@ def test_postgresql_concurrent_assessment_creation_and_submission():
         cleanup_db = SessionLocal()
         try:
             if user_id is not None:
+                cleanup_db.query(SkillProgressHistory).filter(
+                    SkillProgressHistory.user_id == user_id
+                ).delete()
+                cleanup_db.query(LearningEvidence).filter(
+                    LearningEvidence.user_id == user_id
+                ).delete()
+                cleanup_db.query(StudentSkillState).filter(
+                    StudentSkillState.user_id == user_id
+                ).delete()
                 user_assessments = (
                     cleanup_db.query(Assessment)
                     .filter(Assessment.user_id == user_id)

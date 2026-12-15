@@ -198,7 +198,10 @@ export default function AssessmentResultPage() {
             </div>
 
             <div className="button-row" style={{ marginTop: "1.5rem" }}>
-              <Link to="/assessments/new" className="btn-primary inline-link">
+              <Link to="/progress" className="btn-primary inline-link">
+                View Skill Intelligence & Progress
+              </Link>
+              <Link to="/assessments/new" className="btn-secondary inline-link">
                 Take Another Assessment
               </Link>
               <Link to="/dashboard" className="btn-secondary inline-link">

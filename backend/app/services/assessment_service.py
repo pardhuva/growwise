@@ -24,6 +24,7 @@ from app.services.catalog_service import (
     get_resolved_skills_for_path,
     validate_field_and_path,
 )
+from app.services.intelligence_service import record_assessment_intelligence
 
 logger = logging.getLogger(__name__)
 
@@ -541,12 +542,17 @@ def submit_assessment_answers(
     assessment.submitted_at = now
 
     try:
+        db.flush()
+        record_assessment_intelligence(db, assessment)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
         raise AssessmentAlreadySubmittedError(
             "This assessment has already been submitted or closed."
         ) from exc
+    except Exception:
+        db.rollback()
+        raise
 
     return assessment
 

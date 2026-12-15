@@ -6,6 +6,7 @@ from sqlalchemy import text
 from app.routers.assessments import router as assessments_router
 from app.routers.auth import router as auth_router
 from app.routers.catalog import router as catalog_router
+from app.routers.intelligence import router as intelligence_router
 from app.routers.profiles import router as profiles_router
 
 
@@ -29,6 +30,7 @@ app.include_router(auth_router)
 app.include_router(profiles_router)
 app.include_router(catalog_router)
 app.include_router(assessments_router)
+app.include_router(intelligence_router)
 
 
 @app.get("/")

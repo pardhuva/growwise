@@ -22,6 +22,7 @@ export default function Navbar() {
             <>
               <NavLink to="/dashboard">Dashboard</NavLink>
               <NavLink to="/assessments/new">Assessments</NavLink>
+              <NavLink to="/progress">Progress</NavLink>
               <NavLink to="/profile">Student Profile</NavLink>
               <span className="nav-user">{user?.name}</span>
               <button

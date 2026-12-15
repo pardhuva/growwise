@@ -141,6 +141,9 @@ export default function DashboardPage() {
                   >
                     New Assessment
                   </Link>
+                  <Link to="/progress" className="btn-secondary inline-link">
+                    Skill Progress
+                  </Link>
                 </div>
               </div>
             ) : (
