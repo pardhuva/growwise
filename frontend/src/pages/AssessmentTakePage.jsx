@@ -115,6 +115,14 @@ export default function AssessmentTakePage() {
               </p>
             )}
 
+            {assessment.repeated_questions_count > 0 && (
+              <p className="banner banner-info">
+                {assessment.repeated_questions_count} of{" "}
+                {assessment.total_questions} questions are repeats, marked below.
+                They are graded but won&apos;t change your skill level.
+              </p>
+            )}
+
             <form onSubmit={handleSubmit} className="stack-form">
               {assessment.questions.map((q) => (
                 <fieldset key={q.id} className="question-card">
@@ -129,6 +137,7 @@ export default function AssessmentTakePage() {
                     </span>
                     <span className="badge badge-muted">{q.topic_name}</span>
                     <span className="badge badge-muted">{q.difficulty}</span>
+                    {q.is_repeat && <span className="badge">Repeat</span>}
                   </div>
 
                   <p className="question-prompt">{q.prompt}</p>

@@ -4,14 +4,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class AssessmentCreateRequest(BaseModel):
-    """Payload to start a new assessment for the authenticated student."""
+class AssessmentSelectionRequest(BaseModel):
+    """Choices that decide which questions an assessment contains."""
 
     career_field_id: int = Field(..., ge=1)
     technology_path_id: int = Field(..., ge=1)
     experience_level: Literal["beginner", "intermediate", "advanced"] | None = None
     question_count: int = Field(default=12, ge=6, le=30)
-    force_new: bool = False
 
     @field_validator("experience_level", mode="before")
     @classmethod
@@ -22,6 +21,22 @@ class AssessmentCreateRequest(BaseModel):
             cleaned = value.strip().lower()
             return cleaned if cleaned else None
         return value
+
+
+class AssessmentCreateRequest(AssessmentSelectionRequest):
+    """Payload to start a new assessment for the authenticated student."""
+
+    force_new: bool = False
+
+
+class AssessmentPreviewResponse(BaseModel):
+    """What the student would get if they started this assessment now."""
+
+    # Can be lower than requested when the question bank is small.
+    total_questions: int
+    repeated_questions_count: int
+    targeted_skills_count: int
+    skills_not_covered: list[str]
 
 
 class QuestionOptionSchema(BaseModel):
@@ -43,6 +58,8 @@ class AssessmentQuestionPublicResponse(BaseModel):
     difficulty: str
     prompt: str
     options: list[QuestionOptionSchema] | None = None
+    # The student has already been shown this question's answer.
+    is_repeat: bool
 
 
 class AssessmentSummaryResponse(BaseModel):
@@ -66,6 +83,7 @@ class AssessmentSummaryResponse(BaseModel):
 class AssessmentDetailResponse(AssessmentSummaryResponse):
     """Assessment metadata paired with ordered student-facing questions."""
 
+    repeated_questions_count: int
     questions: list[AssessmentQuestionPublicResponse]
 
 
@@ -123,6 +141,7 @@ class QuestionReviewResponse(BaseModel):
     submitted_answer: str | None = None
     correct_answer: str
     is_correct: bool
+    is_repeat: bool
     explanation: str | None = None
 
 

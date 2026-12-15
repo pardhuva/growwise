@@ -71,6 +71,7 @@ class GradedQuestion:
     question_id: int
     difficulty: str
     is_correct: bool | None
+    is_repeat: bool
     counts_as_evidence: bool
 
 
@@ -83,7 +84,7 @@ def lock_student(db: Session, user_id: int) -> None:
     db.query(User.id).filter(User.id == user_id).with_for_update().first()
 
 
-def _revealed_question_ids(
+def revealed_question_ids(
     db: Session,
     *,
     user_id: int,
@@ -152,7 +153,7 @@ def grade_assessment_evidence(
             StudentAnswer.assessment_id == assessment.id
         )
     }
-    revealed = _revealed_question_ids(
+    revealed = revealed_question_ids(
         db,
         user_id=assessment.user_id,
         question_ids=[q.question_id for q in questions],
@@ -170,6 +171,7 @@ def grade_assessment_evidence(
                 question_id=q.question_id,
                 difficulty=q.difficulty,
                 is_correct=None if is_blank else answer.is_correct,
+                is_repeat=q.question_id in revealed,
                 counts_as_evidence=not is_blank and q.question_id not in revealed,
             )
         )
@@ -404,7 +406,7 @@ def _grade_reported_answers(
                 f"Question {question_id} does not belong to topic {topic_id}."
             )
 
-    revealed = _revealed_question_ids(db, user_id=user_id, question_ids=question_ids)
+    revealed = revealed_question_ids(db, user_id=user_id, question_ids=question_ids)
     return [
         LearningEvidenceQuestion(
             user_id=user_id,

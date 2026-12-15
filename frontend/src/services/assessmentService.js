@@ -17,6 +17,11 @@ export async function startAssessment({
   return response.data;
 }
 
+export async function previewAssessment(selection) {
+  const response = await api.get("/assessments/preview", { params: selection });
+  return response.data;
+}
+
 export async function listMyAssessments() {
   const response = await api.get("/assessments");
   return response.data;

@@ -208,6 +208,7 @@ export default function AssessmentResultPage() {
                     <span className="badge">
                       {item.is_correct ? "Correct" : "Incorrect"}
                     </span>
+                    {item.is_repeat && <span className="badge">Repeat</span>}
                   </div>
                   <p className="question-prompt">{item.prompt}</p>
                   <p>

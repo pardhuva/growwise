@@ -55,6 +55,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
       score_percentage: null,
       started_at: "2026-12-15T12:00:00Z",
       submitted_at: null,
+      repeated_questions_count: 1,
       questions: [
         {
           id: 101,
@@ -71,6 +72,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
             { key: "A", text: "200 OK" },
             { key: "B", text: "201 Created" },
           ],
+          is_repeat: true,
         },
         {
           id: 102,
@@ -84,6 +86,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           difficulty: "beginner",
           prompt: "Which FastAPI function declares a dependency?",
           options: null,
+          is_repeat: false,
         },
       ],
     };
@@ -151,6 +154,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           submitted_answer: "B",
           correct_answer: "B",
           is_correct: true,
+          is_repeat: true,
           explanation: "201 Created indicates resource creation.",
         },
         {
@@ -165,6 +169,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           submitted_answer: "Inject",
           correct_answer: "Depends",
           is_correct: false,
+          is_repeat: false,
           explanation: "FastAPI uses Depends().",
         },
       ],
@@ -271,6 +276,20 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           config,
         });
       }
+      if (config.url === "/assessments/preview" && config.method === "get") {
+        return {
+          data: {
+            total_questions: 2,
+            repeated_questions_count: 1,
+            targeted_skills_count: 2,
+            skills_not_covered: [],
+          },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
       if (config.url === "/assessments" && config.method === "get") {
         return { data: [], status: 200, statusText: "OK", headers: {}, config };
       }
@@ -317,10 +336,15 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     renderApp("/assessments/new");
 
     expect(
-      await screen.findByText(/skills covered in this assessment/i)
+      await screen.findByRole("heading", { name: /targeted skills/i })
     ).toBeInTheDocument();
     expect(screen.getByText("HTTP and REST APIs")).toBeInTheDocument();
     expect(screen.getByText("FastAPI")).toBeInTheDocument();
+
+    // Students learn about repeats before starting.
+    expect(
+      await screen.findByText(/1 of 2 questions are repeats/i)
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /start assessment/i }));
 
@@ -329,6 +353,11 @@ describe("Growwise Phase 3 Assessment Flow", () => {
         /which http status code indicates resource creation/i
       )
     ).toBeInTheDocument();
+
+    expect(
+      screen.getByText(/1 of 2 questions are repeats, marked below/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Repeat")).toHaveLength(1);
 
     await user.click(screen.getByLabelText(/201 Created/i));
     await user.type(screen.getByLabelText(/your answer/i), "Inject");
@@ -342,6 +371,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
       })
     ).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getAllByText("Repeat")).toHaveLength(1);
     // One answer per skill shows a count, never a percentage, band or gap claim.
     expect(
       screen.getByText("0 of 1 correct — insufficient evidence")

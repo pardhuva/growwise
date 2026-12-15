@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   listMyAssessments,
+  previewAssessment,
   startAssessment,
 } from "../services/assessmentService";
 import {
@@ -11,6 +12,16 @@ import {
 } from "../services/catalogService";
 import { getMyProfile } from "../services/profileService";
 import { getApiErrorMessage } from "../utils/errorMessages";
+
+function describeRepeats({ total_questions, repeated_questions_count }) {
+  if (repeated_questions_count === 0) {
+    return `All ${total_questions} questions are new to you.`;
+  }
+  if (repeated_questions_count === total_questions) {
+    return `You have already seen every question available for this track, so all ${total_questions} are repeats. They are graded for practice but won't change your skill level.`;
+  }
+  return `${repeated_questions_count} of ${total_questions} questions are repeats because some skills have no new questions left. Repeats are graded but won't change your skill level.`;
+}
 
 export default function AssessmentStartPage() {
   const navigate = useNavigate();
@@ -29,6 +40,49 @@ export default function AssessmentStartPage() {
   const [isStarting, setIsStarting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [inProgressConflict, setInProgressConflict] = useState(null);
+  const [previewResult, setPreviewResult] = useState({ key: "", data: null });
+
+  // Results are stored with the choices they describe, so an outdated preview
+  // is never shown after the student changes a choice.
+  const previewKey =
+    selectedFieldId && selectedPathId
+      ? [selectedFieldId, selectedPathId, experienceLevel, questionCount].join(
+          "|"
+        )
+      : "";
+  const isPreviewLoading = previewKey !== "" && previewResult.key !== previewKey;
+  const preview = isPreviewLoading ? null : previewResult.data;
+
+  useEffect(() => {
+    if (!previewKey) return undefined;
+    let isCurrent = true;
+
+    const loadPreview = async () => {
+      let data = null;
+      try {
+        data = await previewAssessment({
+          career_field_id: Number(selectedFieldId),
+          technology_path_id: Number(selectedPathId),
+          experience_level: experienceLevel,
+          question_count: Number(questionCount),
+        });
+      } catch {
+        // The assessment page marks repeats too, so this must not block starting.
+      }
+      if (isCurrent) setPreviewResult({ key: previewKey, data });
+    };
+
+    loadPreview();
+    return () => {
+      isCurrent = false;
+    };
+  }, [
+    previewKey,
+    selectedFieldId,
+    selectedPathId,
+    experienceLevel,
+    questionCount,
+  ]);
 
   useEffect(() => {
     let isMounted = true;
@@ -315,7 +369,7 @@ export default function AssessmentStartPage() {
 
             {pathSkills && (
               <div className="skills-preview">
-                <h2>Skills Covered in This Assessment</h2>
+                <h2>Targeted Skills</h2>
                 <div className="skills-grid">
                   <div>
                     <h3>Common Fundamentals</h3>
@@ -337,10 +391,43 @@ export default function AssessmentStartPage() {
               </div>
             )}
 
+            {previewKey && (
+              <div className="banner banner-info" role="status">
+                {isPreviewLoading && <p>Checking for new questions...</p>}
+                {!isPreviewLoading && !preview && (
+                  <p>
+                    Could not check for repeated questions. Any repeats will be
+                    marked in the assessment.
+                  </p>
+                )}
+                {preview && <p>{describeRepeats(preview)}</p>}
+                {preview && preview.total_questions < Number(questionCount) && (
+                  <p>
+                    Only {preview.total_questions} questions are available for
+                    this track.
+                  </p>
+                )}
+                {preview && preview.skills_not_covered.length > 0 && (
+                  <p>
+                    This assessment covers{" "}
+                    {preview.targeted_skills_count -
+                      preview.skills_not_covered.length}{" "}
+                    of {preview.targeted_skills_count} skills. Not included:{" "}
+                    {preview.skills_not_covered.join(", ")}.
+                  </p>
+                )}
+              </div>
+            )}
+
             <button
               type="submit"
               className="btn-primary"
-              disabled={isStarting || !selectedFieldId || !selectedPathId}
+              disabled={
+                isStarting ||
+                isPreviewLoading ||
+                !selectedFieldId ||
+                !selectedPathId
+              }
             >
               {isStarting ? "Generating assessment..." : "Start Assessment"}
             </button>
