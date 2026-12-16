@@ -1,0 +1,126 @@
+# API reference
+
+With the backend running, `http://127.0.0.1:8000/docs` shows every field and lets you try requests. This page explains what each endpoint is for and the behaviour that page cannot show.
+
+## Conventions
+
+- Send `Authorization: Bearer <token>` everywhere, except registration, login, `/` and `/health`.
+- Errors look like `{"detail": "..."}`. Validation errors list each field.
+- Something that belongs to another student gives the same **404** as something that does not exist.
+
+| Code | Meaning |
+|---|---|
+| 400 | The request is valid, but there is nothing to do, such as no questions available |
+| 401 | Missing, invalid or expired token |
+| 403 | The account is inactive |
+| 404 | Not found, or not yours |
+| 409 | Conflicts with what exists: a duplicate, or an unfinished assessment |
+| 422 | A field is invalid |
+
+## Accounts
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /auth/register` | Create an account. 409 if the email is taken |
+| `POST /auth/login` | Form fields `username` (the email) and `password`. Returns a token |
+| `GET /auth/me` | The logged-in user |
+| `GET /profiles/me` | The student's profile. 404 until it is created |
+| `POST /profiles/me` | Create it |
+| `PUT /profiles/me` | Update it |
+
+## Catalog
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /career-fields` | Career fields |
+| `GET /career-fields/{field_id}/technology-paths` | Paths in a field |
+| `GET /technology-paths/{path_id}/skills` | A path's skills and topics |
+| `GET /skills` | Every active skill by name, for linking to requirements |
+
+## Opportunities
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /opportunities` | Save a job |
+| `GET /opportunities` | List jobs, newest first. `limit` and `offset` |
+| `GET /opportunities/{opportunity_id}` | One job with its description |
+| `PUT /opportunities/{opportunity_id}` | Replace it. Optional fields left out are cleared |
+| `DELETE /opportunities/{opportunity_id}` | Delete it and its requirements. Assessments and evidence stay |
+
+## Requirements and gap report
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /opportunities/{opportunity_id}/requirements` | What the job asks for |
+| `POST /opportunities/{opportunity_id}/requirements` | Add one |
+| `PUT /opportunities/{opportunity_id}/requirements/{requirement_id}` | Replace one, including its skill links |
+| `DELETE /opportunities/{opportunity_id}/requirements/{requirement_id}` | Remove one |
+| `GET /opportunities/{opportunity_id}/gap-report` | Status of each requirement, with coverage and readiness |
+
+```json
+{
+  "text": "Django or FastAPI",
+  "kind": "skill",
+  "importance": "required",
+  "skill_match": "any",
+  "skill_ids": [8, 11]
+}
+```
+
+- Only `text` is needed (up to 300 characters). The defaults are `skill`, `required` and `all`.
+- **`skill_ids` left out or null:** the server links the skills named in the text. **A list, even an empty one:** your choice is saved as given.
+- `PUT` follows the same rule, so leaving `skill_ids` out matches the text again.
+- A `qualification` cannot have skills and does not count towards readiness.
+- 409 if the job already has the same text, ignoring case and spacing. 422 after 100 requirements.
+
+In the gap report, `readiness_percentage` is null until `coverage_percentage` reaches `minimum_coverage_for_readiness`. Neither is a chance of being selected. The rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Assessments for a job
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /opportunities/{opportunity_id}/assessments/preview` | Which skills would be assessed, and why others are left out. Saves nothing |
+| `POST /opportunities/{opportunity_id}/assessments` | Start one |
+
+Both accept optional `skill_ids`, which must be linked to the job. `POST` also accepts `experience_level` and `force_new`. An unfinished one gives 409 unless `force_new` is true, which abandons it.
+
+| `decision` | Meaning |
+|---|---|
+| `included` | Will be assessed |
+| `already_met` | Left out, because other skills need it more |
+| `no_new_questions` | The student has seen every question for this skill |
+| `over_limit` | Beyond the 8 skills that fit. Comes next time |
+
+`can_reach_level` is false when there are too few questions to show a level.
+
+## Assessments
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /assessments/preview` | How many questions would be repeats. Saves nothing |
+| `POST /assessments` | Start one for a career track, with 6 to 30 questions |
+| `GET /assessments` | The student's assessments of both kinds |
+| `GET /assessments/{assessment_id}` | The questions, without answers |
+| `POST /assessments/{assessment_id}/submit` | Submit the answers and get the results. Only once |
+| `GET /assessments/{assessment_id}/results` | The results, with answers and explanations |
+
+Assessments for a job are read and submitted through the same endpoints. Their field and path are null, and `focus_label` names the job.
+
+## Skill profile
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /intelligence/skills` | Every skill with its band, confidence and freshness |
+| `GET /intelligence/skills/{skill_id}` | One skill by topic, with its history |
+| `GET /intelligence/progress` | Changes over time |
+| `GET /intelligence/revision-recommendations` | What to revise first |
+
+`proficiency_score` is null when there is too little evidence for a percentage.
+
+## Service status
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /` | Welcome message |
+| `GET /health` | The process is running |
+| `GET /teaching/health` | Whether the configured AI model is ready. Needs login |

@@ -1,0 +1,143 @@
+# Architecture
+
+How Growwise is put together today. Planned work is in [MASTER_ROADMAP.md](MASTER_ROADMAP.md), and the reasons behind the choices are in [DECISIONS.md](DECISIONS.md).
+
+## The whole system
+
+```text
+Browser (React, Vite)
+   |  JSON over HTTP, with a Bearer token
+FastAPI
+   |  routers -> services -> models
+PostgreSQL
+
+FastAPI --> Ollama on the same machine   (health check only, so far)
+```
+
+One backend process, one database, no queue and no cache. That is enough for the current features.
+
+## Backend layers
+
+| Layer | Folder | Job | Must not |
+|---|---|---|---|
+| Routers | `app/routers` | Read the request, check login, turn errors into status codes | Contain business rules |
+| Schemas | `app/schemas` | Validate input and shape output with Pydantic | Touch the database |
+| Services | `app/services` | Business rules and transactions | Know about HTTP |
+| Models | `app/models` | Tables and relationships | Contain business rules |
+
+Two service files are pure functions with no database: `scoring.py` (proficiency and confidence) and `readiness.py` (gaps and readiness). Keeping the most important rules there makes them easy to test and explain.
+
+| Service | Responsibility |
+|---|---|
+| `assessment_service` | Choose questions, snapshot them, grade answers, build the result report |
+| `targeted_assessment_service` | Decide which of a job's skills to assess, then use the same engine |
+| `intelligence_service` | Evidence ledger, skill states, history, revision advice |
+| `opportunity_service` | Save, list, edit and delete jobs |
+| `requirement_service` | A job's requirements, their skill links and the gap report |
+| `skill_matching` | Find skill names and aliases in text. No AI |
+| `llm_service`, `llm_provider`, `ollama_client` | See [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) |
+
+## The two main ideas
+
+### 1. One evidence ledger feeds one global skill profile
+
+```text
+answered questions
+   -> learning_evidence + learning_evidence_questions   (the record of what happened)
+   -> student_skill_states                              (one row per student and skill)
+   -> skill_progress_history                            (how it changed)
+```
+
+- The ledger is the source of truth. A skill state can always be recalculated from it.
+- A question counts **once** per student, ever. Its answer is shown after the first submission, so a repeat proves nothing. A unique index enforces this.
+- Blank answers are recorded but do not count.
+- Fewer than 3 counted questions gives "insufficient evidence", never a low score.
+
+**How proficiency is worked out:** each counted question has a weight of 0.6 (beginner), 0.8 (intermediate) or 1.0 (advanced), called evidence units.
+
+| Band | Rule |
+|---|---|
+| Untested | No counted questions |
+| Insufficient evidence | 1 or 2 counted questions |
+| Strong | At least 85%, and at least 4.5 units |
+| Moderate | At least 70%, or 85% without enough units |
+| Developing | At least 50% |
+| Needs improvement | Below 50% |
+
+**Confidence** is separate. It is `min(units / 6, 1)`, limited to 0.65 until there are two sessions, then reduced when evidence is older than 14 days and again after 30.
+
+### 2. A job never stores proficiency or readiness
+
+A job stores only what it asks for. Each time the page opens, the gap report compares that with the global profile. Two jobs that need Python therefore always agree, and nothing can go out of date.
+
+```text
+requirement -> its linked skills -> each skill's current band -> requirement status
+```
+
+| Skill's band | Status |
+|---|---|
+| Strong, moderate | Met |
+| Developing, needs improvement | Gap |
+| Insufficient evidence, untested | Not verified |
+| No linked skill | Not covered |
+
+When a requirement links several skills, the student chooses whether **all** or **any one** is needed ("Django or FastAPI"):
+
+| | Met | Gap | Not verified |
+|---|---|---|---|
+| All needed | Every skill is met | Any skill is a gap | Otherwise |
+| Any one needed | Any skill is met | Every skill is a gap | Otherwise |
+
+Then, with required items weighing 2 and preferred items 1:
+
+- **Coverage** = weight of met and gap items / total weight
+- **Readiness** = weight of met items / weight of met and gap items, shown only when coverage is at least 50%
+
+*Example:* Python met (required, 2), Docker gap (required, 2), Kafka met (preferred, 1), COBOL not covered (required, 2). Coverage is 5/7 = 71.4% and readiness is 3/5 = 60%.
+
+Degrees and years of experience are kept as qualifications. They are shown, but not counted, because Growwise cannot test them.
+
+## Targeted assessments
+
+1. Take the skills linked to the job's requirements.
+2. Put unverified skills first, then gaps, with required before preferred. Leave out skills already met, unless nothing else is left or the student asks for them.
+3. Give each skill 3 **new** questions, for at most 8 skills.
+4. Grade and record them exactly like a track assessment.
+
+Repeated questions are never used here, because they could not change any result. The preview explains every skill that was left out.
+
+## Protecting data
+
+- **Ownership:** every query filters by the logged-in student. Someone else's job gives the same 404 as a missing one, so ids reveal nothing.
+- **Answer keys** are never sent before submission.
+- **Snapshots:** an assessment copies its questions. Later edits to the bank never change old results.
+- **Deleting a job** removes its requirements. Assessments and evidence stay, with the job's name kept as `focus_label`.
+
+### Simultaneous requests
+
+| Action | Protection |
+|---|---|
+| Creating or submitting an assessment | Locks the student's row first |
+| Changing a job or its requirements | Locks the job's row |
+| Two unfinished assessments for one track or job | Partial unique index |
+| A question counted twice | Partial unique index |
+
+Where both locks are needed, the order is always student, then job. A fixed order prevents deadlocks. Real PostgreSQL tests cover these cases in `tests/test_pg_concurrency.py`.
+
+## Frontend
+
+- `pages/` are routes, `components/` are shared parts, `services/` make API calls, `utils/` hold formatting rules.
+- `services/api.js` adds the token to each request and signs the student out on a 401.
+- Pasted text is always shown as text. Nothing is ever inserted as HTML.
+
+## Tests
+
+| What | How |
+|---|---|
+| Backend rules and API | pytest on in-memory SQLite, with foreign keys enforced |
+| Locks and races | pytest on a real PostgreSQL. Skipped when `DATABASE_URL` is not PostgreSQL |
+| Question bank | Structure, coverage per skill, and no giveaway by position or length |
+| Frontend | Vitest with Testing Library and a fake API |
+| Documents | `test_documentation.py` fails if a route, table or setting is missing from these files |
+
+GitHub Actions runs everything on each push, including migrations on an empty database.

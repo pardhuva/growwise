@@ -1,0 +1,75 @@
+# Decisions
+
+Why Growwise is built this way. Each entry gives the choice, the reason, and what it costs. Add new ones at the end, and mark an old one as replaced instead of deleting it.
+
+### 1. Proficiency is calculated in Python, never by an LLM
+**Why:** the same evidence must give the same result, and every number must be explainable.
+**Cost:** only answers with a clear right or wrong count as evidence for now.
+
+### 2. A question counts once per student
+**Why:** answers are shown after submission. Counting repeats let students raise their level by memorising.
+**Cost:** the bank must keep growing, or a skill runs out of new questions.
+
+### 3. Little evidence is "not verified", not "weak"
+**Why:** one wrong answer says almost nothing. A band needs at least 3 counted questions.
+**Cost:** new students see few results until they take an assessment.
+
+### 4. One global skill profile, with no skills stored per job
+**Why:** knowing Python does not depend on which job you opened. One assessment improves every job that needs the skill.
+**Cost:** a job cannot have its own idea of "good enough". Required and preferred are the only weights.
+
+### 5. Readiness is calculated when read
+**Why:** a stored value goes out of date when evidence, requirements or time changes.
+**Cost:** a little work on each page view. It takes a handful of queries, so this is not a problem today.
+
+### 6. Coverage and readiness are separate numbers
+**Why:** "100% ready" based on one tested skill out of ten is misleading. Readiness is hidden below 50% coverage.
+**Cost:** two numbers to explain. The 50% limit is a judgement, not a measured value.
+
+### 7. Moderate counts as "met"
+**Why:** these are entry-level jobs, and strong needs more questions than one sitting provides.
+**Cost:** a demanding job may want more. The skill's real band is always shown next to the status.
+
+### 8. Skills are matched by names and aliases before using AI
+**Why:** it is instant, free, predictable and works offline. It also gives Phase 7 a baseline to beat.
+**Cost:** it misses anything not listed. Students can correct the links, and unmatched requirements stay visible.
+
+### 9. Ambiguous aliases are left out
+**Why:** "express", "rest" and "spring" are ordinary English words. A missing link is easier to notice than a wrong one.
+**Cost:** "Spring" alone is not matched, while "Spring Boot" is.
+
+### 10. Targeted assessments reuse the assessment tables
+**Why:** one engine, one set of evidence rules and one results page. A second table would copy all of them.
+**Cost:** the career track columns became optional, so code must handle both kinds.
+
+### 11. Assessments outlive the job
+**Why:** deleting a job must not erase proof of what a student knows.
+**Cost:** the job's name is copied into `focus_label` so that the history still makes sense.
+
+### 12. Options are shuffled for each assessment
+**Why:** B was right in 36 of the first 52 multiple-choice questions, so guessing B scored 69%. Shuffling fixes old and new questions without editing stored data.
+**Cost:** a letter means nothing outside its assessment, so reports show the option's text.
+
+### 13. Some skills belong to no track
+**Why:** Git and Docker suit many jobs, but adding them to tracks would change the existing baseline assessments.
+**Cost:** they are assessed only through a job.
+
+### 14. Row locks and unique indexes instead of a queue
+**Why:** PostgreSQL already prevents the races that matter: double submission, duplicates, and deleting during an edit.
+**Cost:** SQLite cannot test this, so some tests need a real PostgreSQL.
+
+### 15. No LangChain, LiteLLM or agent framework
+**Why:** the app needs a few well-defined calls. A small provider interface is easier to understand, test and explain.
+**Cost:** a new provider that is not OpenAI-compatible needs its own small class. LangGraph will be considered for interviews only.
+
+### 16. No pgvector
+**Why:** it is not available on the installed PostgreSQL 19, and the first learning collection will be small enough to compare in Python.
+**Cost:** this will need another look if the collection grows large.
+
+### 17. SQLite tests enforce foreign keys
+**Why:** SQLite ignores them by default, which hid the difference between keeping and losing a deleted job's link.
+**Cost:** none so far.
+
+### 18. Documents are checked by a test
+**Why:** documents drift. The build fails if a route, table or setting is not mentioned.
+**Cost:** it checks that a name is present, not that the explanation is right.

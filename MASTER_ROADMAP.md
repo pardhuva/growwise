@@ -4,6 +4,8 @@
 
 Status last updated: 2026-12-16.
 
+Other documents: [SETUP](SETUP.md), [ARCHITECTURE](ARCHITECTURE.md), [DATABASE_SCHEMA](DATABASE_SCHEMA.md), [API_REFERENCE](API_REFERENCE.md), [AI_ARCHITECTURE](AI_ARCHITECTURE.md), [DECISIONS](DECISIONS.md).
+
 **Replaced phase lists.** Do not plan from these:
 
 | Where | Status |
@@ -23,12 +25,12 @@ All six product areas are in scope:
 
 | Product area | What it does for the student | Status | Built in |
 |---|---|---|---|
-| Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | In progress | Phases 5, 7 |
+| Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | Working with manual entry; AI extraction not started | Phases 5, 7 |
 | Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working | Phases 3–5, extended in 9 |
 | Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | Not started | Phase 8 |
 | Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | Not started | Phase 10 |
 | Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | Not started | Phase 11 |
-| Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress working; readiness not started | Phases 4, 5, 8, 12 |
+| Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress and readiness for each job working | Phases 4, 5, 8, 12 |
 
 ## 2. Rules every phase follows
 
@@ -60,11 +62,11 @@ All six product areas are in scope:
 
 - [x] **Phase 1 — Foundation:** React/Vite, FastAPI, PostgreSQL, SQLAlchemy, Alembic.
 - [x] **Phase 2 — Authentication and profiles:** registration, login, JWT, Argon2, protected APIs, student profiles.
-- [x] **Phase 3 — Skill catalog and assessment engine:** 4 technology paths, 19 skills, 57 questions, deterministic grading, answer-key protection.
+- [x] **Phase 3 — Skill catalog and assessment engine:** 4 technology paths, with 19 skills and 57 questions at the time, deterministic grading, answer-key protection.
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
-- [ ] **Phase 5 — Opportunity Intelligence:** in progress. Opportunity management (5.2) is complete.
+- [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
 
-**Next task: requirements (5.3).**
+**Next task: deployment preparation (Phase 6).**
 
 ## 4. Build order
 
@@ -90,31 +92,32 @@ Students enter requirements by hand first. The whole path from job to gap report
 
 **5.3 Requirements**
 
-- [ ] Add, edit, confirm and delete requirements by hand.
-- [ ] Keep requirements atomic: one skill or condition each where possible.
-- [ ] Record the kind (skill, responsibility, qualification) and whether it is required or preferred.
+- [x] Add, edit, confirm and delete requirements by hand.
+- [x] Keep requirements atomic: one skill or condition each where possible.
+- [x] Record the kind (skill, responsibility, qualification) and whether it is required or preferred.
 
 **5.4 Skill mapping, gap report and readiness**
 
-- [ ] Map a requirement to zero, one or several catalog skills.
-- [ ] Add skill aliases to the catalog, such as "Postgres" for PostgreSQL knowledge.
-- [ ] Report each requirement as met, gap, unverified or unmapped, using rules in Python.
-- [ ] Calculate opportunity readiness deterministically, and show how much of the job it covers as a separate figure.
+- [x] Map a requirement to zero, one or several catalog skills.
+- [x] Add skill aliases to the catalog, such as "Postgres" for PostgreSQL knowledge.
+- [x] Report each requirement as met, gap, unverified or unmapped, using rules in Python.
+- [x] Calculate opportunity readiness deterministically, and show how much of the job it covers as a separate figure.
 
 **5.5 Targeted assessments**
 
-- [ ] Start an assessment from an opportunity's mapped skills. Assessments currently require a career track, so this needs a schema change.
-- [ ] Reuse the existing engine: same question selection, repeat rules, grading and evidence ledger.
-- [ ] Write results to the **global** skill profile, so every opportunity using that skill benefits. The opportunity stores no proficiency of its own.
-- [ ] Keep assessments and evidence when an opportunity is deleted.
-- [ ] Say clearly when a skill has too few questions to assess.
+- [x] Start an assessment from an opportunity's mapped skills. Assessments currently require a career track, so this needs a schema change.
+- [x] Reuse the existing engine: same question selection, repeat rules, grading and evidence ledger.
+- [x] Write results to the **global** skill profile, so every opportunity using that skill benefits. The opportunity stores no proficiency of its own.
+- [x] Keep assessments and evidence when an opportunity is deleted.
+- [x] Say clearly when a skill has too few questions to assess.
 
 **5.6 Content**
 
-- [ ] Review the 12 drafted Python and FastAPI questions, then add the approved ones.
-- [ ] Fix the answer pattern: B is correct in 36 of the 52 multiple-choice questions.
-- [ ] Add skills that job descriptions often ask for: DSA, Git, Docker, CI/CD, message queues.
-- [ ] Give each targeted skill enough questions to reach a proficiency band, including after a retake.
+- [x] Add the 12 drafted Python and FastAPI questions, with every answer confirmed by running code.
+- [x] Fix the answer pattern: B was correct in 36 of the first 52 multiple-choice questions. Options are now shuffled for each assessment.
+- [x] Add skills that job descriptions often ask for: DSA, Git, Docker, CI/CD, message queues.
+- [x] Give each skill enough questions to reach a proficiency band, including after a retake. There are now 150 questions, at least 6 for each of 24 skills.
+- [ ] **Project owner:** review the 93 questions added on 2026-12-16 in `backend/app/db/question_bank.py`. They were written with AI help. Some answers were checked by running code; the rest have not had a second reader.
 
 *Exit:* a student can save a job, enter its requirements, see a gap report with readiness and coverage, take a targeted assessment and watch the report update.
 
