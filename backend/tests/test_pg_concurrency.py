@@ -13,17 +13,25 @@ from app.models.intelligence import (
     SkillProgressHistory,
     StudentSkillState,
 )
+from app.models.opportunity import Opportunity
 from app.models.user import User
 from app.schemas.assessment import (
     AnswerSubmissionItem,
     AssessmentCreateRequest,
     AssessmentSubmitRequest,
 )
+from app.schemas.opportunity import OpportunityWrite
 from app.services.assessment_service import (
     AssessmentAlreadySubmittedError,
     AssessmentInProgressError,
     create_assessment_for_user,
     submit_assessment_answers,
+)
+from app.services.opportunity_service import (
+    OpportunityNotFoundError,
+    create_opportunity_for_user,
+    delete_opportunity_for_user,
+    update_opportunity_for_user,
 )
 
 IS_POSTGRES = engine.dialect.name == "postgresql"
@@ -277,3 +285,52 @@ def test_postgresql_concurrent_tracks_count_shared_questions_once():
             cleanup_db.commit()
         finally:
             cleanup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_editing_while_deleting_an_opportunity_never_crashes():
+    """The edit either succeeds first or reports the opportunity as missing."""
+    data = OpportunityWrite(title="T", company_name="C", job_description="D")
+    setup_db = SessionLocal()
+    user = User(
+        name="PG Opportunity User",
+        email=f"pg_opportunity_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    setup_db.add(user)
+    setup_db.commit()
+    user_id = user.id
+
+    def run(action, barrier, *args):
+        db = SessionLocal()
+        try:
+            barrier.wait(timeout=10)
+            action(db, user_id, *args)
+            return "ok"
+        except OpportunityNotFoundError:
+            return "missing"
+        finally:
+            db.close()
+
+    try:
+        for _ in range(40):
+            target = create_opportunity_for_user(setup_db, user_id, data).id
+            barrier = threading.Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                edit = pool.submit(
+                    run, update_opportunity_for_user, barrier, target, data
+                )
+                delete = pool.submit(
+                    run, delete_opportunity_for_user, barrier, target
+                )
+                assert edit.result(timeout=20) in {"ok", "missing"}
+                assert delete.result(timeout=20) == "ok"
+
+        assert setup_db.query(Opportunity).filter_by(user_id=user_id).count() == 0
+    finally:
+        setup_db.rollback()
+        setup_db.query(Opportunity).filter_by(user_id=user_id).delete()
+        setup_db.query(User).filter_by(id=user_id).delete()
+        setup_db.commit()
+        setup_db.close()
