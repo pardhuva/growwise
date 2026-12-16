@@ -33,6 +33,19 @@ describe("createAnswerSaver", () => {
     expect(requests.map((r) => r.answers)).toEqual([{ 1: "Depends" }]);
   });
 
+  it("stops saying saved while a typed answer waits", async () => {
+    const { saver, requests, statuses } = setup();
+    saver.change(1, "A");
+    await settle();
+    requests[0].resolve();
+    await settle();
+    expect(statuses.at(-1)).toBe("saved");
+
+    saver.change(2, "Typed", 600);
+    expect(requests).toHaveLength(1);
+    expect(statuses.at(-1)).toBe("saving");
+  });
+
   it("never has two requests at once, so answers can't arrive out of order", async () => {
     const { saver, requests, statuses } = setup();
     saver.change(1, "A");

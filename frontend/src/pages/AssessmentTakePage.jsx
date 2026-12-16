@@ -171,8 +171,8 @@ function TakeAssessment({ id }) {
       <section className="card" aria-labelledby="assessment-take-heading">
         <h1 id="assessment-take-heading">{describeAssessment(assessment)}</h1>
         <p className="subtitle">
-          Attempt #{assessment.attempt_number} · Target level:{" "}
-          {assessment.experience_level} · {answeredCount} of {questions.length}{" "}
+          Attempt #{assessment.attempt_number} ·{" "}
+          {answeredCount} of {questions.length}{" "}
           answered
         </p>
 

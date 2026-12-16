@@ -52,6 +52,8 @@ export function createAnswerSaver({ send, onStatus }) {
   return {
     change(questionId, answer, delay = 0) {
       unsaved.set(questionId, answer);
+      // "Saved" must not stay on screen while this answer waits.
+      if (!isRefused) onStatus("saving");
       schedule(delay);
     },
     /** Stop saving while the answers are being submitted. */

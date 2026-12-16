@@ -788,12 +788,12 @@ def get_assessment_results_data(
         )
     if insufficient_evidence_skills:
         recommendations.append(
-            "Answer more new questions to verify: "
+            "Not enough new answers to show a level for: "
             f"{', '.join(insufficient_evidence_skills)}."
         )
     if untested_skills:
         recommendations.append(
-            f"Skills not yet covered in this baseline: {', '.join(untested_skills)}."
+            f"Not part of this assessment: {', '.join(untested_skills)}."
         )
     if strong_skills and not (
         gap_skills
@@ -802,7 +802,7 @@ def get_assessment_results_data(
         or insufficient_evidence_skills
     ):
         recommendations.append(
-            "Strong baseline performance across all assessed skills. Move forward with higher-difficulty practice."
+            "Strong result in every skill of this assessment."
         )
 
     reviews = [

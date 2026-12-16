@@ -435,8 +435,8 @@ export default function AssessmentStartPage() {
                     {describeAssessment(item)}
                   </strong>
                   <p className="field-hint">
-                    Attempt #{item.attempt_number} · Level:{" "}
-                    {item.experience_level} · Status: {item.status}
+                    Attempt #{item.attempt_number} ·{" "}
+                    Status: {item.status}
                     {item.score_percentage !== null
                       ? ` · Score: ${item.score_percentage}%`
                       : ""}

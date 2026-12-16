@@ -123,7 +123,7 @@ export default function AssessmentResultPage() {
                 </p>
               ) : (
                 <p className="banner banner-success">
-                  No critical skill gaps detected across assessed skills.
+                  No skill gaps found in the skills of this assessment.
                 </p>
               )}
 
@@ -153,7 +153,7 @@ export default function AssessmentResultPage() {
 
               {results.skill_gap_report.untested_skills.length > 0 && (
                 <p className="field-hint">
-                  <strong>Untested Track Skills:</strong>{" "}
+                  <strong>Not in This Assessment:</strong>{" "}
                   {results.skill_gap_report.untested_skills.join(", ")}
                 </p>
               )}

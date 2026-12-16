@@ -136,7 +136,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
         insufficient_evidence_skills: ["FastAPI", "HTTP and REST APIs"],
         untested_skills: [],
         recommended_next_steps: [
-          "Answer more new questions to verify: FastAPI, HTTP and REST APIs.",
+          "Not enough new answers to show a level for: FastAPI, HTTP and REST APIs.",
         ],
       },
       question_reviews: [
@@ -382,7 +382,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     expect(
       screen.getByText("0 of 1 correct — insufficient evidence")
     ).toBeInTheDocument();
-    expect(screen.getByText(/not enough new answers/i)).toBeInTheDocument();
+    expect(screen.getByText(/not enough new answers to confirm/i)).toBeInTheDocument();
     expect(screen.queryByText(/no critical skill gaps/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/priority gaps/i)).not.toBeInTheDocument();
     // Only the skill with a blank or repeated question explains itself.
@@ -391,7 +391,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(/counted as new evidence/i)).toHaveLength(1);
     expect(
-      screen.getByText(/answer more new questions to verify: fastapi/i)
+      screen.getByText(/to show a level for: fastapi/i)
     ).toBeInTheDocument();
   });
 });

@@ -186,7 +186,8 @@ def test_postgresql_concurrent_assessment_creation_and_submission():
             assert submitted_assessment.status == "submitted"
             assert submitted_assessment.score_percentage == 100.0
             assert answer_count == 6
-            assert skill_result_count == 6
+            # Six questions are three each for two skills.
+            assert skill_result_count == 2
         finally:
             check_db.close()
     finally:
