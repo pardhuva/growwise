@@ -146,6 +146,9 @@ def test_readiness_is_separate_from_coverage(requirements, coverage, readiness):
         ("Spring Boot microservices", ["spring-boot", "system-design"]),
         ("Express yourself clearly for the rest of the spring term", []),
         ("Java++ or C++", []),
+        ("DSA and problem solving", ["dsa"]),
+        ("GitHub Actions or other CI/CD tools", ["ci-cd"]),
+        ("Git, Docker and Apache Kafka", ["git", "docker", "message-queues"]),
         ("", []),
     ],
 )

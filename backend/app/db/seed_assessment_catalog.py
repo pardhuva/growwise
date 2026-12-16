@@ -2,6 +2,7 @@
 
 from sqlalchemy.orm import Session
 
+from app.db.question_bank import MORE_QUESTIONS
 from app.db.session import SessionLocal
 from app.models.catalog import (
     CareerField,
@@ -154,6 +155,33 @@ SKILLS = [
         "name": "JPA & Hibernate",
         "description": "Entity mapping, fetch strategies, transactions, and N+1 prevention.",
     },
+    # Skills many jobs ask for, whatever the stack. They belong to no track, so
+    # only assessments for a job cover them.
+    {
+        "slug": "dsa",
+        "name": "Data Structures and Algorithms",
+        "description": "Choosing data structures, time complexity, searching, sorting, and graphs. Concepts only, not coding.",
+    },
+    {
+        "slug": "git",
+        "name": "Git",
+        "description": "Commits, history, branches, undoing changes, and working in a team.",
+    },
+    {
+        "slug": "docker",
+        "name": "Docker",
+        "description": "Images, layers, containers, ports, volumes, and Compose.",
+    },
+    {
+        "slug": "ci-cd",
+        "name": "CI/CD",
+        "description": "Automated builds and tests, secrets, deployments, and rollbacks.",
+    },
+    {
+        "slug": "message-queues",
+        "name": "Message Queues",
+        "description": "Producers, consumers, delivery guarantees, ordering, and failures.",
+    },
 ]
 
 # Other names job descriptions use. Everyday words that could match by accident,
@@ -185,6 +213,20 @@ SKILL_ALIASES = {
     "java": ["core java", "java 8", "java 11", "java 17", "java 21"],
     "spring-boot": ["springboot", "spring framework", "spring mvc"],
     "jpa-hibernate": ["hibernate", "jpa", "spring data jpa"],
+    "dsa": [
+        "dsa", "data structures", "algorithms", "data structures & algorithms",
+        "algorithms and data structures",
+    ],
+    "git": ["github", "version control"],
+    "docker": ["containers", "containerization", "docker compose"],
+    "ci-cd": [
+        "cicd", "ci cd", "continuous integration", "continuous delivery",
+        "continuous deployment", "github actions", "jenkins", "gitlab ci",
+    ],
+    "message-queues": [
+        "message queue", "message broker", "message brokers", "messaging queues",
+        "kafka", "apache kafka", "rabbitmq", "sqs",
+    ],
 }
 
 CAREER_FIELD_SKILLS = {
@@ -244,6 +286,16 @@ TOPICS = [
     ("spring-boot", "spring-web", "Controllers & Validation"),
     ("jpa-hibernate", "jpa-entities", "Entity Mapping & Fetch Types"),
     ("jpa-hibernate", "jpa-transactions", "Transactions & N+1 Queries"),
+    ("dsa", "dsa-structures", "Data Structures & Complexity"),
+    ("dsa", "dsa-algorithms", "Searching & Graph Algorithms"),
+    ("git", "git-history", "Commits & History"),
+    ("git", "git-teamwork", "Branches & Teamwork"),
+    ("docker", "docker-images", "Images & Layers"),
+    ("docker", "docker-running", "Ports, Networks & Volumes"),
+    ("ci-cd", "ci-pipelines", "Pipelines & Secrets"),
+    ("ci-cd", "cd-releases", "Releases & Rollbacks"),
+    ("message-queues", "mq-delivery", "Producers, Consumers & Delivery"),
+    ("message-queues", "mq-reliability", "Ordering, Retries & Failures"),
 ]
 
 
@@ -1145,7 +1197,7 @@ def seed_assessment_catalog(db: Session) -> dict[str, int]:
             created_counts["topics"] += 1
         topics_by_key[(skill_slug, topic_slug)] = topic
 
-    for q_data in QUESTIONS:
+    for q_data in (*QUESTIONS, *MORE_QUESTIONS):
         skill = skills_by_slug[q_data["skill_slug"]]
         topic = topics_by_key[(q_data["skill_slug"], q_data["topic_slug"])]
         existing_q = (

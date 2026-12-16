@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.db.question_bank import MORE_QUESTIONS
 from app.db.seed_assessment_catalog import seed_assessment_catalog
 from app.models.assessment import Assessment
 from app.models.catalog import CareerField, Question, Skill, TechnologyPath
@@ -35,7 +36,7 @@ from app.services.intelligence_service import (
     record_learning_evidence,
 )
 
-# The FastAPI path maps 10 skills with 3 seeded questions each.
+# The FastAPI path maps 10 skills, kept to 3 questions each by the fixture.
 SKILLS = 10
 QUESTIONS_PER_SKILL = 3
 
@@ -129,6 +130,11 @@ class Catalog:
 @pytest.fixture()
 def catalog(db_session: Session) -> Catalog:
     seed_assessment_catalog(db_session)
+    # A fixed size, so adding questions to the real bank never breaks these tests.
+    db_session.query(Question).filter(
+        Question.prompt.in_([q["prompt"] for q in MORE_QUESTIONS])
+    ).delete()
+    db_session.commit()
     return Catalog(db_session)
 
 
