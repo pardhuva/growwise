@@ -40,7 +40,7 @@ test("a student reviews suggested requirements", async ({ page }) => {
   const loaded = page.waitForResponse((r) => r.url().endsWith("/suggestions"));
   await page.locator("form button[type=submit]").click();
   const { is_enabled: isEnabled, run } = await (await loaded).json();
-  const start = page.getByRole("button", { name: "Suggest Requirements" });
+  const start = page.getByRole("button", { name: "Find Requirements for Me" });
   if (!isEnabled) {
     await expect(page.getByRole("heading", { name: "Your Readiness" })).toBeVisible();
     await expect(start).toHaveCount(0);

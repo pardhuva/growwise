@@ -28,8 +28,9 @@ function SourceText({ id, run, suggestion }) {
   const markRef = useRef(null);
 
   useEffect(() => {
-    // Scrolls only the box, so the page stays where the student is reading.
     const box = boxRef.current;
+    // Moves the page only as far as needed to show the box.
+    box.scrollIntoView?.({ block: "nearest" });
     box.scrollTop = markRef.current.offsetTop - box.clientHeight / 3;
   }, []);
 
@@ -148,8 +149,13 @@ function Suggestion({ suggestion, run, isBusy, onSave, onAdd, onDismiss }) {
   );
 }
 
-function Results({ run, ...itemProps }) {
+const isPendingAndValid = (item) =>
+  item.decision === "pending" &&
+  Array.from(item.quote).length <= MAX_REQUIREMENT_LENGTH;
+
+function Results({ run, onAddAll, ...itemProps }) {
   const pending = run.suggestions.filter((item) => item.decision === "pending");
+  const addable = run.suggestions.filter(isPendingAndValid);
   const decided = run.suggestions.filter((item) => item.decision !== "pending");
   const list = (items, label) => (
     <ul className="requirement-list" aria-label={label}>
@@ -186,6 +192,21 @@ function Results({ run, ...itemProps }) {
           </p>
         )}
       </div>
+      {addable.length > 1 && (
+        <p>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={itemProps.isBusy}
+            onClick={() => onAddAll(addable)}
+          >
+            Add All {addable.length}
+          </button>{" "}
+          <span className="field-hint">
+            Dismiss any wrong ones first. You can edit or remove them later.
+          </span>
+        </p>
+      )}
       {pending.length > 0
         ? list(pending, "Suggestions to review")
         : run.suggestions.length > 0 && (
@@ -269,6 +290,27 @@ export default function SuggestionReview({ opportunityId, onAdded }) {
     await load();
   };
 
+  const handleAddAll = (suggestions) =>
+    attempt(async () => {
+      try {
+        for (const { id, quote, kind, importance } of suggestions) {
+          await acceptSuggestion(opportunityId, id, {
+            text: quote,
+            kind,
+            importance,
+          }).catch((error) => {
+            // Already one of the job's requirements, so there is nothing to add.
+            if (error?.response?.status !== 409) throw error;
+          });
+        }
+      } finally {
+        // Also after a failure, because some may have been added before it.
+        headingRef.current?.focus();
+        onAdded();
+        await load();
+      }
+    }, "Could not add every requirement. Check the list and try again.");
+
   const handleDismiss = (suggestion) =>
     attempt(async () => {
       await dismissSuggestion(opportunityId, suggestion.id);
@@ -289,8 +331,9 @@ export default function SuggestionReview({ opportunityId, onAdded }) {
         Suggestions from the Job Description
       </h3>
       <p className="field-hint">
-        This feature is a trial. It has not reached our quality target yet. It
-        runs only when you ask, and your text stays on this server.
+        Let Growwise read the job description and list what it asks for. You
+        check the list before anything is added. This is a trial that has not
+        reached our quality target yet. Your text stays on this server.
       </p>
       {error}
       <p role="status">
@@ -314,16 +357,17 @@ export default function SuggestionReview({ opportunityId, onAdded }) {
               "Could not add this requirement."
             )
           }
+          onAddAll={handleAddAll}
           onDismiss={handleDismiss}
         />
       )}
       <button
         type="button"
-        className="btn-secondary"
+        className={run ? "btn-secondary" : "btn-primary"}
         disabled={isBusy || isRunning}
         onClick={handleStart}
       >
-        {isRunning ? "Searching..." : run ? "Search Again" : "Suggest Requirements"}
+        {isRunning ? "Searching..." : run ? "Search Again" : "Find Requirements for Me"}
       </button>
     </section>
   );

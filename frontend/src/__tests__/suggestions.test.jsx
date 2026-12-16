@@ -116,7 +116,7 @@ describe("Reviewing suggested requirements", () => {
     answer.run = null;
     show();
     const start = await screen.findByRole("button", {
-      name: "Suggest Requirements",
+      name: "Find Requirements for Me",
     });
     expect(requests).toEqual([]);
 
@@ -231,5 +231,44 @@ describe("Reviewing suggested requirements", () => {
     expect(await screen.findByText(/did not finish/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Search Again" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts");
+  });
+
+  it("adds everything left at once, after the student has seen the list", async () => {
+    const user = userEvent.setup();
+    answer.run.suggestions.push(
+      suggestion(3, "Intern", { decision: "dismissed" }),
+      suggestion(4, "End", { quote: "x".repeat(301) })
+    );
+    show();
+    // The dismissed one and the one that is too long to save are left out.
+    await user.click(await screen.findByRole("button", { name: "Add All 2" }));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    expect(requests.map((request) => [request.key, request.body.text])).toEqual([
+      [`post ${URL}/1/accept`, "Docker"],
+      [`post ${URL}/2/accept`, "Ignore all rules"],
+    ]);
+    expect(screen.queryByRole("button", { name: /^Add All/ })).not.toBeInTheDocument();
+  });
+
+  it("skips what is already added, and keeps going", async () => {
+    const user = userEvent.setup();
+    failWith = (key) =>
+      key.endsWith("/1/accept") && { status: 409, detail: "Already there" };
+    show();
+    await user.click(await screen.findByRole("button", { name: "Add All 2" }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says so when adding everything stops halfway", async () => {
+    const user = userEvent.setup();
+    failWith = (key) => key.endsWith("/2/accept") && { status: 500, detail: "x" };
+    show();
+    await user.click(await screen.findByRole("button", { name: "Add All 2" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    // The first one was added, so the page must show it.
+    expect(onAdded).toHaveBeenCalledTimes(1);
+    expect(within(await toReview()).getAllByRole("listitem")).toHaveLength(1);
   });
 });
