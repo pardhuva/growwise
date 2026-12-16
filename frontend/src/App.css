@@ -91,7 +91,8 @@ h2 {
 }
 
 .form-field input,
-.form-field select {
+.form-field select,
+.form-field textarea {
   font: inherit;
   font-size: max(1rem, 1em);
   padding: 0.65rem 0.75rem;
@@ -117,7 +118,8 @@ h2 {
 }
 
 .btn-primary,
-.btn-secondary {
+.btn-secondary,
+.btn-danger {
   font: inherit;
   font-weight: 600;
   padding: 0.65rem 1.1rem;
@@ -136,8 +138,18 @@ h2 {
   background-color: #1e40af;
 }
 
+.btn-danger {
+  background-color: #b91c1c;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #991b1b;
+}
+
 .btn-primary:disabled,
-.btn-secondary:disabled {
+.btn-secondary:disabled,
+.btn-danger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -407,4 +419,54 @@ h2 {
 
 .review-incorrect {
   border-left: 4px solid #dc2626;
+}
+
+.button-link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.form-field [aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.field-error {
+  font-size: 0.875rem;
+  color: #991b1b;
+}
+
+.page-heading-row,
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pagination {
+  margin-top: 1.25rem;
+}
+
+.opportunity-summary {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.long-text {
+  overflow-wrap: anywhere;
+}
+
+.job-description {
+  white-space: pre-wrap;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
 }

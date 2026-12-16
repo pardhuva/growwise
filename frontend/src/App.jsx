@@ -7,6 +7,10 @@ import AssessmentStartPage from "./pages/AssessmentStartPage";
 import AssessmentTakePage from "./pages/AssessmentTakePage";
 import DashboardPage from "./pages/DashboardPage";
 import LoginPage from "./pages/LoginPage";
+import OpportunityCreatePage from "./pages/OpportunityCreatePage";
+import OpportunityDetailPage from "./pages/OpportunityDetailPage";
+import OpportunityEditPage from "./pages/OpportunityEditPage";
+import OpportunityListPage from "./pages/OpportunityListPage";
 import ProfilePage from "./pages/ProfilePage";
 import ProgressPage from "./pages/ProgressPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -26,6 +30,10 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/opportunities" element={<OpportunityListPage />} />
+          <Route path="/opportunities/new" element={<OpportunityCreatePage />} />
+          <Route path="/opportunities/:id" element={<OpportunityDetailPage />} />
+          <Route path="/opportunities/:id/edit" element={<OpportunityEditPage />} />
           <Route path="/assessments/new" element={<AssessmentStartPage />} />
           <Route path="/assessments/:id" element={<AssessmentTakePage />} />
           <Route

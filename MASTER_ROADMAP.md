@@ -62,9 +62,9 @@ All six product areas are in scope:
 - [x] **Phase 2 — Authentication and profiles:** registration, login, JWT, Argon2, protected APIs, student profiles.
 - [x] **Phase 3 — Skill catalog and assessment engine:** 4 technology paths, 19 skills, 57 questions, deterministic grading, answer-key protection.
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
-- [ ] **Phase 5 — Opportunity Intelligence:** in progress. The opportunity model, migration and API are complete and merged into `main`.
+- [ ] **Phase 5 — Opportunity Intelligence:** in progress. Opportunity management (5.2) is complete.
 
-**Next task: the opportunity frontend (5.2).**
+**Next task: requirements (5.3).**
 
 ## 4. Build order
 
@@ -86,7 +86,7 @@ Students enter requirements by hand first. The whole path from job to gap report
 
 - [x] Opportunity model and migration (`18985d5e862a`).
 - [x] Opportunity API: create, paged list, view, replace and delete, with ownership checks.
-- [ ] **Next:** list, form and detail pages, with a confirmation step before deleting.
+- [x] List, form and detail pages, with a confirmation step before deleting.
 
 **5.3 Requirements**
 
