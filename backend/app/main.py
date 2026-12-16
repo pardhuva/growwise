@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-
-from app.db.session import engine
+from fastapi import Depends, FastAPI
 from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.config import app_settings, check_production_settings
+from app.core.observability import install_observability
+from app.db.session import get_db
 from app.routers.assessments import router as assessments_router
 from app.routers.auth import router as auth_router
 from app.routers.catalog import router as catalog_router
@@ -22,6 +24,7 @@ from app.services.llm_service import close_llm_service
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Manage application-scoped resources such as reusable HTTP clients."""
+    check_production_settings()
     yield
     close_llm_service()
 
@@ -31,16 +34,14 @@ app = FastAPI(
     description="Backend API for the Growwise learning platform",
     version="0.1.0",
     lifespan=lifespan,
+    docs_url=None if app_settings.is_production else "/docs",
+    redoc_url=None,
+    openapi_url=None if app_settings.is_production else "/openapi.json",
 )
 
-#middlewares
-app.add_middleware(
-    CORSMiddleware, 
-    allow_origins = ["http://localhost:5173"],
-    allow_credentials =True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    )
+# There is no CORS setup on purpose: the frontend always calls the API through
+# its own address, so no other site may read responses.
+install_observability(app)
 
 #routers 
 app.include_router(auth_router)
@@ -62,7 +63,15 @@ def root():
 
 @app.get("/health")
 def health_check():
+    """The process is running."""
     return {
         "status":"healthy"
     }
+
+
+@app.get("/health/ready")
+def readiness_check(db: Session = Depends(get_db)):
+    """The process is running and can reach the database."""
+    db.execute(text("SELECT 1"))
+    return {"status": "ready"}
 

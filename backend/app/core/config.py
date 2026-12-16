@@ -4,6 +4,27 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+PLACEHOLDER_SECRET = "replace-with-a-strong-random-secret-key"
+
+
+class AppSettings(BaseSettings):
+    """How the application is hosted, loaded from environment variables."""
+
+    APP_ENV: Literal["development", "production"] = "development"
+    # A web session ends after this long without use...
+    SESSION_IDLE_MINUTES: int = Field(default=480, ge=5)
+    # ...and after this long in any case.
+    SESSION_MAX_HOURS: int = Field(default=168, ge=1)
+    # Folder with the built frontend, used only by `app.server`.
+    FRONTEND_DIST: str = "../frontend/dist"
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def is_production(self) -> bool:
+        return self.APP_ENV == "production"
+
+
 class AuthSettings(BaseSettings):
     """Authentication and JWT configuration loaded from environment variables."""
 
@@ -43,6 +64,7 @@ class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
+app_settings = AppSettings()
 auth_settings = AuthSettings()
 ollama_settings = OllamaSettings()
 llm_settings = LLMSettings()
@@ -56,3 +78,15 @@ def get_jwt_secret_key() -> str:
             "JWT_SECRET_KEY is not configured. Set it in the environment or .env file."
         )
     return secret_key
+
+
+def check_production_settings() -> None:
+    """Refuse to start in production with a signing key others could guess."""
+    secret_key = get_jwt_secret_key()
+    if app_settings.is_production and (
+        secret_key == PLACEHOLDER_SECRET or len(secret_key) < 32
+    ):
+        raise RuntimeError(
+            "JWT_SECRET_KEY must be a random value of at least 32 characters in "
+            "production."
+        )

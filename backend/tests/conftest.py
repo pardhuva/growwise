@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401 - ensure all ORM models are registered on Base.metadata
+from app.core import rate_limit
 from app.db.session import Base, get_db
 from app.main import app
 
@@ -39,6 +40,17 @@ def db_session() -> Generator[Session, None, None]:
         session.close()
         Base.metadata.drop_all(bind=test_engine)
         test_engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits() -> None:
+    """Every test starts with no counted attempts."""
+    for limiter in (
+        rate_limit.login_attempts,
+        rate_limit.login_failures,
+        rate_limit.registrations,
+    ):
+        limiter.clear()
 
 
 @pytest.fixture()

@@ -33,6 +33,7 @@ def verify_password(plain_password: str, hashed_password: str | None) -> bool:
 def create_access_token(
     subject: str | int,
     expires_delta: timedelta | None = None,
+    extra_claims: dict[str, Any] | None = None,
 ) -> str:
     """Create a signed HS256 JWT access token with `sub`, `iat`, and `exp` claims."""
     if auth_settings.JWT_ALGORITHM != "HS256":
@@ -48,6 +49,7 @@ def create_access_token(
         "sub": str(subject),
         "iat": now,
         "exp": expire,
+        **(extra_claims or {}),
     }
     return jwt.encode(payload, get_jwt_secret_key(), algorithm="HS256")
 

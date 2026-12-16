@@ -22,7 +22,6 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     api.defaults.adapter = originalAdapter;
-    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -51,7 +50,7 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
 
     renderApp("/register");
 
-    await user.type(screen.getByLabelText(/full name/i), "Asha Kumar");
+    await user.type(await screen.findByLabelText(/full name/i), "Asha Kumar");
     await user.type(screen.getByLabelText(/email/i), "asha@example.com");
     await user.type(screen.getByLabelText(/^password/i), "StrongPassword123!");
     await user.click(screen.getByRole("button", { name: /create account/i }));
@@ -69,22 +68,16 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
     ).toBeInTheDocument();
   });
 
-  it("logs in, stores JWT token, and attaches Authorization header via Axios interceptor", async () => {
+  it("logs in without keeping anything a script could steal", async () => {
     const user = userEvent.setup();
 
-    let capturedAuthHeader = null;
+    let appHeader = null;
     api.defaults.adapter = async (config) => {
-      if (config.url === "/auth/login" && config.method === "post") {
-        return {
-          data: { access_token: "jwt-test-token", token_type: "bearer" },
-          status: 200,
-          statusText: "OK",
-          headers: {},
-          config,
-        };
+      if (config.url === "/auth/me") {
+        return Promise.reject({ response: { status: 401, data: {} }, config });
       }
-      if (config.url === "/auth/me" && config.method === "get") {
-        capturedAuthHeader = config.headers?.Authorization;
+      if (config.url === "/auth/session" && config.method === "post") {
+        appHeader = config.headers["X-Growwise-App"];
         return {
           data: {
             id: 1,
@@ -110,17 +103,22 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
 
     renderApp("/login");
 
-    await user.type(screen.getByLabelText(/email/i), "asha@example.com");
+    await user.type(await screen.findByLabelText(/email/i), "asha@example.com");
     await user.type(screen.getByLabelText(/^password/i), "StrongPassword123!");
     await user.click(screen.getByRole("button", { name: /log in/i }));
 
     expect(
       await screen.findByRole("heading", { name: /student profile/i })
     ).toBeInTheDocument();
-    expect(window.localStorage.getItem("growwise_access_token")).toBe(
-      "jwt-test-token"
-    );
-    expect(capturedAuthHeader).toBe("Bearer jwt-test-token");
+    expect(window.localStorage).toHaveLength(0);
+    expect(appHeader).toBe("1");
+  });
+
+  it("deletes the login token that earlier versions kept", async () => {
+    window.localStorage.setItem("growwise_access_token", "old-token");
+    renderApp("/login");
+    await screen.findByLabelText(/email/i);
+    expect(window.localStorage).toHaveLength(0);
   });
 
   it("displays an error message on invalid login credentials", async () => {
@@ -130,12 +128,12 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
         status: 401,
         data: { detail: "Invalid email or password" },
       },
-      config: { url: "/auth/login" },
+      config: { url: "/auth/session" },
     });
 
     renderApp("/login");
 
-    await user.type(screen.getByLabelText(/email/i), "asha@example.com");
+    await user.type(await screen.findByLabelText(/email/i), "asha@example.com");
     await user.type(screen.getByLabelText(/^password/i), "WrongPass123!");
     await user.click(screen.getByRole("button", { name: /log in/i }));
 
@@ -146,12 +144,11 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
 
   it("creates a student profile when none exists, then retrieves and updates it", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     let storedProfile = null;
+    let isOffline = true;
     api.defaults.adapter = async (config) => {
       if (config.url === "/auth/me" && config.method === "get") {
-        expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
         return {
           data: {
             id: 1,
@@ -166,8 +163,11 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
           config,
         };
       }
+      if (config.url === "/auth/session" && config.method === "delete") {
+        if (isOffline) return Promise.reject(new Error("Network Error"));
+        return { data: "", status: 204, statusText: "", headers: {}, config };
+      }
       if (config.url === "/profiles/me" && config.method === "get") {
-        expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
         if (!storedProfile) {
           return Promise.reject({
             response: { status: 404, data: { detail: "Student profile not found" } },
@@ -183,7 +183,6 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
         };
       }
       if (config.url === "/profiles/me" && config.method === "post") {
-        expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
         const body = JSON.parse(config.data);
         storedProfile = { id: 10, user_id: 1, ...body };
         return {
@@ -195,7 +194,6 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
         };
       }
       if (config.url === "/profiles/me" && config.method === "put") {
-        expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
         const body = JSON.parse(config.data);
         storedProfile = { ...storedProfile, ...body };
         return {
@@ -255,11 +253,15 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
     expect(screen.getByText("Platform Backend Engineer")).toBeInTheDocument();
     expect(screen.getByText("Intermediate")).toBeInTheDocument();
 
-    // 3. Logout clears token and returns to /login
+    // 3. A failed logout says so, and a successful one returns to /login
+    await user.click(screen.getByRole("button", { name: /log out/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /you are still logged in/i
+    );
+    isOffline = false;
     await user.click(screen.getByRole("button", { name: /log out/i }));
     expect(
       await screen.findByRole("heading", { name: /log in to growwise/i })
     ).toBeInTheDocument();
-    expect(window.localStorage.getItem("growwise_access_token")).toBeNull();
   });
 });

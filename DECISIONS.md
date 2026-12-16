@@ -73,3 +73,23 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 18. Documents are checked by a test
 **Why:** documents drift. The build fails if a route, table or setting is not mentioned.
 **Cost:** it checks that a name is present, not that the explanation is right.
+
+### 19. The login is a cookie, not a token in browser storage
+**Why:** any script on the page could read the stored token. Scripts cannot read this cookie. Using the site also extends it, so a student no longer loses a form after 30 minutes.
+**Cost:** cookies are sent automatically, so changes need an extra header to prove they came from the app.
+
+### 20. Sessions are not stored in the database
+**Why:** it keeps every request simple, and the cookie's limits bound the risk.
+**Cost:** logging out cannot cancel a cookie that was already copied. Revisit this if accounts come to hold more sensitive data, such as resumes in Phase 9.
+
+### 21. One container serves the website and the API
+**Why:** one address means no cross-site rules, simpler cookies and one thing to deploy.
+**Cost:** a change to the website also restarts the API.
+
+### 22. Login limits live in memory
+**Why:** there is one process, so shared storage such as Redis would add a service for no gain.
+**Cost:** limits restart with the app, and a second process would need shared storage first.
+
+### 23. The browser test uses an installed browser
+**Why:** it needs no large download, on this computer or in GitHub Actions.
+**Cost:** it covers Chrome and Edge, not Firefox or Safari.

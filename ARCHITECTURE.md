@@ -5,14 +5,16 @@ How Growwise is put together today. Planned work is in [MASTER_ROADMAP.md](MASTE
 ## The whole system
 
 ```text
-Browser (React, Vite)
-   |  JSON over HTTP, with a Bearer token
-FastAPI
+Browser (React)
+   |  JSON over HTTP, with a session cookie
+FastAPI            (also serves the built website once deployed)
    |  routers -> services -> models
 PostgreSQL
 
 FastAPI --> Ollama on the same machine   (health check only, so far)
 ```
+
+`app/main.py` is the API. `app/server.py` is what gets deployed: the same API under `/api`, plus the website's files. In development, Vite forwards `/api` instead, so the browser always sees one address.
 
 One backend process, one database, no queue and no cache. That is enough for the current features.
 
@@ -113,6 +115,15 @@ Repeated questions are never used here, because they could not change any result
 - **Snapshots:** an assessment copies its questions. Later edits to the bank never change old results.
 - **Deleting a job** removes its requirements. Assessments and evidence stay, with the job's name kept as `focus_label`.
 
+### Login and web security
+
+- The login is a signed cookie that scripts cannot read. It ends after 8 hours without use, or 7 days in any case.
+- Other websites cannot misuse it. The browser withholds it from most of their requests, and every change also needs a header they cannot send.
+- Ten wrong passwords for one account from one address cause a 15-minute wait. Other people are not affected.
+- An unknown email takes as long to reject as a wrong password, so timing does not reveal who has an account. Registration still says when an email is taken.
+- The deployed site allows scripts only from itself, and cannot be shown inside another page.
+- Logs hold the route, status and duration of each request. They never hold passwords, emails or contents.
+
 ### Simultaneous requests
 
 | Action | Protection |
@@ -127,7 +138,7 @@ Where both locks are needed, the order is always student, then job. A fixed orde
 ## Frontend
 
 - `pages/` are routes, `components/` are shared parts, `services/` make API calls, `utils/` hold formatting rules.
-- `services/api.js` adds the token to each request and signs the student out on a 401.
+- `services/api.js` is the only place that talks to the server. It signs the student out on a 401.
 - Pasted text is always shown as text. Nothing is ever inserted as HTML.
 
 ## Tests
@@ -138,6 +149,7 @@ Where both locks are needed, the order is always student, then job. A fixed orde
 | Locks and races | pytest on a real PostgreSQL. Skipped when `DATABASE_URL` is not PostgreSQL |
 | Question bank | Structure, coverage per skill, and no giveaway by position or length |
 | Frontend | Vitest with Testing Library and a fake API |
+| Whole workflow | Playwright drives a real browser against the production server: register, add a job, take an assessment, read the report |
 | Documents | `test_documentation.py` fails if a route, table or setting is missing from these files |
 
-GitHub Actions runs everything on each push, including migrations on an empty database.
+GitHub Actions runs everything on each push. It also builds the containers, runs the browser test against them, and restores a backup.

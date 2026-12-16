@@ -1,0 +1,74 @@
+# Growwise on one server. See DEPLOYMENT.md.
+#
+#   docker compose -f deploy/compose.yml up --build --detach
+
+name: growwise
+
+x-app: &app
+  build: ..
+  image: growwise
+  environment: &app-environment
+    DATABASE_URL: postgresql+psycopg://growwise:${POSTGRES_PASSWORD:?Set it in deploy/.env}@db:5432/growwise
+    JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set it in deploy/.env}
+
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: growwise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in deploy/.env}
+      POSTGRES_DB: growwise
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "growwise", "-d", "growwise"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Runs once for each deployment. The app starts only if this succeeds.
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.db.seed_assessment_catalog"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    environment:
+      <<: *app-environment
+      # Believe visitor addresses only when a proxy on this machine reports them.
+      FORWARDED_ALLOW_IPS: 127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    # Reachable from this machine only. The HTTPS proxy is the public entrance.
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  backup:
+    image: postgres:19
+    environment:
+      PGHOST: db
+      PGUSER: growwise
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set it in deploy/.env}
+      PGDATABASE: growwise
+      BACKUP_DIR: /backups
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./restore.sh:/restore.sh:ro
+      - ${BACKUP_PATH:-./backups}:/backups
+    # A failed backup is tried again after ten minutes.
+    entrypoint: ["sh", "-c", "while true; do if sh /backup.sh; then sleep 86400; else sleep 600; fi; done"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  database:

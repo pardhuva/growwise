@@ -165,7 +165,6 @@ beforeEach(() => {
   assessments = [];
   requests = [];
   failWith = null;
-  window.localStorage.setItem("growwise_access_token", "valid-jwt");
   api.defaults.adapter = fakeApi;
 });
 

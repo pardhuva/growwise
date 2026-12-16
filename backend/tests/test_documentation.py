@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import app.models  # noqa: F401 - registers every table
-from app.core.config import AuthSettings, LLMSettings, OllamaSettings
+from app.core.config import AppSettings, AuthSettings, LLMSettings, OllamaSettings
 from app.db.session import Base, Settings
 from app.main import app
 
@@ -44,7 +44,7 @@ def test_every_table_and_column_is_documented():
 
 
 @pytest.mark.parametrize(
-    "settings", [Settings, AuthSettings, OllamaSettings, LLMSettings]
+    "settings", [Settings, AppSettings, AuthSettings, OllamaSettings, LLMSettings]
 )
 def test_every_setting_is_documented(settings):
     for name in settings.model_fields:

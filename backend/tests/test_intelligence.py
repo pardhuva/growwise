@@ -897,17 +897,18 @@ def test_submission_atomicity_when_intelligence_recording_fails(
         assessment_service_module, "record_assessment_intelligence", failing_sync
     )
 
-    with pytest.raises(RuntimeError, match="simulated intelligence failure"):
-        client.post(
-            f"/assessments/{start_res['id']}/submit",
-            headers=headers,
-            json={
-                "answers": [
-                    {"assessment_question_id": q["id"], "submitted_answer": None}
-                    for q in start_res["questions"]
-                ]
-            },
-        )
+    response = client.post(
+        f"/assessments/{start_res['id']}/submit",
+        headers=headers,
+        json={
+            "answers": [
+                {"assessment_question_id": q["id"], "submitted_answer": None}
+                for q in start_res["questions"]
+            ]
+        },
+    )
+    assert response.status_code == 500
+    assert "simulated" not in response.text
 
     db_session.expire_all()
     assessment = db_session.query(Assessment).filter_by(id=start_res["id"]).first()

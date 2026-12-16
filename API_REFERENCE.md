@@ -4,25 +4,33 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 
 ## Conventions
 
-- Send `Authorization: Bearer <token>` everywhere, except registration, login, `/` and `/health`.
-- Errors look like `{"detail": "..."}`. Validation errors list each field.
+- Once deployed, every address starts with `/api`, and the `/docs` page is switched off.
+- Everything needs a login, except registration, login, logout, `/`, `/health` and `/health/ready`. There are two ways:
+  - **The website** uses a session cookie that scripts cannot read. Requests that change something must also send the header `X-Growwise-App`, with any value.
+  - **The `/docs` page and scripts** use `Authorization: Bearer <token>`.
+- Errors look like `{"detail": "..."}`. Validation errors list each field, without repeating what was sent.
 - Something that belongs to another student gives the same **404** as something that does not exist.
 
 | Code | Meaning |
 |---|---|
 | 400 | The request is valid, but there is nothing to do, such as no questions available |
 | 401 | Missing, invalid or expired token |
-| 403 | The account is inactive |
+| 403 | The account is inactive, or `X-Growwise-App` is missing |
 | 404 | Not found, or not yours |
 | 409 | Conflicts with what exists: a duplicate, or an unfinished assessment |
+| 413 | The request is larger than 1 MB |
 | 422 | A field is invalid |
+| 429 | Too many attempts. `Retry-After` says how many seconds to wait |
+| 500 | A fault in Growwise. The message holds a reference to find in the logs |
 
 ## Accounts
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /auth/register` | Create an account. 409 if the email is taken |
-| `POST /auth/login` | Form fields `username` (the email) and `password`. Returns a token |
+| `POST /auth/session` | Log in the website. Form fields `username` (the email) and `password`. Returns the user and sets the cookie |
+| `DELETE /auth/session` | Log out the website |
+| `POST /auth/login` | The same form fields, but returns a token for scripts |
 | `GET /auth/me` | The logged-in user |
 | `GET /profiles/me` | The student's profile. 404 until it is created |
 | `POST /profiles/me` | Create it |
@@ -123,4 +131,5 @@ Assessments for a job are read and submitted through the same endpoints. Their f
 |---|---|
 | `GET /` | Welcome message |
 | `GET /health` | The process is running |
+| `GET /health/ready` | The process can also reach the database |
 | `GET /teaching/health` | Whether the configured AI model is ready. Needs login |

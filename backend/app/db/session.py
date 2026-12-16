@@ -17,7 +17,9 @@ settings = Settings()
 
 engine = create_engine(
     settings.DATABASE_URL,
-    pool_pre_ping=True
+    pool_pre_ping=True,
+    # Keeps query values, such as emails, out of error messages and logs.
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(

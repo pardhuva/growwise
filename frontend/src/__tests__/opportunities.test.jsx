@@ -9,6 +9,7 @@ import { describeDeadline } from "../utils/opportunities";
 
 const originalAdapter = api.defaults.adapter;
 
+let signedIn;
 let rows;
 let requests;
 let failWith;
@@ -37,6 +38,7 @@ async function fakeApi(config) {
     );
   };
   if (config.url === "/auth/me") {
+    if (!signedIn) return reply(401, { detail: "Not signed in" });
     return reply(200, { id: 1, name: "Asha", email: "asha@example.com" });
   }
   // The readiness sections have their own tests; here the job has none.
@@ -98,10 +100,10 @@ const button = (name) => screen.findByRole("button", { name });
 const sent = (method) => requests.filter((item) => item.method === method);
 
 beforeEach(() => {
+  signedIn = true;
   rows = [];
   requests = [];
   failWith = null;
-  window.localStorage.setItem("growwise_access_token", "valid-jwt");
   api.defaults.adapter = fakeApi;
 });
 
@@ -116,7 +118,7 @@ describe("Opportunity list", () => {
     "/opportunities/1",
     "/opportunities/1/edit",
   ])("requires login for %s", async (path) => {
-    window.localStorage.clear();
+    signedIn = false;
     renderAt(path);
     expect(await heading(/log in to growwise/i)).toBeInTheDocument();
     expect(requests).toEqual([]);

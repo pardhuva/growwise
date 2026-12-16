@@ -4,7 +4,7 @@
 
 Status last updated: 2026-12-16.
 
-Other documents: [SETUP](SETUP.md), [ARCHITECTURE](ARCHITECTURE.md), [DATABASE_SCHEMA](DATABASE_SCHEMA.md), [API_REFERENCE](API_REFERENCE.md), [AI_ARCHITECTURE](AI_ARCHITECTURE.md), [DECISIONS](DECISIONS.md).
+Other documents: [SETUP](SETUP.md), [DEPLOYMENT](DEPLOYMENT.md), [ARCHITECTURE](ARCHITECTURE.md), [DATABASE_SCHEMA](DATABASE_SCHEMA.md), [API_REFERENCE](API_REFERENCE.md), [AI_ARCHITECTURE](AI_ARCHITECTURE.md), [DECISIONS](DECISIONS.md).
 
 **Replaced phase lists.** Do not plan from these:
 
@@ -66,7 +66,7 @@ All six product areas are in scope:
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
 - [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
 
-**Next task: deployment preparation (Phase 6).**
+**Next task: measurement for AI extraction (7.1).** Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. Build order
 
@@ -125,13 +125,13 @@ Students enter requirements by hand first. The whole path from job to gap report
 
 A small public version of what already works. AI features stay off.
 
-- [ ] Add Dockerfiles and Docker Compose for the app and PostgreSQL.
-- [ ] Deploy with HTTPS, managed secrets and environment-specific settings. Choose the host at this point.
-- [ ] Rate-limit login and registration, using the simplest method that works on one server.
-- [ ] Review token storage and session expiry. Sessions end after 30 minutes, which can lose an unsaved form.
-- [ ] Run migrations as a deployment step, take automatic backups and test a restore.
-- [ ] Add structured logs, error reporting and an uptime check.
-- [ ] Add a browser test covering the Phase 5 exit workflow.
+- [ ] Add Dockerfiles and Docker Compose for the app and PostgreSQL. *Written, but not yet built: that happens in GitHub Actions on the next push.*
+- [ ] Deploy with HTTPS, managed secrets and environment-specific settings. Choose the host at this point. *Settings are ready. The host, domain and account are the project owner's choice.*
+- [x] Rate-limit login and registration, using the simplest method that works on one server.
+- [x] Review token storage and session expiry. Logins now use a cookie that scripts cannot read, extended while in use.
+- [ ] Run migrations as a deployment step, take automatic backups and test a restore. *The scripts are tested on PostgreSQL 19. The containers that run them are not.*
+- [ ] Add structured logs, error reporting and an uptime check. *Logs, error references and `/health/ready` are done. Uptime alerts need an outside account.*
+- [x] Add a browser test covering the Phase 5 exit workflow.
 
 *Exit:* a new user can complete the Phase 5 workflow on the deployed site, and a backup has been restored successfully.
 

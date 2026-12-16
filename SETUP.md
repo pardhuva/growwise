@@ -82,6 +82,24 @@ cd frontend; npm run lint; npm test; npm run build
 
 With `sqlite://`, the tests that need real row locks are skipped. GitHub Actions runs them on PostgreSQL. To run them yourself, point `DATABASE_URL` at a **separate** database that has been migrated and seeded. Do not use your own one, because those tests write to it.
 
+### Browser test
+
+This drives a real browser through the main workflow. It creates accounts, so use a **separate** database. Build the website and start the server as it runs in production:
+
+```powershell
+cd frontend; npm run build
+```
+
+```powershell
+cd backend; $env:DATABASE_URL = "postgresql+psycopg://postgres:your_password@localhost:5432/growwise_test"; .\.venv\Scripts\python -m uvicorn app.server:server --port 8200
+```
+
+Then, in a second terminal:
+
+```powershell
+cd frontend; $env:E2E_BASE_URL = "http://localhost:8200"; $env:E2E_BROWSER = "msedge"; npm run test:e2e
+```
+
 ## Settings
 
 Backend settings are read from the environment or `backend/.env`.
@@ -91,7 +109,11 @@ Backend settings are read from the environment or `backend/.env`.
 | `DATABASE_URL` | none, required | Database address |
 | `JWT_SECRET_KEY` | none, required | Signs login tokens. Changing it signs everyone out |
 | `JWT_ALGORITHM` | `HS256` | |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | How long a login lasts |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | How long a token for scripts and `/docs` lasts |
+| `APP_ENV` | `development` | `production` requires HTTPS cookies and a strong secret, and hides `/docs` |
+| `SESSION_IDLE_MINUTES` | `480` | The website signs out after this long without use |
+| `SESSION_MAX_HOURS` | `168` | And after this long in any case |
+| `FRONTEND_DIST` | `../frontend/dist` | Folder with the built website, for `app.server` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
 | `OLLAMA_MODEL` | `qwen2.5:1.5b` | |
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | |
@@ -107,14 +129,14 @@ Backend settings are read from the environment or `backend/.env`.
 | `OPENAI_COMPAT_MODEL` | not set | |
 | `OPENAI_COMPAT_TIMEOUT_SECONDS` | `30` | |
 
-The frontend reads `VITE_API_BASE_URL` when it starts or builds. Without it, it uses `http://127.0.0.1:8000`.
+The frontend calls `/api` on its own address. In development, Vite passes those calls to `http://127.0.0.1:8000`. Set `GROWWISE_API_URL` before `npm run dev` to use another address.
 
 ## Common problems
 
 | Problem | Likely cause |
 |---|---|
 | `JWT_SECRET_KEY is not configured` | No `backend\.env`, or the command was not run from `backend` |
-| "Cannot connect" on every page | The backend is not running, or the page is not open at `localhost:5173`, the only address it accepts |
+| Login fails with "Something went wrong" | The backend is not running |
 | `relation ... does not exist` | Run the migrations |
 | Assessments say no questions are available | Run the seed command |
-| Signed out while working | Logins last 30 minutes. This will be improved in Phase 6 |
+| "Too many attempts" | Ten wrong passwords in 15 minutes. Wait, or restart the backend |

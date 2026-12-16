@@ -1,77 +1,53 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthContext } from "./AuthContext";
 import { setUnauthorizedHandler } from "../services/api";
-import { getCurrentUser, loginUser, registerUser } from "../services/authService";
-import { getToken, removeToken, setToken } from "../utils/tokenStorage";
+import {
+  getCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+} from "../services/authService";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(() => Boolean(getToken()));
-
-  const logout = useCallback(() => {
-    removeToken();
-    setUser(null);
-  }, []);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setUser(null);
-    });
+    setUnauthorizedHandler(() => setUser(null));
     return () => setUnauthorizedHandler(null);
   }, []);
 
+  // Scripts cannot read the login cookie, so only the server knows who this is.
   useEffect(() => {
     let isMounted = true;
+    // Earlier versions kept a login token here, where any script could read it.
+    window.localStorage.removeItem("growwise_access_token");
 
-    const loadSession = async () => {
-      const existingToken = getToken();
-      if (!existingToken) {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-        return;
-      }
-
-      try {
-        const currentUser = await getCurrentUser();
+    getCurrentUser()
+      .catch(() => null)
+      .then((currentUser) => {
         if (isMounted) {
           setUser(currentUser);
-        }
-      } catch {
-        removeToken();
-        if (isMounted) {
-          setUser(null);
-        }
-      } finally {
-        if (isMounted) {
           setIsLoading(false);
         }
-      }
-    };
-
-    loadSession();
+      });
 
     return () => {
       isMounted = false;
     };
   }, []);
 
-  const login = useCallback(async ({ email, password }) => {
-    const tokenData = await loginUser({ email, password });
-    setToken(tokenData.access_token);
-    try {
-      const currentUser = await getCurrentUser();
-      setUser(currentUser);
-      return currentUser;
-    } catch (error) {
-      removeToken();
-      setUser(null);
-      throw error;
-    }
+  const login = useCallback(async (credentials) => {
+    const currentUser = await loginUser(credentials);
+    setUser(currentUser);
+    return currentUser;
   }, []);
 
-  const register = useCallback(async ({ name, email, password }) => {
-    return registerUser({ name, email, password });
+  // Only the server can remove the cookie. If that fails, the student is still
+  // signed in, so the page must not claim otherwise.
+  const logout = useCallback(async () => {
+    await logoutUser();
+    setUser(null);
   }, []);
 
   const value = {
@@ -79,7 +55,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user),
     isLoading,
     login,
-    register,
+    register: registerUser,
     logout,
   };
 

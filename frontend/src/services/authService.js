@@ -14,12 +14,16 @@ export async function loginUser({ email, password }) {
   formData.append("username", email);
   formData.append("password", password);
 
-  const response = await api.post("/auth/login", formData, {
+  const response = await api.post("/auth/session", formData, {
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
     },
   });
   return response.data;
+}
+
+export async function logoutUser() {
+  await api.delete("/auth/session");
 }
 
 export async function getCurrentUser() {

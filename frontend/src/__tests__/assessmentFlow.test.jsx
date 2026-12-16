@@ -22,7 +22,6 @@ describe("Growwise Phase 3 Assessment Flow", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     api.defaults.adapter = originalAdapter;
-    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -39,7 +38,6 @@ describe("Growwise Phase 3 Assessment Flow", () => {
 
   it("allows selecting a track, starting an assessment, answering questions, and viewing the skill gap report", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     const sampleAssessment = {
       id: 42,
@@ -178,7 +176,6 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     let submitted = false;
 
     api.defaults.adapter = async (config) => {
-      expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
 
       if (config.url === "/auth/me" && config.method === "get") {
         return {

@@ -66,3 +66,36 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Builds the real containers and uses them the way a server would.
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: deploy/compose.yml
+      POSTGRES_PASSWORD: ci-only-not-a-real-password
+      JWT_SECRET_KEY: ci-only-not-a-real-secret-0123456789
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start Growwise
+        run: |
+          docker compose up --build --detach
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8000/api/health/ready
+      - name: Browser test
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run test:e2e
+      - name: Back up and restore
+        run: |
+          docker compose exec -T backup sh /backup.sh
+          docker compose exec -T backup sh -c 'sh /restore.sh "$(ls -t /backups/growwise-*.dump | head -n 1)" restored'
+          docker compose exec -T backup psql -d restored -v ON_ERROR_STOP=1 -c 'SELECT 1 / count(*) AS has_users FROM users'
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
