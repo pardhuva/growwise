@@ -293,7 +293,7 @@ def compare(split: str = "test") -> str:
     reports.sort(key=lambda report: APPROACHES.index(report["approach"]))
 
     def percent(value: float | None) -> str:
-        return "–" if value is None else f"{value:.1%}"
+        return "-" if value is None else f"{value:.1%}"
 
     lines = [
         "| Approach | Model | Precision | Recall | Kind | Importance | Failed posts "
@@ -303,7 +303,7 @@ def compare(split: str = "test") -> str:
     for item in reports:
         cost = item["estimated_cost_usd"]
         lines.append(
-            f"| {item['approach']} | {', '.join(item['models']) or '–'} "
+            f"| {item['approach']} | {', '.join(item['models']) or '-'} "
             f"| {percent(item['precision'])} | {percent(item['recall'])} "
             f"| {percent(item['kind_accuracy'])} | {percent(item['importance_accuracy'])} "
             f"| {item['failed_examples']} | {item['security_failures']} "

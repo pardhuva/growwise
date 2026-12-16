@@ -66,7 +66,7 @@ All six product areas are in scope:
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
 - [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
 
-**Next task: choose how extraction reaches its quality bar (7.1), then build the review screen (7.2).** See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
+**Next task: measure a cloud model (7.1), then build the review screen (7.2).** Extraction stays off for students until an approach passes the bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. Build order
 
@@ -117,7 +117,7 @@ Students enter requirements by hand first. The whole path from job to gap report
 - [x] Fix the answer pattern: B was correct in 36 of the first 52 multiple-choice questions. Options are now shuffled for each assessment.
 - [x] Add skills that job descriptions often ask for: DSA, Git, Docker, CI/CD, message queues.
 - [x] Give each skill enough questions to reach a proficiency band, including after a retake. There are now 150 questions, at least 6 for each of 24 skills.
-- [ ] **Project owner:** review the 93 questions added on 2026-12-16 in `backend/app/db/question_bank.py`. They were written with AI help. Some answers were checked by running code; the rest have not had a second reader.
+- [ ] **Project owner:** review the 93 questions added on 2026-12-16 in `backend/app/db/question_bank.py`. [QUESTION_AUDIT](QUESTION_AUDIT.md) shows the evidence for each answer: 48 run as code, 42 found in documentation, 3 not verified. No person has reviewed them yet.
 
 *Exit:* a student can save a job, enter its requirements, see a gap report with readiness and coverage, take a targeted assessment and watch the report update.
 
@@ -143,7 +143,7 @@ A small public version of what already works. AI features stay off.
 - [x] Pass full JSON schemas to providers and set the context size explicitly.
 - [x] Build a labelled job description dataset and a one-command benchmark. *23 made-up posts, written with AI help.*
 - [ ] **Project owner:** add real job posts and label them by hand.
-- [ ] Benchmark the local model against at least one cloud model. *Local is measured and just misses the bar. A cloud model needs an API key from the project owner.* Choose using precision, recall, valid output, latency and cost.
+- [ ] Benchmark the local model against at least one cloud model. *Local is measured and just misses the bar. The cloud comparison is ready to run, and needs an API key from the project owner.* Choose using precision, recall, valid output, latency and cost.
 - [x] Set a minimum quality level, and add a regression check for prompt and model changes.
 
 **7.2 Extraction and review**
