@@ -92,9 +92,9 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
           config,
         };
       }
-      if (config.url === "/profiles/me" && config.method === "get") {
+      if (config.url === "/dashboard" && config.method === "get") {
         return Promise.reject({
-          response: { status: 404, data: { detail: "Student profile not found" } },
+          response: { status: 500, data: { detail: "Not needed here" } },
           config,
         });
       }
@@ -108,7 +108,7 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
     await user.click(screen.getByRole("button", { name: /log in/i }));
 
     expect(
-      await screen.findByRole("heading", { name: /student profile/i })
+      await screen.findByRole("heading", { name: /^welcome/i })
     ).toBeInTheDocument();
     expect(window.localStorage).toHaveLength(0);
     expect(appHeader).toBe("1");

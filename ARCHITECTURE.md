@@ -27,7 +27,7 @@ One backend process, one database, no queue and no cache. That is enough for the
 | Services | `app/services` | Business rules and transactions | Know about HTTP |
 | Models | `app/models` | Tables and relationships | Contain business rules |
 
-Two service files are pure functions with no database: `scoring.py` (proficiency and confidence) and `readiness.py` (gaps and readiness). Keeping the most important rules there makes them easy to test and explain.
+Three service files are pure functions with no database: `scoring.py` (proficiency and confidence), `readiness.py` (gaps and readiness) and `planner.py` (the order and dates of study). Keeping the most important rules there makes them easy to test and explain.
 
 | Service | Responsibility |
 |---|---|
@@ -36,6 +36,7 @@ Two service files are pure functions with no database: `scoring.py` (proficiency
 | `intelligence_service` | Evidence ledger, skill states, history, revision advice |
 | `opportunity_service` | Save, list, edit and delete jobs |
 | `requirement_service` | A job's requirements, their skill links and the gap report |
+| `journey_service` | A job's preparation plan, and the dashboard with its next steps. Combines the other services and stores nothing |
 | `extraction` | Find likely requirements in a job description, with rules and the local model |
 | `suggestion_service` | Run a search in the background, and record what the student accepts or dismisses. Off by default |
 | `skill_matching` | Find skill names and aliases in text. No AI |

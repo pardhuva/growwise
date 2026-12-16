@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useScrollToHash } from "../hooks/useScrollToHash";
 import {
   listMyAssessments,
   startTargetedAssessment,
@@ -16,6 +17,7 @@ const REASONS = {
 export default function TargetedAssessment({ opportunityId, preview }) {
   const navigate = useNavigate();
   const [isStarting, setIsStarting] = useState(false);
+  const sectionRef = useScrollToHash("assessment", true);
   const [errorMessage, setErrorMessage] = useState("");
   const [unfinished, setUnfinished] = useState(null);
 
@@ -51,7 +53,11 @@ export default function TargetedAssessment({ opportunityId, preview }) {
   const thin = included.filter((skill) => !skill.can_reach_level);
 
   return (
-    <section className="targeted-assessment" aria-labelledby="targeted-heading">
+    <section
+      ref={sectionRef}
+      className="targeted-assessment"
+      aria-labelledby="targeted-heading"
+    >
       <h2 id="targeted-heading">Check Your Skills for This Job</h2>
       {preview.skills.length === 0 ? (
         <p>Add requirements with linked skills to get an assessment for this job.</p>

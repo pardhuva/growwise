@@ -44,7 +44,7 @@ export function AppRoutes() {
           />
         </Route>
 
-        <Route path="*" element={<Navigate to="/profile" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </>
   );

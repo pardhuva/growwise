@@ -12,6 +12,7 @@ from app.routers.assessments import router as assessments_router
 from app.routers.auth import router as auth_router
 from app.routers.catalog import router as catalog_router
 from app.routers.intelligence import router as intelligence_router
+from app.routers.journey import router as journey_router
 from app.routers.opportunities import router as opportunities_router
 from app.routers.profiles import router as profiles_router
 from app.routers.requirements import router as requirements_router
@@ -65,6 +66,7 @@ app.include_router(opportunities_router)
 app.include_router(requirements_router)
 app.include_router(suggestions_router)
 app.include_router(targeted_assessments_router)
+app.include_router(journey_router)
 app.include_router(teaching_router)
 
 

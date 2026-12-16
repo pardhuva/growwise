@@ -52,8 +52,21 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 | `POST /opportunities` | Save a job |
 | `GET /opportunities` | List jobs, newest first. `limit` and `offset` |
 | `GET /opportunities/{opportunity_id}` | One job with its description |
-| `PUT /opportunities/{opportunity_id}` | Replace it. Optional fields left out are cleared |
+| `PUT /opportunities/{opportunity_id}` | Replace it. Optional fields left out are cleared, but the application status stays |
+| `PUT /opportunities/{opportunity_id}/application-status` | Set how far the application has come. Returns 204. Readiness is not affected |
 | `DELETE /opportunities/{opportunity_id}` | Delete it and its requirements. Assessments and evidence stay |
+
+## Dashboard and preparation plan
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /dashboard` | Up to five open jobs by deadline, skill counts, and up to three next steps, most useful first |
+| `GET /opportunities/{opportunity_id}/plan` | What to study for this job, in order, with dates |
+
+- Both accept `today` (such as `2026-12-16`), the student's own date. Without it, the server uses the UTC date.
+- Both are worked out on every read, with rules and no AI.
+- The plan's `steps` hold proven gaps only. Skills without enough evidence are in `skills_to_assess`, and requirements no skill covers are in `uncovered_requirements`.
+- `available_minutes` is null without a deadline and 0 once it has passed. A step with `fits` false ends after the deadline.
 
 ## Requirements and gap report
 

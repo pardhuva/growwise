@@ -21,7 +21,7 @@ career_fields 1--* technology_paths
 | Table | Columns | Notes |
 |---|---|---|
 | `users` | name, email, password_hash?, is_active, created_at | Email is unique. Argon2 hash |
-| `student_profiles` | user_id, college?, degree?, branch?, graduation_year?, career_goal?, experience_level?, career_field_id?, technology_path_id? | One per user |
+| `student_profiles` | user_id, college?, degree?, branch?, graduation_year?, career_goal?, experience_level?, career_field_id?, technology_path_id?, daily_study_minutes? | One per user |
 
 ## Catalog
 
@@ -42,7 +42,7 @@ Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again
 
 | Table | Columns | Notes |
 |---|---|---|
-| `opportunities` | user_id, title, company_name, job_description, application_deadline?, job_url?, created_at, updated_at | The job description keeps its original text |
+| `opportunities` | user_id, title, company_name, job_description, application_deadline?, job_url?, application_status, created_at, updated_at | The job description keeps its original text. `application_status`: interested, preparing, applied, online_assessment, interview, selected, rejected, withdrawn |
 | `opportunity_requirements` | opportunity_id, kind, importance, text, skill_match, created_at, updated_at | Deleted with the job. `kind`: skill, responsibility, qualification. `importance`: required, preferred. `skill_match`: all, any |
 | `requirement_skills` | requirement_id, skill_id, origin | Deleted with the requirement. `origin`: alias (matched from the text) or student. No rows means "not covered" |
 | `suggestion_runs` | opportunity_id, status, method, version, source_text, unchecked_lines?, created_at, finished_at? | One search for requirements. `source_text` is a copy, so editing the job cannot move the quotes. `status`: running, completed, failed. `method`: rules, rules_and_ai. Deleted with the job |
@@ -102,5 +102,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `54ee0b25b817` | Log of language model calls |
 | `be75d322dc9f` | Suggested requirements |
 | `c4f1a7e2b9d0` | Answers saved before submission |
+| `d8b3e6f1a2c4` | Application status and daily study time. Existing jobs become "interested" |
 
-The last four only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.
+The last five only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

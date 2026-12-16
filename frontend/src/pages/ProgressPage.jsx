@@ -14,6 +14,12 @@ function formatHistoryScore(score, band) {
   return score !== null ? `${score}% (${formatBand(band)})` : formatBand(band);
 }
 
+/** The details open far below the button, so bring them to the student. */
+function showDetail(element) {
+  element?.scrollIntoView?.({ block: "center" });
+  element?.focus({ preventScroll: true });
+}
+
 export default function ProgressPage() {
   const [overview, setOverview] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
@@ -232,6 +238,9 @@ export default function ProgressPage() {
 
                 {selectedSkillDetail && (
                   <section
+                    key={selectedSkillDetail.skill.skill_id}
+                    ref={showDetail}
+                    tabIndex={-1}
                     className="gap-report-box"
                     aria-labelledby="topic-evidence-heading"
                   >

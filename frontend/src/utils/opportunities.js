@@ -33,3 +33,27 @@ export const KIND_LABELS = {
   responsibility: "Responsibility",
   qualification: "Qualification",
 };
+
+/** The student's current calendar day, such as "2026-12-16". */
+export function localToday(now = new Date()) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export const APPLICATION_STATUS_LABELS = {
+  interested: "Interested",
+  preparing: "Preparing",
+  applied: "Applied",
+  online_assessment: "Online Assessment",
+  interview: "Interview",
+  selected: "Selected",
+  rejected: "Rejected",
+  withdrawn: "Withdrawn",
+};
+
+/** Write minutes as "45 min", "2 hours" or "1.5 hours". */
+export function formatStudyTime(minutes) {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round((minutes / 60) * 10) / 10;
+  return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+}

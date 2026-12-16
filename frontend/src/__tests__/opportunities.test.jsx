@@ -46,6 +46,14 @@ async function fakeApi(config) {
   if (config.url.endsWith("/assessments/preview")) {
     return reply(200, { total_questions: 0, skills: [] });
   }
+  if (config.url.endsWith("/plan")) {
+    return reply(200, {
+      has_requirements: false,
+      steps: [],
+      skills_to_assess: [],
+      uncovered_requirements: [],
+    });
+  }
   if (config.url.endsWith("/suggestions")) {
     return reply(200, { is_enabled: false, run: null });
   }

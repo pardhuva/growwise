@@ -27,7 +27,7 @@ All six product areas are in scope:
 |---|---|---|---|
 | Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | Working with manual entry; AI extraction not started | Phases 5, 7 |
 | Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working | Phases 3–5, extended in 9 |
-| Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | Not started | Phase 8 |
+| Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | First version working: plan, next steps, application status. Not editable yet | Phase 8 |
 | Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | Not started | Phase 10 |
 | Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | Not started | Phase 11 |
 | Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress and readiness for each job working | Phases 4, 5, 8, 12 |
@@ -66,7 +66,7 @@ All six product areas are in scope:
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
 - [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
 
-**Next task: Phase 8, the preparation planner.** Suggested requirements (Phase 7) are built but stay off for students, because no approach has passed the quality bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
+**Next task: the rest of Phase 8, editable plans and starter resources.** The plan, dashboard and application status work. Suggested requirements (Phase 7) are built but stay off for students, because no approach has passed the quality bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. Build order
 
@@ -162,12 +162,15 @@ A small public version of what already works. AI features stay off.
 
 ### Phase 8 — Personalized preparation planner
 
-- [ ] Rank skills in Python from requirement importance, current evidence, deadline and available time.
-- [ ] Fit tasks to the available time in Python, and say so when the deadline is too close.
+- [x] Rank skills in Python from requirement importance and current evidence.
+- [x] Fit skills to the deadline and daily study time in Python, and say so when the deadline is too close.
+- [x] Show a dashboard with the student's jobs, skills and next steps, and let them track each application.
+- [x] Work without AI. The plan lists catalog topics, with recent mistakes first.
 - [ ] Let AI suggest tasks for each skill and explain why they matter. It cannot change priorities or dates.
-- [ ] Check AI suggestions against the catalog, and provide a plain template plan when AI is unavailable.
+- [ ] Check AI suggestions against the catalog.
 - [ ] Let students edit, reorder and complete tasks.
-- [ ] Recalculate when proficiency, requirements or the deadline change, keeping the student's edits.
+- [x] Recalculate when proficiency, requirements or the deadline change.
+- [ ] Keep the student's edits when recalculating.
 - [ ] Show preparation progress separately. Completing a task never raises proficiency.
 - [ ] Evaluate suggested tasks for relevance and usefulness.
 - [ ] **Content:** define topics and reviewed starter resources for each plannable skill.

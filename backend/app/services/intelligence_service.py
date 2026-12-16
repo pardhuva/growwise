@@ -892,6 +892,18 @@ def _aggregate_topic_evidence(
     return by_skill
 
 
+def get_topics_needing_revision(
+    db: Session, user_id: int, skill_ids: list[int]
+) -> set[int]:
+    """Return the ids of these skills' topics that recent mistakes point to."""
+    return {
+        topic["topic_id"]
+        for topics in _aggregate_topic_evidence(db, user_id, skill_ids).values()
+        for topic in topics
+        if topic["needs_revision"]
+    }
+
+
 def _get_track_skills_for_user(
     db: Session,
     user_id: int,

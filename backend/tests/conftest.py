@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401 - ensure all ORM models are registered on Base.metadata
 from app.core import rate_limit
+from app.core.config import app_settings
 from app.db.session import Base, get_db, get_session_factory
 from app.main import app
 
@@ -40,6 +41,12 @@ def db_session() -> Generator[Session, None, None]:
         session.close()
         Base.metadata.drop_all(bind=test_engine)
         test_engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def suggestions_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start from the default, whatever the developer's own .env says."""
+    monkeypatch.setattr(app_settings, "REQUIREMENT_SUGGESTIONS", "off")
 
 
 @pytest.fixture(autouse=True)

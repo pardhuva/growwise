@@ -1,0 +1,255 @@
+from datetime import date, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models.catalog import Skill
+from app.services.planner import SkillGap, build_plan
+from tests.test_requirements import _add, _login, _opportunity, _set_skill
+from tests.test_targeted_assessments import _add_skill, _start
+
+TODAY = date(2026, 12, 16)
+
+
+def _gap(name: str, importance="required", band="developing", score=50.0) -> SkillGap:
+    return SkillGap(len(name), name, importance, band, score)
+
+
+@pytest.fixture()
+def catalog(db_session: Session) -> dict[str, int]:
+    for name in ("Alpha", "Beta", "Gamma"):
+        _add_skill(db_session, name)
+    db_session.commit()
+    return {skill.slug: skill.id for skill in db_session.query(Skill)}
+
+
+def _plan(client: TestClient, headers: dict, url: str) -> dict:
+    response = client.get(f"{url}/plan?today={TODAY}", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _dashboard(client: TestClient, headers: dict) -> dict:
+    response = client.get(f"/dashboard?today={TODAY}", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _job(client: TestClient, headers: dict, title: str, deadline: str | None) -> int:
+    return client.post(
+        "/opportunities",
+        headers=headers,
+        json={
+            "title": title,
+            "company_name": "Acme",
+            "job_description": "Text",
+            "application_deadline": deadline,
+        },
+    ).json()["id"]
+
+
+# --- Rules -----------------------------------------------------------------
+
+
+def test_required_and_weakest_skills_come_first():
+    plan = build_plan(
+        [
+            _gap("Preferred", "preferred", "needs_improvement", 5.0),
+            _gap("Stronger", score=55.0),
+            _gap("Weaker", score=45.0),
+        ],
+        today=TODAY,
+        deadline=None,
+        daily_minutes=60,
+    )
+    assert [step.gap.skill_name for step in plan.steps] == [
+        "Weaker",
+        "Stronger",
+        "Preferred",
+    ]
+    assert plan.available_minutes is None
+    assert all(step.fits for step in plan.steps)
+
+
+def test_steps_follow_each_other_and_say_what_does_not_fit():
+    # 360 minutes each, at 100 a day.
+    plan = build_plan(
+        [_gap("A"), _gap("Bb")],
+        today=TODAY,
+        deadline=TODAY + timedelta(days=4),
+        daily_minutes=100,
+    )
+    first, second = plan.steps
+    assert (first.starts_on, first.ends_on) == (TODAY, TODAY + timedelta(days=3))
+    assert (second.starts_on, second.ends_on) == (
+        TODAY + timedelta(days=3),
+        TODAY + timedelta(days=7),
+    )
+    assert (plan.needed_minutes, plan.available_minutes) == (720, 400)
+    assert (first.fits, second.fits) == (True, False)
+
+
+@pytest.mark.parametrize(("days", "available"), [(1, 60), (0, 60), (-1, 0)])
+def test_time_around_the_deadline(days: int, available: int):
+    plan = build_plan(
+        [_gap("A")],
+        today=TODAY,
+        deadline=TODAY + timedelta(days=days),
+        daily_minutes=60,
+    )
+    assert plan.available_minutes == available
+    assert not plan.steps[0].fits
+
+
+# --- Plan ------------------------------------------------------------------
+
+
+def test_plan_covers_only_proven_gaps(client, db_session, catalog):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    assert _plan(client, headers, url)["has_requirements"] is False
+
+    for text, slug in (("Know alpha", "alpha"), ("Know beta", "beta")):
+        _add(client, headers, url, text, skill_ids=[catalog[slug]])
+    _add(client, headers, url, "Know cobol", skill_ids=[])
+    _add(client, headers, url, "Any degree", kind="qualification")
+    _set_skill(db_session, catalog["alpha"], score=20.0)
+
+    plan = _plan(client, headers, url)
+    assert [step["skill_name"] for step in plan["steps"]] == ["Alpha"]
+    assert plan["steps"][0]["topics"] == [
+        {"name": "Alpha topic", "needs_revision": False}
+    ]
+    # Untested is not the same as weak.
+    assert plan["skills_to_assess"] == ["Beta"]
+    assert plan["can_assess"] is True
+    assert plan["uncovered_requirements"] == ["Know cobol"]
+    assert (plan["daily_minutes"], plan["uses_default_minutes"]) == (60, True)
+
+    client.post("/profiles/me", headers=headers, json={"daily_study_minutes": 180})
+    plan = _plan(client, headers, url)
+    assert (plan["daily_minutes"], plan["uses_default_minutes"]) == (180, False)
+
+
+def test_alternatives_need_only_the_strongest(client, db_session, catalog):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    either = [catalog["alpha"], catalog["beta"]]
+    _add(client, headers, url, "Either", skill_ids=either, skill_match="any")
+    _set_skill(db_session, catalog["alpha"], score=20.0)
+    # Beta may already be enough, so it is checked before anything is planned.
+    plan = _plan(client, headers, url)
+    assert (plan["steps"], plan["skills_to_assess"]) == ([], ["Beta"])
+
+    _set_skill(db_session, catalog["beta"], score=55.0)
+    plan = _plan(client, headers, url)
+    assert [step["skill_name"] for step in plan["steps"]] == ["Beta"]
+
+
+# --- Application status and dashboard --------------------------------------
+
+
+def test_application_status_is_separate_from_everything_else(client, catalog):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    assert client.get(url, headers=headers).json()["application_status"] == "interested"
+
+    def put(value: str, **extra) -> int:
+        return client.put(
+            f"{url}/application-status",
+            headers=extra.get("headers", headers),
+            json={"application_status": value},
+        ).status_code
+
+    assert put("interview") == 204
+    assert put("hired") == 422
+    # Editing the job's text keeps it.
+    client.put(
+        url,
+        headers=headers,
+        json={"title": "New", "company_name": "Acme", "job_description": "Text"},
+    )
+    listed = client.get("/opportunities", headers=headers).json()["items"][0]
+    assert (listed["title"], listed["application_status"]) == ("New", "interview")
+
+    other = _login(client, "other@example.com")
+    assert put("rejected", headers=other) == 404
+    assert client.get(f"{url}/plan", headers=other).status_code == 404
+
+
+def test_dashboard_guides_a_new_student(client, db_session, catalog):
+    headers = _login(client)
+
+    def kinds() -> list[str]:
+        return [step["kind"] for step in _dashboard(client, headers)["next_steps"]]
+
+    assert kinds() == ["complete_profile", "add_opportunity", "take_first_assessment"]
+    client.post("/profiles/me", headers=headers, json={"college": "C"})
+    assert kinds() == ["add_opportunity", "take_first_assessment"]
+
+    url = _opportunity(client, headers)
+    assert kinds() == ["add_requirements"]
+    _add(client, headers, url, "Know alpha", skill_ids=[catalog["alpha"]])
+    assert kinds() == ["assess_job"]
+    _start(client, headers, url)
+    assert kinds() == ["resume_assessment"]
+
+
+def test_dashboard_follows_the_evidence(client, db_session, catalog):
+    headers = _login(client)
+    client.post("/profiles/me", headers=headers, json={"college": "C"})
+    url = _opportunity(client, headers)
+    _add(client, headers, url, "Know alpha", skill_ids=[catalog["alpha"]])
+    _set_skill(db_session, catalog["alpha"], score=20.0)
+    dashboard = _dashboard(client, headers)
+    assert dashboard["skills"] == {
+        "demonstrated": 0,
+        "needs_work": 1,
+        "not_enough_evidence": 0,
+    }
+    (step,) = dashboard["next_steps"]
+    assert (step["kind"], step["detail"]) == ("study_skill", "Alpha")
+
+    # Once the job is met, the only thing left is to apply.
+    _add(client, headers, url, "Know beta", skill_ids=[catalog["beta"]])
+    _set_skill(db_session, catalog["beta"], score=95.0)
+    requirement = client.get(f"{url}/requirements", headers=headers).json()[0]
+    client.delete(f"{url}/requirements/{requirement['id']}", headers=headers)
+    dashboard = _dashboard(client, headers)
+    assert [item["kind"] for item in dashboard["next_steps"]] == ["apply"]
+    (job,) = dashboard["opportunities"]
+    assert (job["met_count"], job["total_count"]) == (1, 1)
+    assert job["readiness_percentage"] == 100
+
+    client.put(
+        f"{url}/application-status",
+        headers=headers,
+        json={"application_status": "applied"},
+    )
+    assert _dashboard(client, headers)["next_steps"] == []
+
+
+def test_dashboard_shows_the_most_urgent_open_jobs(client):
+    headers = _login(client)
+    _job(client, headers, "Passed", "2026-12-01")
+    _job(client, headers, "None", None)
+    _job(client, headers, "Later", "2027-02-01")
+    _job(client, headers, "Soon", "2026-12-20")
+    closed = _job(client, headers, "Closed", "2026-12-17")
+    client.put(
+        f"/opportunities/{closed}/application-status",
+        headers=headers,
+        json={"application_status": "rejected"},
+    )
+    dashboard = _dashboard(client, headers)
+    titles = [job["title"] for job in dashboard["opportunities"]]
+    assert titles == ["Soon", "Later", "None", "Passed"]
+    assert dashboard["active_opportunities_count"] == 4
+    labels = [step["label"] for step in dashboard["next_steps"]]
+    assert labels == [None, "Soon at Acme", "Later at Acme"]
+
+    other = _login(client, "other@example.com")
+    assert _dashboard(client, other)["opportunities"] == []
+    client.cookies.clear()
+    assert client.get("/dashboard").status_code == 401

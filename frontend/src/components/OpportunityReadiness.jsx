@@ -10,6 +10,7 @@ import {
 import { getApiErrorMessage } from "../utils/errorMessages";
 import { KIND_LABELS } from "../utils/opportunities";
 import { formatBand } from "../utils/proficiency";
+import PreparationPlan from "./PreparationPlan";
 import RequirementForm from "./RequirementForm";
 import SuggestionReview from "./SuggestionReview";
 import TargetedAssessment from "./TargetedAssessment";
@@ -286,6 +287,7 @@ export default function OpportunityReadiness({ opportunityId }) {
         opportunityId={opportunityId}
         preview={preview}
       />
+      <PreparationPlan key={`plan-${version}`} opportunityId={opportunityId} />
     </>
   );
 }

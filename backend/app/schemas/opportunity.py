@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -71,6 +71,22 @@ class OpportunityWrite(BaseModel):
     ] = None
 
 
+ApplicationStatus = Literal[
+    "interested",
+    "preparing",
+    "applied",
+    "online_assessment",
+    "interview",
+    "selected",
+    "rejected",
+    "withdrawn",
+]
+
+
+class ApplicationStatusWrite(BaseModel):
+    application_status: ApplicationStatus
+
+
 class OpportunitySummaryResponse(BaseModel):
     """Opportunity as shown in a list, without its long description."""
 
@@ -79,6 +95,7 @@ class OpportunitySummaryResponse(BaseModel):
     company_name: str
     application_deadline: date | None
     job_url: str | None
+    application_status: ApplicationStatus
     created_at: datetime
     updated_at: datetime
 

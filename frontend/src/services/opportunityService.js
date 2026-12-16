@@ -20,6 +20,12 @@ export async function updateOpportunity(id, data) {
   return response.data;
 }
 
+export async function setApplicationStatus(id, status) {
+  await api.put(`/opportunities/${encodeURIComponent(id)}/application-status`, {
+    application_status: status,
+  });
+}
+
 export async function deleteOpportunity(id) {
   await api.delete(`/opportunities/${encodeURIComponent(id)}`);
 }

@@ -133,3 +133,19 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 33. "Add All" is still the student's confirmation
 **Why:** copying each requirement by hand put a tester off. One click finds them and one click adds them, but only after the list has been shown, and every item can be dismissed, edited or removed.
 **Cost:** a student in a hurry may add a wrong one. The screen says how often that happened in our test. The feature stays off by default and in production, because no approach has passed the quality bar.
+
+### 34. The preparation plan is calculated, not stored
+**Why:** it then always matches the latest evidence, requirements, deadline and study time. Python sets the order: required skills first, then the weakest.
+**Cost:** students cannot edit, reorder or tick off steps yet. That needs stored tasks.
+
+### 35. Only proven gaps are planned
+**Why:** an untested skill is not a weak one. The plan asks for an assessment first, so nobody spends a week on something they already know.
+**Cost:** a new student sees an almost empty plan until they take an assessment.
+
+### 36. Study times are fixed estimates
+**Why:** a plan needs some size for each skill: 10 hours for "needs improvement" and 6 for "developing". These are our judgement, not measured, and the screen says they are estimates.
+**Cost:** they ignore that some skills take longer than others.
+
+### 37. Application status is separate from readiness
+**Why:** applying proves nothing about skills, and a skill gap does not stop anyone applying. Closed applications leave the dashboard but are never deleted.
+**Cost:** the student must update it themselves.

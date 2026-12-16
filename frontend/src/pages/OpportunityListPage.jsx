@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { listOpportunities } from "../services/opportunityService";
 import { getApiErrorMessage } from "../utils/errorMessages";
 import {
+  APPLICATION_STATUS_LABELS,
   describeDeadline,
   formatDateOnly,
   formatTimestamp,
@@ -105,15 +106,20 @@ export default function OpportunityListPage() {
                         ` · Apply by ${formatDateOnly(item.application_deadline)}`}
                     </div>
                   </div>
-                  <span
-                    className={
-                      item.application_deadline && !deadline.isPast
-                        ? "badge"
-                        : "badge badge-muted"
-                    }
-                  >
-                    {deadline.label}
-                  </span>
+                  <div className="question-meta">
+                    <span className="badge badge-muted">
+                      {APPLICATION_STATUS_LABELS[item.application_status]}
+                    </span>
+                    <span
+                      className={
+                        item.application_deadline && !deadline.isPast
+                          ? "badge"
+                          : "badge badge-muted"
+                      }
+                    >
+                      {deadline.label}
+                    </span>
+                  </div>
                 </li>
               );
             })}

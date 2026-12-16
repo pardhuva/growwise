@@ -27,6 +27,7 @@ test("a new student goes from a job to a readiness report", async ({ page, conte
   await page.getByLabel(/^password/i).fill(PASSWORD);
   await page.getByRole("button", { name: /log in/i }).click();
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set Up Profile" })).toBeVisible();
 
   // Scripts can see neither the session cookie nor any stored token.
   const [cookie] = await context.cookies();
@@ -53,7 +54,8 @@ test("a new student goes from a job to a readiness report", async ({ page, conte
     await expect(requirements.getByText(text)).toBeVisible();
   }
   await expect(requirements.getByText("Not verified yet")).toHaveCount(2);
-  await expect(page.getByText("Not enough evidence")).toBeVisible();
+  await expect(page.getByText("Not enough evidence", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Not enough evidence yet on Docker, Git/)).toBeVisible();
 
   await page.getByRole("button", { name: "Start Assessment for This Job" }).click();
   const answerQuestion = async (number) => {
@@ -88,6 +90,14 @@ test("a new student goes from a job to a readiness report", async ({ page, conte
   await expect(page.getByText("100%", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Not enough evidence")).toHaveCount(0);
   await expect(requirements.getByText("Not verified yet")).toHaveCount(0);
+
+  // The status is kept, and the dashboard shows the job with it.
+  await page.getByLabel("Application Status").selectOption("Preparing");
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByText(/of 2 requirements met/)).toBeVisible();
+  await expect(page.getByText("Preparing", { exact: true })).toBeVisible();
+  await openJob(page);
 
   // The session survives a reload, and ends at logout.
   await page.reload();

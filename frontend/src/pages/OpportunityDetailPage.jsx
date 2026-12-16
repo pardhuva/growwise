@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import ApplicationStatus from "../components/ApplicationStatus";
 import OpportunityLoadState from "../components/OpportunityLoadState";
 import OpportunityReadiness from "../components/OpportunityReadiness";
 import { useOpportunity } from "../hooks/useOpportunity";
@@ -144,6 +145,12 @@ export default function OpportunityDetailPage() {
             <dd>{formatTimestamp(opportunity.created_at)}</dd>
           </div>
         </dl>
+
+        <ApplicationStatus
+          key={id}
+          opportunityId={id}
+          initialStatus={opportunity.application_status}
+        />
 
         <h2>Job Description</h2>
         {/* Focusable, so long descriptions can be scrolled from the keyboard. */}

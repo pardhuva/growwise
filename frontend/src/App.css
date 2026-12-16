@@ -375,6 +375,59 @@ h2 {
   margin-top: 1rem;
 }
 
+.next-steps {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.next-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
+.next-steps li > div {
+  flex: 1 1 260px;
+}
+
+.next-steps li:first-child {
+  background-color: #eff6ff;
+  border-color: #1d4ed8;
+}
+
+.next-steps p {
+  margin: 0.15rem 0 0;
+  color: #334155;
+}
+
+.application-status {
+  max-width: 260px;
+  margin-bottom: 1rem;
+}
+
+.plan-list {
+  padding-left: 1.25rem;
+}
+
+.plan-step {
+  margin-bottom: 1.1rem;
+}
+
+.plan-step ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
 .review-list {
   list-style: none;
   margin: 0 0 1.25rem;

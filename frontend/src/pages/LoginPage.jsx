@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const infoMessage = location.state?.registeredMessage || "";
-  const redirectPath = location.state?.from?.pathname || "/profile";
+  const redirectPath = location.state?.from?.pathname || "/dashboard";
 
   const handleSubmit = async (event) => {
     event.preventDefault();
