@@ -1,3 +1,6 @@
+from collections import Counter
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -172,11 +175,11 @@ def test_submit_assessment_grades_deterministically_and_builds_gap_report(
     assert result_data["assessment"]["correct_count"] == expected_correct
     assert result_data["skill_gap_report"]["common_skills_score"] == 100.0
     assert result_data["skill_gap_report"]["path_specific_skills_score"] == 0.0
-    # One question per skill is too little evidence to call anything a gap
-    assert result_data["skill_gap_report"]["gap_skills"] == []
-    assert len(result_data["skill_gap_report"]["insufficient_evidence_skills"]) == 10
-    assert all(r["score_percentage"] is None for r in result_data["skill_results"])
-    assert not any(r["is_gap"] for r in result_data["skill_results"])
+    # Three questions for each of three skills, and the extra one on the first.
+    assert result_data["skill_gap_report"]["gap_skills"] == ["Python"]
+    assert len(result_data["skill_gap_report"]["moderate_skills"]) == 2
+    assert result_data["skill_gap_report"]["insufficient_evidence_skills"] == []
+    assert len(result_data["skill_gap_report"]["untested_skills"]) == 7
     assert len(result_data["skill_gap_report"]["recommended_next_steps"]) >= 1
     assert len(result_data["question_reviews"]) == 10
 
@@ -370,52 +373,40 @@ def test_six_question_assessment_interleaves_common_and_path_specific_skills(
     assert len(common_qs) == 3
     assert len(path_qs) == 3
 
-    # Every selected question covers a distinct skill before repeating any skill
-    skill_ids = [q["skill_id"] for q in questions]
-    assert len(set(skill_ids)) == 6
+    # Two skills with enough questions for a level, not six with too few.
+    assert sorted(Counter(q["skill_id"] for q in questions).values()) == [3, 3]
 
 
-def test_difficulty_spread_across_common_and_path_specific_skills(
+@pytest.mark.parametrize("level", ["beginner", "intermediate", "advanced"])
+def test_every_skill_gets_the_same_mix_of_difficulties(
     client: TestClient,
     db_session: Session,
+    level: str,
 ):
+    """A harder mix would lower the score of an equally skilled student."""
     seed_assessment_catalog(db_session)
-    headers = _register_and_login(client, name="Spread", email="spread@example.com")
+    headers = _register_and_login(client, name="Mix", email="mix@example.com")
     field_id, path_id = _get_backend_fastapi_ids(db_session)
 
-    beginner_res = client.post(
+    questions = client.post(
         "/assessments",
         headers=headers,
         json={
             "career_field_id": field_id,
             "technology_path_id": path_id,
-            "experience_level": "beginner",
-            "question_count": 10,
+            "experience_level": level,
+            "question_count": 30,
         },
-    )
-    assert beginner_res.status_code == 201
-    beginner_qs = beginner_res.json()["questions"]
-    path_diffs = [q["difficulty"] for q in beginner_qs if q["skill_scope"] == "path_specific"]
-    common_diffs = [q["difficulty"] for q in beginner_qs if q["skill_scope"] == "common"]
-    assert "beginner" in path_diffs
-    assert "beginner" in common_diffs
+    ).json()["questions"]
 
-    # Advanced assessment for another user prioritizes advanced & intermediate
-    headers_adv = _register_and_login(client, name="Adv", email="adv@example.com")
-    adv_res = client.post(
-        "/assessments",
-        headers=headers_adv,
-        json={
-            "career_field_id": field_id,
-            "technology_path_id": path_id,
-            "experience_level": "advanced",
-            "question_count": 10,
-        },
+    by_skill: dict[int, list[str]] = {}
+    for question in questions:
+        by_skill.setdefault(question["skill_id"], []).append(question["difficulty"])
+    assert len(by_skill) == 10
+    assert all(
+        sorted(mix) == ["advanced", "beginner", "intermediate"]
+        for mix in by_skill.values()
     )
-    assert adv_res.status_code == 201
-    adv_qs = adv_res.json()["questions"]
-    assert sum(1 for q in adv_qs if q["difficulty"] == "advanced") == 5
-    assert sum(1 for q in adv_qs if q["difficulty"] == "intermediate") == 4
 
 
 def _option_key(question: dict, text: str) -> str:
@@ -751,7 +742,7 @@ def test_insufficient_questions_graceful_cap_and_untested_skills(
         .first()
     )
 
-    # Request 6 questions out of 9 mapped skills -> 3 skills are reported as untested
+    # 6 questions judge 2 of the 9 mapped skills. The other 7 are untested.
     res = client.post(
         "/assessments",
         headers=headers,
@@ -777,7 +768,7 @@ def test_insufficient_questions_graceful_cap_and_untested_skills(
         },
     )
     assert submit_res.status_code == 200
-    assert len(submit_res.json()["skill_gap_report"]["untested_skills"]) == 3
+    assert len(submit_res.json()["skill_gap_report"]["untested_skills"]) == 7
 
 
 def _start_assessment(

@@ -123,7 +123,7 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
         == 201
     )
 
-    # Start 6-question assessment (covers 6 of 10 track skills -> 4 untested)
+    # 6 questions judge 2 of the 10 track skills, so 8 stay untested
     start_res = client.post(
         "/assessments",
         headers=headers_a,
@@ -164,9 +164,10 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
     overview = skills_res.json()
     assert overview["summary"]["total_skills"] == 10
     assert overview["summary"]["strong_count"] == 0
-    assert overview["summary"]["needs_improvement_count"] == 0
-    assert overview["summary"]["insufficient_evidence_count"] == 6
-    assert overview["summary"]["untested_count"] == 4
+    assert overview["summary"]["moderate_count"] == 1
+    assert overview["summary"]["needs_improvement_count"] == 1
+    assert overview["summary"]["insufficient_evidence_count"] == 0
+    assert overview["summary"]["untested_count"] == 8
 
     # Cross-user isolation: User B has no assessed skills and no shared evidence
     b_overview = client.get("/intelligence/skills", headers=headers_b).json()
@@ -174,14 +175,14 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
     b_progress = client.get("/intelligence/progress", headers=headers_b).json()
     assert b_progress["history"] == []
 
-    # Check single-session confidence cap (1 question -> low confidence <= 0.65)
+    # Check the single-session confidence cap
     assessed_skill = next(
         s
         for s in overview["skills"]
-        if s["graded_questions_count"] == 1 and s["correct_questions_count"] == 0
+        if s["graded_questions_count"] == 3 and s["correct_questions_count"] == 0
     )
-    assert assessed_skill["proficiency_band"] == "insufficient_evidence"
-    assert assessed_skill["proficiency_score"] is None
+    assert assessed_skill["proficiency_band"] == "needs_improvement"
+    assert assessed_skill["proficiency_score"] == 0.0
     assert assessed_skill["confidence_score"] <= 0.65
     assert assessed_skill["freshness_status"] == "fresh"
 
@@ -191,25 +192,26 @@ def test_assessment_submission_populates_intelligence_and_untested_skills(
     )
     assert detail_res.status_code == 200
     detail = detail_res.json()
-    assert len(detail["topic_evidence"]) == 1
-    assert detail["topic_evidence"][0]["needs_revision"] is True
+    # The three questions cover both of the skill's topics.
+    assert len(detail["topic_evidence"]) == 2
+    assert all(topic["needs_revision"] for topic in detail["topic_evidence"])
     assert len(detail["progress_history"]) == 1
 
     # Progress history endpoint
     prog_res = client.get("/intelligence/progress", headers=headers_a)
     assert prog_res.status_code == 200
-    assert len(prog_res.json()["history"]) == 6
+    assert len(prog_res.json()["history"]) == 2
 
-    # Skills with a known mistake come before the other unverified skills
+    # The proven gap comes first. The skill answered correctly needs nothing.
     recs = client.get(
         "/intelligence/revision-recommendations",
         headers=headers_a,
     ).json()
-    assert len(recs) == 10  # 6 insufficient evidence + 4 untested
-    assert all(r["proficiency_band"] == "insufficient_evidence" for r in recs[:3])
-    assert all(r["focus_topics"] for r in recs[:3])
-    assert "0 of 1 correct" in recs[0]["reason"]
-    assert not any(r["focus_topics"] for r in recs[3:])
+    assert [r["proficiency_band"] for r in recs] == [
+        "needs_improvement",
+        *["untested"] * 8,
+    ]
+    assert recs[0]["focus_topics"]
 
 
 def test_lesson_completed_does_not_increase_proficiency_and_recency_weighting_evolves(
@@ -415,8 +417,8 @@ def test_freshness_confidence_decay_and_idempotent_backfill(
     synced_second = backfill_intelligence_from_assessments(db_session)
     assert synced_first == 1
     assert synced_second == 0
-    assert db_session.query(StudentSkillState).count() == 6
-    assert db_session.query(SkillProgressHistory).count() == 6
+    assert db_session.query(StudentSkillState).count() == 2
+    assert db_session.query(SkillProgressHistory).count() == 2
 
     # Invalid skill_id returns 404
     assert client.get("/intelligence/skills/999999", headers=headers).status_code == 404

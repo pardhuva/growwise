@@ -379,7 +379,16 @@ describe("Targeted assessment", () => {
     decision: "included",
     planned_questions: 3,
     can_reach_level: true,
+    new_questions_left: 6,
     ...overrides,
+  });
+
+  it("warns that a retake uses up new questions", async () => {
+    preview = { total_questions: 3, skills: [plan({ status: "gap" })] };
+    await openJob();
+    expect(await screen.findByText(/study first/i)).toHaveTextContent(
+      "Python has 6 new questions left."
+    );
   });
 
   it("explains the plan and starts it", async () => {

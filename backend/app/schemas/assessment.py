@@ -49,6 +49,8 @@ class TargetedSkillResponse(BaseModel):
     planned_questions: int
     # False when the bank has too few questions to show a level for this skill.
     can_reach_level: bool
+    # Questions on this skill whose answers the student has not been shown.
+    new_questions_left: int
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -67,6 +69,11 @@ class AssessmentPreviewResponse(BaseModel):
     total_questions: int
     repeated_questions_count: int
     targeted_skills_count: int
+    # Enough new questions for a level, if the student answers all of them.
+    skills_measured: list[str]
+    # Included, but the question bank is too small to show a level.
+    skills_with_too_few_questions: list[str]
+    # Nothing new on these this time. A later assessment can cover them.
     skills_not_covered: list[str]
 
 

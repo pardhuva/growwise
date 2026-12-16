@@ -50,6 +50,7 @@ export default function TargetedAssessment({ opportunityId, preview }) {
 
   const included = preview.skills.filter((s) => s.decision === "included");
   const leftOut = preview.skills.filter((s) => s.decision !== "included");
+  const retakes = included.filter((skill) => skill.status === "gap");
   const thin = included.filter((skill) => !skill.can_reach_level);
 
   return (
@@ -71,6 +72,20 @@ export default function TargetedAssessment({ opportunityId, preview }) {
             </p>
           ) : (
             <p>There is nothing new to assess for this job right now.</p>
+          )}
+          {retakes.length > 0 && (
+            <p className="field-hint">
+              Study first: each question counts only once.{" "}
+              {retakes
+                .map(
+                  (skill) =>
+                    `${skill.skill_name} has ${skill.new_questions_left} new ${
+                      skill.new_questions_left === 1 ? "question" : "questions"
+                    } left`
+                )
+                .join(", ")}
+              .
+            </p>
           )}
           {thin.length > 0 && (
             <p className="field-hint">

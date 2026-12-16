@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import os
 import threading
 import uuid
 
@@ -57,7 +58,9 @@ from app.services.suggestion_service import (
 )
 from app.services.targeted_assessment_service import create_targeted_assessment
 
-IS_POSTGRES = engine.dialect.name == "postgresql"
+# These tests write to the database. Only one named for this run is used, never
+# the address in the developer's own .env file.
+IS_POSTGRES = engine.dialect.name == "postgresql" and "DATABASE_URL" in os.environ
 
 
 @pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")

@@ -372,3 +372,52 @@ def test_track_assessments_are_shuffled_too(client: TestClient, db_session: Sess
         ]
         changed += shown != original
     assert changed
+
+
+def test_first_assessment_and_retake_are_equally_hard(
+    client: TestClient, db_session: Session
+):
+    """Otherwise a student who improved could still score lower."""
+    seed_assessment_catalog(db_session)
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _add(client, headers, url, "Docker")
+
+    for _ in range(2):
+        started = _start(client, headers, url)
+        assert sorted(q["difficulty"] for q in started["questions"]) == [
+            "advanced",
+            "beginner",
+            "intermediate",
+        ]
+        answers = [
+            {"assessment_question_id": q["id"], "submitted_answer": "wrong"}
+            for q in started["questions"]
+        ]
+        submitted = client.post(
+            f"/assessments/{started['id']}/submit",
+            headers=headers,
+            json={"answers": answers},
+        )
+        assert submitted.status_code == 200
+
+
+def test_student_who_failed_everything_can_still_prove_improvement(
+    client: TestClient, db_session: Session, catalog: dict
+):
+    """Nine questions per skill are the least that always make this possible."""
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _add_skill(db_session, "Delta", questions=9)
+    db_session.commit()
+    _add(client, headers, url, "Delta")
+
+    statuses, left = [], []
+    for answer in ("wrong 1", "right", "right"):
+        left.append(_preview(client, headers, url)["skills"][0]["new_questions_left"])
+        _submit(client, headers, _start(client, headers, url), answer)
+        report = client.get(f"{url}/gap-report", headers=headers).json()
+        statuses.append(report["items"][0]["status"])
+
+    assert left == [9, 6, 3]
+    assert statuses == ["gap", "gap", "met"]

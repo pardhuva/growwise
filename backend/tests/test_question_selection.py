@@ -1,8 +1,8 @@
-"""New assessments prefer questions the student has not seen the answer to.
+"""New assessments ask enough new questions to judge each included skill.
 
 Rules, in order:
-1. Every targeted skill gets a question: unseen if it has one, else a repeat.
-2. Extra places go to unseen questions of any skill before any more repeats.
+1. Skills get three new questions each, for as many skills as fit.
+2. Extra places go to other new questions before any repeat.
 3. Repeats are marked, announced before starting, and never become evidence.
 """
 
@@ -211,31 +211,38 @@ def test_questions_practised_elsewhere_are_seen(catalog: Catalog):
     assert question.question_id not in _ids(catalog.start(force_new=True))
 
 
-# Every targeted skill stays represented
+# Each included skill gets enough questions
 
 
-def test_exhausted_skill_is_represented_by_a_marked_repeat(catalog: Catalog):
+@pytest.mark.parametrize("count", [6, 12, 18, 30])
+def test_no_skill_is_left_with_too_few_questions(catalog: Catalog, count: int):
+    per_skill = Counter(q.skill_id for q in catalog.start(count).questions)
+
+    assert len(per_skill) == count // QUESTIONS_PER_SKILL
+    assert min(per_skill.values()) >= QUESTIONS_PER_SKILL
+    assert sum(per_skill.values()) == min(count, SKILLS * QUESTIONS_PER_SKILL)
+
+
+def test_exhausted_skill_is_left_out_while_others_have_new_questions(
+    catalog: Catalog,
+):
     skill = catalog.keep_questions("fastapi", 1)
-    first = catalog.take()
+    catalog.take(12)
 
-    second = catalog.start()
+    detail = catalog.detail(catalog.start(12))
 
-    detail = catalog.detail(second)
-    assert len({q["skill_id"] for q in detail["questions"]}) == SKILLS
-    assert [q["skill_id"] for q in _repeats(detail)] == [skill.id]
-    assert detail["repeated_questions_count"] == 1
-    assert len(set(_ids(first)) & set(_ids(second))) == 1
+    assert _repeats(detail) == []
+    assert skill.id not in {q["skill_id"] for q in detail["questions"]}
 
 
-def test_extra_places_go_to_unseen_questions_before_more_repeats(catalog: Catalog):
-    catalog.keep_questions("fastapi", 1)
-    catalog.take()
+def test_new_questions_are_used_up_before_any_repeat(catalog: Catalog):
+    catalog.take(12)
 
-    # 10 skills + 10 extra places; the other 9 skills have 18 unseen questions.
-    detail = catalog.detail(catalog.start(19))
+    # 18 new questions are left, for 24 places.
+    detail = catalog.detail(catalog.start(24))
 
-    assert len(_repeats(detail)) == 1
-    assert detail["total_questions"] == 19
+    assert len(_repeats(detail)) == 6
+    assert detail["total_questions"] == 24
 
 
 def test_repeats_fill_extra_places_once_the_track_is_exhausted(catalog: Catalog):
@@ -250,9 +257,9 @@ def test_repeats_fill_extra_places_once_the_track_is_exhausted(catalog: Catalog)
 
 
 def test_short_assessments_reach_every_skill_over_time(catalog: Catalog):
-    first, second = catalog.take(6), catalog.take(6)
+    taken = [catalog.take(12) for _ in range(3)]
 
-    covered = Counter(q.skill_id for a in (first, second) for q in a.questions)
+    covered = Counter(q.skill_id for a in taken for q in a.questions)
     assert len(covered) == SKILLS
 
 
@@ -282,10 +289,10 @@ def test_repeats_are_graded_without_adding_evidence(catalog: Catalog):
             )
         }
 
-    catalog.take()
+    catalog.take(30)
     before = evidence()
 
-    retake = catalog.start()
+    retake = catalog.start(30)
     repeat = next(q for q in retake.questions if q.skill_id == skill.id)
     catalog.submit(retake, repeat.correct_answer_snapshot)
 
@@ -297,8 +304,7 @@ def test_repeats_are_graded_without_adding_evidence(catalog: Catalog):
 
 
 def test_results_mark_repeats_and_never_relabel_the_first_attempt(catalog: Catalog):
-    catalog.keep_questions("fastapi", 1)
-    first, second = catalog.take(), catalog.take()
+    first, second = catalog.take(30), catalog.take(30)
 
     def marked(assessment: Assessment) -> list[str]:
         result = get_assessment_results_data(
@@ -307,7 +313,7 @@ def test_results_mark_repeats_and_never_relabel_the_first_attempt(catalog: Catal
         return [r["skill_name"] for r in result["question_reviews"] if r["is_repeat"]]
 
     assert marked(first) == []
-    assert marked(second) == ["FastAPI"]
+    assert len(marked(second)) == 30
     assert catalog.detail(first)["repeated_questions_count"] == 0
 
 
@@ -349,10 +355,14 @@ def test_preview_matches_the_assessment_that_is_created(
 
     for key in ("total_questions", "repeated_questions_count"):
         assert preview[key] == detail[key]
-    covered = {q["skill_name"] for q in detail["questions"]}
+    new = {q["skill_name"] for q in detail["questions"] if not q["is_repeat"]}
     assert preview["targeted_skills_count"] == SKILLS
-    assert len(preview["skills_not_covered"]) == SKILLS - len(covered)
-    assert covered.isdisjoint(preview["skills_not_covered"])
+    assert {
+        *preview["skills_measured"],
+        *preview["skills_with_too_few_questions"],
+    } == new
+    assert len(preview["skills_not_covered"]) == SKILLS - len(new)
+    assert new.isdisjoint(preview["skills_not_covered"])
 
 
 def test_preview_creates_nothing(catalog: Catalog):
@@ -368,6 +378,30 @@ def test_preview_reports_skills_without_any_questions(catalog: Catalog):
 
     assert catalog.preview(30)["skills_not_covered"] == ["FastAPI"]
     assert catalog.preview(30)["total_questions"] == 27
+
+
+def test_preview_never_promises_a_level_the_bank_cannot_support(catalog: Catalog):
+    catalog.keep_questions("fastapi", 2)
+
+    preview = catalog.preview(30)
+
+    assert preview["skills_with_too_few_questions"] == ["FastAPI"]
+    assert "FastAPI" not in preview["skills_measured"]
+
+
+def test_previewed_skills_really_get_a_level(catalog: Catalog):
+    promised = catalog.preview(12)["skills_measured"]
+    assessment = catalog.take(12)
+
+    results = get_assessment_results_data(
+        catalog.db, assessment.user_id, assessment.id
+    )
+    assert len(promised) == 4
+    assert {
+        r["skill_name"]
+        for r in results["skill_results"]
+        if r["proficiency_band"] != "insufficient_evidence"
+    } == set(promised)
 
 
 def test_preview_endpoint(client: TestClient, catalog: Catalog):
@@ -391,12 +425,12 @@ def test_preview_endpoint(client: TestClient, catalog: Catalog):
 
     response = get()
     assert response.status_code == 200
-    assert response.json() == {
-        "total_questions": 12,
-        "repeated_questions_count": 0,
-        "targeted_skills_count": SKILLS,
-        "skills_not_covered": [],
-    }
+    body = response.json()
+    assert (body["total_questions"], body["repeated_questions_count"]) == (12, 0)
+    assert body["targeted_skills_count"] == SKILLS
+    assert len(body["skills_measured"]) == 4
+    assert body["skills_with_too_few_questions"] == []
+    assert len(body["skills_not_covered"]) == 6
     assert get(technology_path_id=9999).status_code == 422
     assert get(question_count=5).status_code == 422
 

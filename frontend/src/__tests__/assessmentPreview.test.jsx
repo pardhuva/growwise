@@ -40,6 +40,8 @@ function previewOf(overrides) {
     total_questions: 12,
     repeated_questions_count: 0,
     targeted_skills_count: 10,
+    skills_measured: ["Python", "Caching"],
+    skills_with_too_few_questions: [],
     skills_not_covered: [],
     ...overrides,
   };
@@ -62,11 +64,16 @@ describe("Assessment preview before starting", () => {
   });
 
   it("explains when the whole question bank has been seen", async () => {
-    renderStartPage(() => previewOf({ repeated_questions_count: 12 }));
+    renderStartPage(() => previewOf({
+        repeated_questions_count: 12,
+        skills_measured: [],
+        skills_not_covered: ["Python", "Caching"],
+      }));
 
     expect(
       await screen.findByText(/seen every question available.*all 12 are repeats/i)
     ).toBeInTheDocument();
+    expect(screen.queryByText(/not in this assessment/i)).not.toBeInTheDocument();
     expect(await startButton()).toBeEnabled();
   });
 
@@ -76,19 +83,27 @@ describe("Assessment preview before starting", () => {
         ? previewOf({
             total_questions: 6,
             targeted_skills_count: 7,
+            skills_measured: ["Python"],
+            skills_with_too_few_questions: ["FastAPI"],
             skills_not_covered: ["Caching"],
           })
         : previewOf()
     );
     await screen.findByText("All 12 questions are new to you.");
 
-    await userEvent.selectOptions(screen.getByLabelText(/question count/i), "6");
+    await userEvent.selectOptions(screen.getByLabelText(/assessment length/i), "6");
 
     expect(
       await screen.findByText("All 6 questions are new to you.")
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/covers 6 of 7 skills\. not included: caching\./i)
+      screen.getByText(/get a level for 1 of 7 skills: python\./i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/too few questions to show a level for fastapi\./i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/not in this assessment: caching\./i)
     ).toBeInTheDocument();
   });
 

@@ -79,6 +79,10 @@ describe("Dashboard", () => {
       "Open Plan",
       "/opportunities/7#plan",
     ],
+    [
+      { kind: "check_yourself", opportunity_id: 7, label: JOB, detail: "COBOL" },
+      "Review Requirements",
+    ],
     [{ kind: "apply", opportunity_id: 7, label: JOB }, "Open Job"],
   ])("leads to the right page for $kind", async (step, action, to) => {
     open(dashboard({ next_steps: [step] }));
@@ -89,6 +93,30 @@ describe("Dashboard", () => {
     expect(requests.find(({ key }) => key === "get /dashboard").params).toEqual({
       today: localToday(),
     });
+  });
+
+  it("says what it can't confirm instead of advising to apply", async () => {
+    const step = { opportunity_id: 7, label: JOB };
+    open(
+      dashboard({
+        next_steps: [
+          { ...step, kind: "check_yourself", detail: "Know COBOL" },
+          { ...step, opportunity_id: 8, kind: "apply", detail: "Degree" },
+          {
+            ...step,
+            opportunity_id: 9,
+            kind: "study_skill",
+            detail: "Java",
+            can_measure_again: false,
+          },
+        ],
+      })
+    );
+    expect(await screen.findByText(/can't confirm: Know COBOL/)).toBeInTheDocument();
+    expect(screen.getByText(/check these yourself first: Degree/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/used every question Growwise has on it/)
+    ).toBeInTheDocument();
   });
 
   it("shows jobs without inventing a readiness figure", async () => {
@@ -102,6 +130,9 @@ describe("Dashboard", () => {
       readiness_percentage: null,
       met_count: 1,
       total_count: 5,
+      unverified_count: 3,
+      unmapped_count: 1,
+      state: "not_enough_evidence",
     };
     open(
       dashboard({
@@ -113,9 +144,10 @@ describe("Dashboard", () => {
     const [first, second] = (
       await screen.findAllByText(/1 of 5 requirements met/)
     ).map((element) => element.closest("li"));
-    expect(first).toHaveTextContent("Readiness needs more evidence");
+    expect(first).toHaveTextContent("3 not verified yet · 1 not covered by Growwise");
+    expect(first).not.toHaveTextContent("Readiness");
     expect(first).toHaveTextContent("Online Assessment");
-    expect(second).toHaveTextContent("Readiness 50%");
+    expect(second).toHaveTextContent("Readiness 50% of the 20% verified");
     expect(screen.getByRole("link", { name: "See 5 more" })).toBeInTheDocument();
     expect(screen.getByText(/you are up to date/i)).toBeInTheDocument();
   });
@@ -142,6 +174,7 @@ describe("Preparation plan", () => {
     starts_on: "2026-12-16",
     ends_on: "2026-12-21",
     fits: true,
+    can_measure_again: true,
     topics: [
       { name: "Threads", needs_revision: true },
       { name: "Classes", needs_revision: false },
@@ -184,6 +217,12 @@ describe("Preparation plan", () => {
       await screen.findByText(/needs about 6 hours, but you have about 2 hours/)
     ).toBeInTheDocument();
     expect(screen.getByText("After the deadline")).toBeInTheDocument();
+  });
+
+  it("says when studying can't show up as a better level", async () => {
+    open({ steps: [{ ...step, can_measure_again: false }] });
+    expect(await screen.findByText("No new questions left")).toBeInTheDocument();
+    expect(screen.getByText(/stays as it is until more are added/)).toBeInTheDocument();
   });
 
   it("gives no dates once the deadline has passed", async () => {

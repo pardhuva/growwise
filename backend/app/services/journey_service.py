@@ -19,12 +19,21 @@ from app.services.intelligence_service import (
 from app.services.opportunity_service import get_opportunity_for_user
 from app.services.planner import DEFAULT_DAILY_MINUTES, SkillGap, build_plan
 from app.services.profile_service import get_profile_by_user_id
-from app.services.readiness import GAP, MET, UNMAPPED, UNVERIFIED, skill_status
+from app.services.readiness import (
+    GAP,
+    MET,
+    UNMAPPED,
+    UNVERIFIED,
+    VERIFIED_READY,
+    job_state,
+    skill_status,
+)
 from app.services.requirement_service import build_gap_report
 from app.services.targeted_assessment_service import plan_targeted_assessment
 
 MAX_DASHBOARD_OPPORTUNITIES = 5
 MAX_NEXT_STEPS = 3
+MAX_NAMED_REQUIREMENTS = 3
 
 
 def _skills_needing_action(report: dict) -> tuple[list[SkillGap], dict[int, str]]:
@@ -62,13 +71,30 @@ def _skills_needing_action(report: dict) -> tuple[list[SkillGap], dict[int, str]
     return list(gaps.values()), to_assess
 
 
-def _can_assess(
+def _new_questions_left(
     db: Session, user_id: int, opportunity_id: int, skill_ids: list[int]
-) -> bool:
+) -> dict[int, int]:
+    """Return how many new questions the student has left on each skill."""
     if not skill_ids:
-        return False
+        return {}
     plan = plan_targeted_assessment(db, user_id, opportunity_id, skill_ids)
-    return any(skill.planned_questions for skill in plan.skills)
+    return {skill.skill_id: skill.new_questions_left for skill in plan.skills}
+
+
+def _state(report: dict) -> str:
+    return job_state(
+        (i["status"] for i in report["items"] if i["counts_towards_readiness"]),
+        has_requirements=bool(report["items"]),
+    )
+
+
+def _texts(items: list[dict]) -> str | None:
+    """Name a few requirements, and count the rest."""
+    if not items:
+        return None
+    shown = "; ".join(item["text"] for item in items[:MAX_NAMED_REQUIREMENTS])
+    hidden = len(items) - MAX_NAMED_REQUIREMENTS
+    return f"{shown}; and {hidden} more" if hidden > 0 else shown
 
 
 def get_preparation_plan(
@@ -89,6 +115,9 @@ def get_preparation_plan(
     )
 
     skill_ids = [gap.skill_id for gap in gaps]
+    new_questions = _new_questions_left(
+        db, user_id, opportunity_id, [*skill_ids, *to_assess]
+    )
     weak_topic_ids = get_topics_needing_revision(db, user_id, skill_ids)
     topics: dict[int, list[dict]] = {skill_id: [] for skill_id in skill_ids}
     for topic in (
@@ -118,6 +147,7 @@ def get_preparation_plan(
                 "starts_on": step.starts_on,
                 "ends_on": step.ends_on,
                 "fits": step.fits,
+                "can_measure_again": new_questions[step.gap.skill_id] > 0,
                 "topics": sorted(
                     topics[step.gap.skill_id],
                     key=lambda topic: not topic["needs_revision"],
@@ -126,7 +156,7 @@ def get_preparation_plan(
             for step in plan.steps
         ],
         "skills_to_assess": sorted(to_assess.values()),
-        "can_assess": _can_assess(db, user_id, opportunity_id, list(to_assess)),
+        "can_assess": any(new_questions[skill_id] for skill_id in to_assess),
         "uncovered_requirements": [
             item["text"]
             for item in report["items"]
@@ -146,20 +176,33 @@ def _job_step(db: Session, user_id: int, job: Opportunity, report: dict) -> dict
     if not report["items"]:
         return {"kind": "add_requirements", **step}
     gaps, to_assess = _skills_needing_action(report)
-    if to_assess and _can_assess(db, user_id, job.id, list(to_assess)):
-        return {
-            "kind": "assess_job",
-            "detail": ", ".join(sorted(to_assess.values())),
-            **step,
-        }
+    new_questions = _new_questions_left(
+        db, user_id, job.id, [*(gap.skill_id for gap in gaps), *to_assess]
+    )
+    assessable = sorted(to_assess[i] for i in to_assess if new_questions[i])
+    if assessable:
+        return {"kind": "assess_job", "detail": ", ".join(assessable), **step}
     if gaps:
         first = build_plan(
             gaps, today=date.min, deadline=None, daily_minutes=DEFAULT_DAILY_MINUTES
         ).steps[0]
-        return {"kind": "study_skill", "detail": first.gap.skill_name, **step}
-    if job.application_status in ("interested", "preparing"):
-        return {"kind": "apply", **step}
-    return None
+        return {
+            "kind": "study_skill",
+            "detail": first.gap.skill_name,
+            "can_measure_again": new_questions[first.gap.skill_id] > 0,
+            **step,
+        }
+    if job.application_status not in ("interested", "preparing"):
+        return None
+
+    # Nothing is left to study or assess. That alone does not make them ready.
+    unconfirmed = [
+        item
+        for item in report["items"]
+        if not item["counts_towards_readiness"] or item["status"] != MET
+    ]
+    kind = "apply" if _state(report) == VERIFIED_READY else "check_yourself"
+    return {"kind": kind, "detail": _texts(unconfirmed), **step}
 
 
 def get_dashboard(db: Session, user_id: int, today: date) -> dict:
@@ -243,6 +286,9 @@ def get_dashboard(db: Session, user_id: int, today: date) -> dict:
             "readiness_percentage": report["readiness_percentage"],
             "met_count": sum(count[MET] for count in counts),
             "total_count": sum(sum(count.values()) for count in counts),
+            "unverified_count": sum(count[UNVERIFIED] for count in counts),
+            "unmapped_count": sum(count[UNMAPPED] for count in counts),
+            "state": _state(report),
         }
 
     return {

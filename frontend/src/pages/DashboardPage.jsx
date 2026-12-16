@@ -48,13 +48,23 @@ const NEXT_STEPS = {
   }),
   study_skill: (step) => ({
     title: `Study ${step.detail}`,
-    text: `It comes first in your plan for ${step.label}.`,
+    text: step.can_measure_again
+      ? `It comes first in your plan for ${step.label}. Take a new assessment once you have studied it.`
+      : `It comes first in your plan for ${step.label}. You have used every question Growwise has on it, so your level can't change until more are added.`,
     action: "Open Plan",
     to: `/opportunities/${step.opportunity_id}#plan`,
   }),
+  check_yourself: (step) => ({
+    title: "Check the rest yourself",
+    text: `${step.label}. Growwise can't confirm: ${step.detail}. Compare these with your experience before you decide to apply.`,
+    action: "Review Requirements",
+    to: `/opportunities/${step.opportunity_id}`,
+  }),
   apply: (step) => ({
     title: "Apply for this job",
-    text: `${step.label}. There is nothing more to study or assess for it here. Update its status once you have applied.`,
+    text: `${step.label}. You have shown every skill that Growwise can check for it.${
+      step.detail ? ` Check these yourself first: ${step.detail}.` : ""
+    }`,
     action: "Open Job",
     to: `/opportunities/${step.opportunity_id}`,
   }),
@@ -102,6 +112,27 @@ function Metric({ label, value, hint }) {
   );
 }
 
+/** What the evidence says about a job, so that silence never looks like success. */
+function describeJob(job) {
+  if (job.state === "no_requirements") return "No requirements yet";
+  const unconfirmed = [
+    job.unverified_count > 0 && `${job.unverified_count} not verified yet`,
+    job.unmapped_count > 0 && `${job.unmapped_count} not covered by Growwise`,
+  ].filter(Boolean);
+  return [
+    job.total_count > 0
+      ? `${job.met_count} of ${job.total_count} requirements met`
+      : "Nothing here that Growwise can check",
+    ...unconfirmed,
+    job.readiness_percentage !== null &&
+      (job.coverage_percentage < 100
+        ? `Readiness ${job.readiness_percentage}% of the ${job.coverage_percentage}% verified`
+        : `Readiness ${job.readiness_percentage}%`),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function Job({ job }) {
   const deadline = describeDeadline(job.application_deadline);
   return (
@@ -111,15 +142,7 @@ function Job({ job }) {
           <strong>{job.title}</strong>
         </Link>
         <div>{job.company_name}</div>
-        <div className="field-hint">
-          {job.total_count === 0
-            ? "No requirements yet"
-            : `${job.met_count} of ${job.total_count} requirements met · ${
-                job.readiness_percentage === null
-                  ? "Readiness needs more evidence"
-                  : `Readiness ${job.readiness_percentage}%`
-              }`}
-        </div>
+        <div className="field-hint">{describeJob(job)}</div>
       </div>
       <div className="question-meta">
         <span className="badge">

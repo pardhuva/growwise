@@ -253,3 +253,85 @@ def test_dashboard_shows_the_most_urgent_open_jobs(client):
     assert _dashboard(client, other)["opportunities"] == []
     client.cookies.clear()
     assert client.get("/dashboard").status_code == 401
+
+
+# --- Advice matches what is really known ------------------------------------
+
+
+def _only_step(client: TestClient, headers: dict) -> tuple[str, str | None, str]:
+    """Return the job's step, what it names, and the job's state."""
+    dashboard = _dashboard(client, headers)
+    step = next(s for s in dashboard["next_steps"] if s["opportunity_id"])
+    return step["kind"], step["detail"], dashboard["opportunities"][0]["state"]
+
+
+@pytest.mark.parametrize("kind", ["skill", "qualification"])
+def test_applying_is_not_advised_when_nothing_could_be_checked(client, catalog, kind):
+    """Nothing to study or assess is not the same as being ready."""
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _add(client, headers, url, "Know COBOL", kind=kind)
+
+    assert _only_step(client, headers) == (
+        "check_yourself",
+        "Know COBOL",
+        "not_fully_covered",
+    )
+
+
+def test_applying_is_not_advised_when_a_skill_cannot_be_verified(
+    client, db_session, catalog
+):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _add_skill(db_session, "Empty", questions=0)
+    db_session.commit()
+    _set_skill(db_session, catalog["alpha"], score=90)
+    _add(client, headers, url, "Alpha")
+    _add(client, headers, url, "Empty")
+
+    assert _only_step(client, headers) == (
+        "check_yourself",
+        "Empty",
+        "not_enough_evidence",
+    )
+
+
+def test_applying_is_advised_once_everything_checkable_is_met(
+    client, db_session, catalog
+):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _set_skill(db_session, catalog["alpha"], score=90)
+    _add(client, headers, url, "Alpha")
+    assert _only_step(client, headers) == ("apply", None, "verified_ready")
+
+    # A degree can't be judged, so it is named for the student to check.
+    _add(client, headers, url, "Degree in CS", kind="qualification")
+    assert _only_step(client, headers) == ("apply", "Degree in CS", "verified_ready")
+
+    for text in ("COBOL", "Fortran", "Ada"):
+        _add(client, headers, url, text)
+    kind, detail, state = _only_step(client, headers)
+    assert (kind, state) == ("check_yourself", "not_fully_covered")
+    assert detail == "Degree in CS; COBOL; Fortran; and 1 more"
+
+
+def test_advice_says_when_progress_cannot_be_measured(client, db_session, catalog):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _add_skill(db_session, "Empty", questions=0)
+    db_session.commit()
+    empty = db_session.query(Skill).filter_by(slug="empty").one()
+    _set_skill(db_session, empty.id, score=10)
+    _set_skill(db_session, catalog["alpha"], score=20)
+    _add(client, headers, url, "Alpha")
+    _add(client, headers, url, "Empty")
+
+    step = _dashboard(client, headers)["next_steps"][1]
+    assert (step["kind"], step["detail"]) == ("study_skill", "Empty")
+    assert step["can_measure_again"] is False
+    assert {
+        s["skill_name"]: s["can_measure_again"]
+        for s in _plan(client, headers, url)["steps"]
+    } == {"Empty": False, "Alpha": True}

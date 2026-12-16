@@ -279,6 +279,8 @@ describe("Growwise Phase 3 Assessment Flow", () => {
             total_questions: 2,
             repeated_questions_count: 1,
             targeted_skills_count: 2,
+            skills_measured: [],
+            skills_with_too_few_questions: [],
             skills_not_covered: [],
           },
           status: 200,

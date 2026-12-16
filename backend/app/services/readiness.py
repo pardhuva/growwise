@@ -43,6 +43,33 @@ def requirement_status(skill_statuses: Iterable[str], skill_match: str) -> str:
     return next(status for status in decisive if status in statuses)
 
 
+# What is known about a job as a whole, worst news first.
+NO_REQUIREMENTS = "no_requirements"
+HAS_GAPS = "has_gaps"
+NOT_ENOUGH_EVIDENCE = "not_enough_evidence"
+NOT_FULLY_COVERED = "not_fully_covered"
+VERIFIED_READY = "verified_ready"
+
+
+def job_state(counted_statuses: Iterable[str], has_requirements: bool) -> str:
+    """Say what the evidence supports about a whole job.
+
+    `counted_statuses` leaves out qualifications, which no assessment can judge.
+    Only a job whose every other requirement is met is verified as ready. Having
+    nothing left to study or assess is not the same thing.
+    """
+    if not has_requirements:
+        return NO_REQUIREMENTS
+    statuses = set(counted_statuses)
+    if GAP in statuses:
+        return HAS_GAPS
+    if UNVERIFIED in statuses:
+        return NOT_ENOUGH_EVIDENCE
+    if UNMAPPED in statuses or not statuses:
+        return NOT_FULLY_COVERED
+    return VERIFIED_READY
+
+
 @dataclass(frozen=True)
 class Readiness:
     """How much of a job is verified, and how much of that is met."""

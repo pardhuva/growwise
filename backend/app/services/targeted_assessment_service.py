@@ -15,6 +15,7 @@ from app.models.catalog import Question
 from app.models.opportunity import Opportunity
 from app.services.assessment_service import (
     DIFFICULTY_ORDER_BY_LEVEL,
+    QUESTIONS_PER_SKILL,
     NoQuestionsAvailableError,
     close_in_progress,
     resolve_experience_level,
@@ -28,10 +29,7 @@ from app.services.intelligence_service import (
 )
 from app.services.opportunity_service import get_opportunity_for_user
 from app.services.readiness import GAP, MET, UNVERIFIED, skill_status
-from app.services.scoring import DEFAULT_POLICY
 
-# Fewer questions than this can never give a skill a proficiency band.
-QUESTIONS_PER_SKILL = DEFAULT_POLICY.min_questions_for_band
 MAX_SKILLS = 8
 
 SCOPE = "opportunity"
@@ -58,6 +56,7 @@ class SkillPlan:
     planned_questions: int
     # False when even answering every planned question leaves too little evidence.
     can_reach_level: bool
+    new_questions_left: int
 
 
 @dataclass(frozen=True)
@@ -166,6 +165,7 @@ def plan_targeted_assessment(
                 decision=decision,
                 planned_questions=planned if decision == INCLUDED else 0,
                 can_reach_level=answered + planned >= QUESTIONS_PER_SKILL,
+                new_questions_left=len(new_questions[skill_id]),
             )
         )
     return TargetedPlan(opportunity, plans, new_questions)

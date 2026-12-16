@@ -20,6 +20,9 @@ class PlanStepResponse(BaseModel):
     starts_on: date
     ends_on: date
     fits: bool
+    # False when every question on this skill has been used, so studying it
+    # cannot show up as a better level until new questions are added.
+    can_measure_again: bool
     topics: list[PlanTopicResponse]
 
 
@@ -52,6 +55,15 @@ class DashboardOpportunityResponse(BaseModel):
     readiness_percentage: float | None
     met_count: int
     total_count: int
+    unverified_count: int
+    unmapped_count: int
+    state: Literal[
+        "no_requirements",
+        "has_gaps",
+        "not_enough_evidence",
+        "not_fully_covered",
+        "verified_ready",
+    ]
 
 
 class DashboardSkillsResponse(BaseModel):
@@ -70,14 +82,20 @@ class NextStepResponse(BaseModel):
         "add_requirements",
         "assess_job",
         "study_skill",
+        # Nothing left to do here, but not everything could be confirmed.
+        "check_yourself",
+        # Every requirement that Growwise can judge is met.
         "apply",
         "take_first_assessment",
     ]
     opportunity_id: int | None = None
     assessment_id: int | None = None
-    # The job, assessment or skill the step is about.
+    # The job or assessment the step is about.
     label: str | None = None
+    # The skills, or the requirements the student has to judge alone.
     detail: str | None = None
+    # Only for `study_skill`: whether new questions are left to show progress.
+    can_measure_again: bool | None = None
 
 
 class DashboardResponse(BaseModel):

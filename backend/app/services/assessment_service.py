@@ -1,8 +1,8 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import zip_longest
-import logging
 import random
 
 from sqlalchemy.exc import IntegrityError
@@ -29,12 +29,14 @@ from app.services.catalog_service import (
 )
 from app.services.intelligence_service import (
     GradedQuestion,
+    get_skill_snapshots,
     grade_assessment_evidence,
     lock_student,
     record_assessment_intelligence,
     revealed_question_ids,
 )
 from app.services.scoring import (
+    DEFAULT_POLICY,
     INSUFFICIENT_EVIDENCE,
     UNTESTED,
     classify_proficiency_band,
@@ -43,19 +45,15 @@ from app.services.scoring import (
     is_provisional,
 )
 
-logger = logging.getLogger(__name__)
-
 DIFFICULTY_ORDER_BY_LEVEL: dict[str, list[str]] = {
     "beginner": ["beginner", "intermediate", "advanced"],
     "intermediate": ["intermediate", "beginner", "advanced"],
     "advanced": ["advanced", "intermediate", "beginner"],
 }
 
-DIFFICULTY_TARGET_WEIGHTS: dict[str, dict[str, float]] = {
-    "beginner": {"beginner": 0.60, "intermediate": 0.30, "advanced": 0.10},
-    "intermediate": {"beginner": 0.30, "intermediate": 0.50, "advanced": 0.20},
-    "advanced": {"beginner": 0.10, "intermediate": 0.40, "advanced": 0.50},
-}
+# Fewer answers than this can never give a skill a proficiency band, so a skill is
+# included with this many new questions or left for another assessment.
+QUESTIONS_PER_SKILL = DEFAULT_POLICY.min_questions_for_band
 
 
 class AssessmentInProgressError(Exception):
@@ -160,51 +158,6 @@ def _interleave_skills(
     return interleaved
 
 
-def _compute_difficulty_quotas(
-    experience_level: str,
-    final_target: int,
-) -> dict[str, int]:
-    """Compute integer difficulty quotas summing to `final_target` using largest remainder."""
-    weights = DIFFICULTY_TARGET_WEIGHTS[experience_level]
-    preferred_order = DIFFICULTY_ORDER_BY_LEVEL[experience_level]
-
-    exact = {diff: final_target * weights[diff] for diff in preferred_order}
-    quotas = {diff: int(exact[diff]) for diff in preferred_order}
-    remainder = final_target - sum(quotas.values())
-
-    if remainder > 0:
-        ranked = sorted(
-            preferred_order,
-            key=lambda diff: (exact[diff] - quotas[diff], weights[diff]),
-            reverse=True,
-        )
-        for diff in ranked[:remainder]:
-            quotas[diff] += 1
-
-    return quotas
-
-
-def _build_spread_difficulty_schedule(
-    quotas: dict[str, int],
-    preferred_order: list[str],
-    final_target: int,
-) -> list[str]:
-    """Spread target difficulties evenly across all question slots.
-
-    Prevents exhausting easy questions on the earliest skills in the list.
-    """
-    remaining = dict(quotas)
-    schedule: list[str] = []
-    for _ in range(final_target):
-        chosen = max(
-            preferred_order,
-            key=lambda diff: (remaining[diff], -preferred_order.index(diff)),
-        )
-        schedule.append(chosen)
-        remaining[chosen] -= 1
-    return schedule
-
-
 def select_questions(
     resolved_skills: list[dict],
     questions_by_skill: dict[int, list[Question]],
@@ -212,78 +165,73 @@ def select_questions(
     target_count: int,
     seen_question_ids: set[int],
 ) -> list[tuple[Question, str]]:
-    """Select balanced questions, preferring ones the student has not seen.
+    """Choose enough questions to judge each included skill.
 
-    1. Every skill gets one question: unseen if it has any left, else a repeat.
-    2. Extra places go to unseen questions, taking skills in turn.
-    3. Repeats fill what is left once the whole track has no unseen questions.
+    1. Skills get `QUESTIONS_PER_SKILL` new questions each, for as many skills
+       as fit. A shorter assessment covers fewer skills, not thinner ones.
+    2. Places too few for another skill go to new questions on the same ones.
+    3. Repeats fill what is left once the whole track has no new questions.
 
-    Skills the student has seen least of come first, so assessments too short to
-    cover every skill reach the rest next time. Difficulty targets are spread
-    across the assessment, but an unseen question at another difficulty is
-    preferred to a repeat at the target one.
+    Skills the student has seen least of come first, so the next assessment
+    continues with the rest. Each skill's questions mix the difficulties evenly.
+    A first assessment and a retake are then equally hard, so a better result
+    means that the student improved. The level only decides which difficulty
+    comes first when a full mix is not possible.
     """
     skills = [s for s in resolved_skills if questions_by_skill.get(s["id"])]
     final_target = min(
         target_count, sum(len(questions_by_skill[s["id"]]) for s in skills)
     )
-    if not final_target:
-        return []
-
     preferred_order = DIFFICULTY_ORDER_BY_LEVEL[experience_level]
-    difficulty_remaining = _compute_difficulty_quotas(experience_level, final_target)
-    difficulty_schedule = _build_spread_difficulty_schedule(
-        difficulty_remaining,
-        preferred_order,
-        final_target,
-    )
 
     unseen: dict[int, list[Question]] = {}
     seen: dict[int, list[Question]] = {}
     for skill in skills:
-        questions = sorted(questions_by_skill[skill["id"]], key=lambda q: q.id)
+        questions = questions_by_skill[skill["id"]]
         unseen[skill["id"]] = [q for q in questions if q.id not in seen_question_ids]
         seen[skill["id"]] = [q for q in questions if q.id in seen_question_ids]
 
     # The sort is stable, so ties keep the interleaved common/path order.
     skills.sort(key=lambda s: (not unseen[s["id"]], len(seen[s["id"]])))
 
+    included: list[dict] = []
+    places = final_target
+    for skill in skills:
+        needed = min(QUESTIONS_PER_SKILL, len(unseen[skill["id"]]))
+        if 0 < needed <= places:
+            included.append(skill)
+            places -= needed
+
     selected: list[tuple[Question, str]] = []
+    chosen: dict[int, list[Question]] = defaultdict(list)
 
     def take_from(pool: dict[int, list[Question]], skill: dict) -> bool:
         """Move one question from a skill's pool into the assessment."""
-        candidates = pool[skill["id"]]
-        if not candidates or len(selected) == final_target:
+        skill_id = skill["id"]
+        if not pool[skill_id] or len(selected) == final_target:
             return False
-        target = difficulty_schedule[len(selected)]
-        # Fallback: difficulties with open quota first, then experience order.
+        difficulties = Counter(q.difficulty for q in chosen[skill_id])
+        topics = Counter(q.topic_id for q in chosen[skill_id])
         question = min(
-            candidates,
+            pool[skill_id],
             key=lambda q: (
-                q.difficulty != target,
-                difficulty_remaining[q.difficulty] <= 0,
+                difficulties[q.difficulty],
                 preferred_order.index(q.difficulty),
+                topics[q.topic_id],
                 q.id,
             ),
         )
-        if question.difficulty != target:
-            logger.debug(
-                "Difficulty fallback for skill_id=%s: requested=%s selected=%s",
-                skill["id"],
-                target,
-                question.difficulty,
-            )
-        candidates.remove(question)
-        difficulty_remaining[question.difficulty] -= 1
+        pool[skill_id].remove(question)
+        chosen[skill_id].append(question)
         selected.append((question, skill["skill_scope"]))
         return True
 
-    for skill in skills:
-        if not take_from(unseen, skill):
-            take_from(seen, skill)
-    for pool in (unseen, seen):
+    for _ in range(QUESTIONS_PER_SKILL):
+        for skill in included:
+            take_from(unseen, skill)
+    for group, pool in ((included, unseen), (skills, unseen), (skills, seen)):
         # The list makes every skill take its turn before checking for progress.
-        while any([take_from(pool, skill) for skill in skills]):
+        while any([take_from(pool, skill) for skill in group]):
             pass
 
     return selected
@@ -390,7 +338,20 @@ def preview_assessment_for_user(
         payload.technology_path_id,
     )
     selection = _choose_questions(db, user_id, payload)
-    covered_skill_ids = {question.skill_id for question, _ in selection.questions}
+    new_questions = Counter(
+        question.skill_id
+        for question, _ in selection.questions
+        if question.id not in selection.seen_question_ids
+    )
+    snapshots = get_skill_snapshots(db, user_id, new_questions.keys())
+
+    def names(is_wanted: Callable[[int], bool]) -> list[str]:
+        return [s["name"] for s in selection.targeted_skills if is_wanted(s["id"])]
+
+    def can_be_judged(skill_id: int) -> bool:
+        answered = snapshots[skill_id]["graded_questions_count"]
+        return answered + new_questions[skill_id] >= QUESTIONS_PER_SKILL
+
     return {
         "total_questions": len(selection.questions),
         "repeated_questions_count": sum(
@@ -398,11 +359,11 @@ def preview_assessment_for_user(
             for question, _ in selection.questions
         ),
         "targeted_skills_count": len(selection.targeted_skills),
-        "skills_not_covered": [
-            skill["name"]
-            for skill in selection.targeted_skills
-            if skill["id"] not in covered_skill_ids
-        ],
+        "skills_measured": names(lambda i: i in new_questions and can_be_judged(i)),
+        "skills_with_too_few_questions": names(
+            lambda i: i in new_questions and not can_be_judged(i)
+        ),
+        "skills_not_covered": names(lambda i: i not in new_questions),
     }
 
 

@@ -55,6 +55,9 @@ function Step({ step, hasTime }) {
         {hasTime && !step.fits && (
           <span className="badge status-unverified">After the deadline</span>
         )}
+        {!step.can_measure_again && (
+          <span className="badge status-unverified">No new questions left</span>
+        )}
       </div>
       <p className="field-hint">
         {hasTime &&
@@ -133,12 +136,24 @@ export default function PreparationPlan({ opportunityId }) {
                 {plan.uses_default_minutes && ", because you haven't set a time"}.{" "}
                 <Link to="/profile">Change it in your profile</Link>. Study times
                 are our estimates. Studying doesn&apos;t change your skill level:
-                take an assessment again to update this plan.
+                a new assessment does.
               </p>
+              {plan.steps.some((step) => !step.can_measure_again) && (
+                <p className="field-hint">
+                  Where no new questions are left, your level stays as it is until
+                  more are added. Repeating questions you have already seen would
+                  not show what you learned.
+                </p>
+              )}
             </>
           )}
           {plan.steps.length === 0 && plan.skills_to_assess.length === 0 && (
-            <p>No skill gaps found for this job. Keep your skills fresh.</p>
+            <p>
+              No skill gaps found
+              {plan.uncovered_requirements.length > 0
+                ? " in the part of this job that Growwise can check."
+                : " for this job. Keep your skills fresh."}
+            </p>
           )}
           {plan.uncovered_requirements.length > 0 && (
             <>
