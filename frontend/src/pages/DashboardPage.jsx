@@ -107,7 +107,7 @@ export default function DashboardPage() {
 
         {!isLoading && (
           <div className="dashboard-summary" style={{ marginTop: "1.5rem" }}>
-            <h2>Initial Skill Assessment</h2>
+            <h2>Skill Assessments</h2>
             {latestAssessment ? (
               <div className="banner banner-info">
                 <p>

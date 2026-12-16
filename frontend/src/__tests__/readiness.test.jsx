@@ -390,6 +390,7 @@ describe("Targeted assessment", () => {
     expect(screen.getByText(/too few questions.*Caching yet/)).toBeInTheDocument();
     expect(screen.getByText(/Java: already met/)).toBeInTheDocument();
 
+    document.documentElement.scrollTop = 500;
     await userEvent.click(screen.getByRole("button", { name: /start assessment/i }));
     // The assessment page names the job, not a missing career track.
     expect(
@@ -397,6 +398,7 @@ describe("Targeted assessment", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Python")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("null");
+    expect(document.documentElement.scrollTop).toBe(0);
   });
 
   it("does not offer to start when nothing is left to ask", async () => {

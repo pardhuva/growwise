@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import CodeText from "../components/CodeText";
 import { getAssessmentResults } from "../services/assessmentService";
 import { describeAssessment, formatSkillScope } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
+
+/** Multiple-choice answers are letters, so add the text they stood for. */
+function describeAnswer(review, answer) {
+  if (!answer) return "Not answered";
+  const option = review.options?.find(
+    (item) => item.key.toLowerCase() === answer.trim().toLowerCase()
+  );
+  return option ? `${option.key}. ${option.text}` : answer;
+}
 
 export default function AssessmentResultPage() {
   const { id } = useParams();
@@ -93,7 +103,7 @@ export default function AssessmentResultPage() {
             </div>
 
             <div className="gap-report-box">
-              <h2>Initial Skill Gap Summary</h2>
+              <h2>Skill Gap Summary</h2>
               {results.skill_gap_report.gap_skills.length > 0 ||
               (results.skill_gap_report.developing_skills?.length ?? 0) > 0 ? (
                 <div className="banner banner-error">
@@ -213,14 +223,21 @@ export default function AssessmentResultPage() {
                     </span>
                     {item.is_repeat && <span className="badge">Repeat</span>}
                   </div>
-                  <p className="question-prompt">{item.prompt}</p>
+                  <p className="question-prompt">
+                    <CodeText text={item.prompt} />
+                  </p>
                   <p>
                     <strong>Your Answer:</strong>{" "}
-                    {item.submitted_answer || "Not answered"} ·{" "}
-                    <strong>Expected Answer:</strong> {item.correct_answer}
+                    <CodeText text={describeAnswer(item, item.submitted_answer)} />
+                  </p>
+                  <p>
+                    <strong>Expected Answer:</strong>{" "}
+                    <CodeText text={describeAnswer(item, item.correct_answer)} />
                   </p>
                   {item.explanation && (
-                    <p className="field-hint">{item.explanation}</p>
+                    <p className="field-hint">
+                      <CodeText text={item.explanation} />
+                    </p>
                   )}
                 </article>
               ))}

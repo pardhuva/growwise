@@ -25,7 +25,15 @@ const KIND_LABELS = {
   qualification: "Qualification",
 };
 
-const STATUSES = Object.keys(STATUS_LABELS);
+// Short enough for four table columns on a phone.
+const COLUMN_LABELS = {
+  met: "Met",
+  gap: "Gap",
+  unverified: "Not verified",
+  unmapped: "Not covered",
+};
+
+const STATUSES = Object.keys(COLUMN_LABELS);
 
 function Summary({ report }) {
   const { coverage_percentage: coverage, readiness_percentage: readiness } = report;
@@ -66,10 +74,10 @@ function Summary({ report }) {
         </caption>
         <thead>
           <tr>
-            <th scope="col">Requirements</th>
+            <th scope="col">Importance</th>
             {STATUSES.map((status) => (
               <th key={status} scope="col">
-                {STATUS_LABELS[status]}
+                {COLUMN_LABELS[status]}
               </th>
             ))}
           </tr>

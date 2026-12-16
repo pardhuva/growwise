@@ -51,7 +51,7 @@ export default function TargetedAssessment({ opportunityId, preview }) {
   const thin = included.filter((skill) => !skill.can_reach_level);
 
   return (
-    <section aria-labelledby="targeted-heading">
+    <section className="targeted-assessment" aria-labelledby="targeted-heading">
       <h2 id="targeted-heading">Check Your Skills for This Job</h2>
       {preview.skills.length === 0 ? (
         <p>Add requirements with linked skills to get an assessment for this job.</p>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import CodeText from "../components/CodeText";
 import { getAssessment, submitAssessment } from "../services/assessmentService";
 import { describeAssessment, formatSkillScope } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
@@ -141,7 +142,9 @@ export default function AssessmentTakePage() {
                     {q.is_repeat && <span className="badge">Repeat</span>}
                   </div>
 
-                  <p className="question-prompt">{q.prompt}</p>
+                  <p className="question-prompt">
+                    <CodeText text={q.prompt} />
+                  </p>
 
                   {q.question_type === "mcq" && Array.isArray(q.options) ? (
                     <div className="options-list">
@@ -164,7 +167,7 @@ export default function AssessmentTakePage() {
                               }
                             />
                             <span>
-                              <strong>{opt.key}.</strong> {opt.text}
+                              <strong>{opt.key}.</strong> <CodeText text={opt.text} />
                             </span>
                           </label>
                         );

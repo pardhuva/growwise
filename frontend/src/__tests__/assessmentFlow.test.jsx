@@ -373,6 +373,8 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     expect(screen.getByText("50%")).toBeInTheDocument();
     expect(screen.getAllByText("Repeat")).toHaveLength(1);
     // One answer per skill shows a count, never a percentage, band or gap claim.
+    // Letters alone mean nothing once options are shuffled.
+    expect(screen.getAllByText("B. 201 Created")).toHaveLength(2);
     expect(
       screen.getByText("0 of 1 correct — insufficient evidence")
     ).toBeInTheDocument();

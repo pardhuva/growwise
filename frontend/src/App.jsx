@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import { ProtectedRoute, PublicOnlyRoute } from "./components/ProtectedRoute";
+import ScrollToTop from "./components/ScrollToTop";
 import { AuthProvider } from "./context/AuthProvider";
 import AssessmentResultPage from "./pages/AssessmentResultPage";
 import AssessmentStartPage from "./pages/AssessmentStartPage";
@@ -19,6 +20,7 @@ import "./App.css";
 export function AppRoutes() {
   return (
     <>
+      <ScrollToTop />
       <Navbar />
       <Routes>
         <Route element={<PublicOnlyRoute />}>
