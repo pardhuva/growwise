@@ -18,6 +18,10 @@ class AppSettings(BaseSettings):
     # Folder with the built frontend, used only by `app.server`.
     FRONTEND_DIST: str = "../frontend/dist"
 
+    # Suggest requirements from a job description. No approach has reached the
+    # quality bar in AI_ARCHITECTURE.md yet, so this must stay off for students.
+    REQUIREMENT_SUGGESTIONS: Literal["off", "rules", "rules_and_ai"] = "off"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
@@ -86,7 +90,7 @@ def get_jwt_secret_key() -> str:
 
 
 def check_production_settings() -> None:
-    """Refuse to start in production with a signing key others could guess."""
+    """Refuse to start in production with settings that are unsafe for students."""
     secret_key = get_jwt_secret_key()
     if app_settings.is_production and (
         secret_key == PLACEHOLDER_SECRET or len(secret_key) < 32
@@ -94,4 +98,9 @@ def check_production_settings() -> None:
         raise RuntimeError(
             "JWT_SECRET_KEY must be a random value of at least 32 characters in "
             "production."
+        )
+    if app_settings.is_production and app_settings.REQUIREMENT_SUGGESTIONS != "off":
+        raise RuntimeError(
+            "REQUIREMENT_SUGGESTIONS must be off in production until an approach "
+            "passes the quality bar in AI_ARCHITECTURE.md."
         )

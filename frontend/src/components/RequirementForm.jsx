@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { getApiErrorMessage } from "../utils/errorMessages";
 
 const EMPTY = { text: "", kind: "skill", importance: "required" };
 
-function SkillPicker({ skills, selectedIds, onChange }) {
+function SkillPicker({ id, skills, selectedIds, onChange }) {
   const selected = selectedIds.map((id) => skills.find((s) => s.id === id));
   const available = skills.filter((skill) => !selectedIds.includes(skill.id));
 
   return (
     <div className="form-field">
-      <label htmlFor="requirement-skill">Linked Skills</label>
+      <label htmlFor={id}>Linked Skills</label>
       {selected.length > 0 ? (
         <ul className="chip-list" aria-label="Linked skills">
           {selected.filter(Boolean).map((skill) => (
@@ -32,7 +32,7 @@ function SkillPicker({ skills, selectedIds, onChange }) {
         </p>
       )}
       <select
-        id="requirement-skill"
+        id={id}
         value=""
         onChange={(event) =>
           onChange([...selectedIds, Number(event.target.value)])
@@ -50,15 +50,18 @@ function SkillPicker({ skills, selectedIds, onChange }) {
 }
 
 /**
- * Add a requirement, or edit `requirement`. New ones are sent without skills, so
- * the server links the skills named in the text.
+ * Add a requirement, or edit `requirement`. A `draft` fills in a new one, for
+ * the student to check first. New ones are sent without skills, so the server
+ * links the skills named in the text.
  */
 export default function RequirementForm({
   requirement,
+  draft,
   skills,
   onSave,
   onCancel,
 }) {
+  const formId = useId();
   const isEditing = Boolean(requirement);
   const [values, setValues] = useState(() =>
     requirement
@@ -67,7 +70,7 @@ export default function RequirementForm({
           kind: requirement.kind,
           importance: requirement.importance,
         }
-      : EMPTY
+      : (draft ?? EMPTY)
   );
   const [skillIds, setSkillIds] = useState(
     () => requirement?.skills.map((skill) => skill.skill_id) ?? []
@@ -101,7 +104,7 @@ export default function RequirementForm({
           skill_ids: isQualification ? [] : skillIds,
         }),
       });
-      if (!isEditing) setValues((current) => ({ ...current, text: "" }));
+      if (!isEditing && !draft) setValues((current) => ({ ...current, text: "" }));
     } catch (error) {
       setErrorMessage(
         getApiErrorMessage(error, "Could not save this requirement.")
@@ -115,20 +118,26 @@ export default function RequirementForm({
     <form
       onSubmit={handleSubmit}
       className="stack-form requirement-form"
-      aria-label={isEditing ? "Edit requirement" : "Add requirement"}
+      aria-label={
+        isEditing
+          ? "Edit requirement"
+          : draft
+            ? "Check and add requirement"
+            : "Add requirement"
+      }
       noValidate
     >
       <div className="form-field">
-        <label htmlFor="requirement-text">Requirement</label>
+        <label htmlFor={`${formId}-text`}>Requirement</label>
         <input
-          id="requirement-text"
+          id={`${formId}-text`}
           name="text"
           type="text"
           maxLength={300}
           placeholder="For example: Experience with Python and FastAPI"
           value={values.text}
-          autoFocus={isEditing}
-          aria-describedby={errorMessage ? "requirement-error" : undefined}
+          autoFocus={Boolean(isEditing || draft)}
+          aria-describedby={errorMessage ? `${formId}-error` : undefined}
           aria-invalid={Boolean(errorMessage)}
           onChange={handleChange}
         />
@@ -141,9 +150,9 @@ export default function RequirementForm({
       </div>
       <div className="form-row">
         <div className="form-field">
-          <label htmlFor="requirement-kind">Type</label>
+          <label htmlFor={`${formId}-kind`}>Type</label>
           <select
-            id="requirement-kind"
+            id={`${formId}-kind`}
             name="kind"
             value={values.kind}
             onChange={handleChange}
@@ -154,9 +163,9 @@ export default function RequirementForm({
           </select>
         </div>
         <div className="form-field">
-          <label htmlFor="requirement-importance">Importance</label>
+          <label htmlFor={`${formId}-importance`}>Importance</label>
           <select
-            id="requirement-importance"
+            id={`${formId}-importance`}
             name="importance"
             value={values.importance}
             onChange={handleChange}
@@ -170,15 +179,16 @@ export default function RequirementForm({
       {isEditing && !isQualification && (
         <>
           <SkillPicker
+            id={`${formId}-skill`}
             skills={skills}
             selectedIds={skillIds}
             onChange={setSkillIds}
           />
           {skillIds.length > 1 && (
             <div className="form-field">
-              <label htmlFor="requirement-match">How many are needed?</label>
+              <label htmlFor={`${formId}-match`}>How many are needed?</label>
               <select
-                id="requirement-match"
+                id={`${formId}-match`}
                 value={skillMatch}
                 onChange={(event) => setSkillMatch(event.target.value)}
               >
@@ -191,7 +201,7 @@ export default function RequirementForm({
       )}
 
       {errorMessage && (
-        <p id="requirement-error" className="banner banner-error" role="alert">
+        <p id={`${formId}-error`} className="banner banner-error" role="alert">
           {errorMessage}
         </p>
       )}
@@ -199,7 +209,7 @@ export default function RequirementForm({
         <button type="submit" className="btn-primary" disabled={isSaving}>
           {isSaving ? "Saving..." : isEditing ? "Save Requirement" : "Add"}
         </button>
-        {isEditing && (
+        {onCancel && (
           <button
             type="button"
             className="btn-secondary"

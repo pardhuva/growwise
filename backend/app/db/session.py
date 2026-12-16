@@ -32,6 +32,11 @@ SessionLocal = sessionmaker(
 class Base(DeclarativeBase):
     pass
 
+def get_session_factory():
+    """Background work opens its own sessions with this, after the request ends."""
+    return SessionLocal
+
+
 def get_db():
     db = SessionLocal()
     try:

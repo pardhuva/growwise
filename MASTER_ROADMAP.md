@@ -66,7 +66,7 @@ All six product areas are in scope:
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
 - [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
 
-**Next task: measure a cloud model (7.1), then build the review screen (7.2).** Extraction stays off for students until an approach passes the bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
+**Next task: Phase 8, the preparation planner.** Suggested requirements (Phase 7) are built but stay off for students, because no approach has passed the quality bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. Build order
 
@@ -143,20 +143,22 @@ A small public version of what already works. AI features stay off.
 - [x] Pass full JSON schemas to providers and set the context size explicitly.
 - [x] Build a labelled job description dataset and a one-command benchmark. *23 made-up posts, written with AI help.*
 - [ ] **Project owner:** add real job posts and label them by hand.
-- [ ] Benchmark the local model against at least one cloud model. *Local is measured and just misses the bar. The cloud comparison is ready to run, and needs an API key from the project owner.* Choose using precision, recall, valid output, latency and cost.
+- [x] Compare rules, the local model and both together. *None passed. Together they were best: 78% precision and 81% correct kind, below the 80% and 90% needed.*
+- ~~Benchmark a cloud model.~~ *Dropped on 2026-12-16: the project owner decided to spend nothing on external models.*
 - [x] Set a minimum quality level, and add a regression check for prompt and model changes.
 
 **7.2 Extraction and review**
 
-- [ ] Add consent: explain what is sent and to whom, allow it to be withdrawn, and block external calls without it.
-- [ ] Run extraction in the background with its status stored in PostgreSQL, and recover runs interrupted by a restart.
-- [ ] Keep the original source text with each run, so later edits cannot invalidate its evidence.
-- [ ] Suggest atomic requirements, each with an exact quote that is checked against the source.
-- [ ] Treat job descriptions as untrusted input. Text inside one must not change what the system does.
-- [ ] Let students accept, edit or reject suggestions. Nothing counts until confirmed.
-- [ ] Limit extraction requests per student.
+- ~~Consent for external models.~~ *Not needed: job descriptions only ever go to the local model.*
+- [x] Run extraction in the background with its status stored in PostgreSQL, and recover runs interrupted by a restart.
+- [x] Keep the original source text with each run, so later edits cannot invalidate its evidence.
+- [x] Suggest requirements, each with its exact place in the source. *One line gives one suggestion, so a line naming several skills is not split.*
+- [ ] Treat job descriptions as untrusted input. Text inside one must not change what the system does. *It can never add text or save anything. But it can still appear as a wrong suggestion, which counts as a failure.*
+- [x] Let students accept, edit or reject suggestions. Nothing counts until confirmed.
+- [x] Limit extraction requests per student.
+- [ ] Switch it on for students. *Only after an approach passes the quality bar.*
 
-*Exit:* the chosen model meets the quality level, and a student can review suggested requirements. Manual entry still works when AI is unavailable or declined.
+*Exit:* the chosen model meets the quality level, and a student can review suggested requirements. Manual entry still works when AI is unavailable or declined. **Not met yet:** the review works, but the quality level was missed.
 
 ### Phase 8 — Personalized preparation planner
 
@@ -252,7 +254,7 @@ If time runs short, cut from the end. Phases 5–8 already form a complete produ
 | GitHub Actions CI | In use |
 | LLM access | Reuse the existing provider abstraction, fallback policy, output validation and repair retry. **No LiteLLM or LangChain** |
 | Local model | Ollama with Qwen 2.5 1.5B, as the baseline. It got details wrong in an early extraction test |
-| Cloud model | Allowed for quality-sensitive tasks only after a benchmark and student consent. The OpenAI-compatible provider exists but has not been tested with a real service |
+| Cloud model | **Not used.** The project owner decided on 2026-12-16 to spend nothing on external models. The OpenAI-compatible provider exists in code, but has never been used with a real service |
 | LangGraph | Interviews only at first (Phase 11), if pausing and branching justify it |
 | Vector search | **No pgvector**: it is not available on the current PostgreSQL 19 install. Compare embeddings in Python for a small collection |
 | Embedding model | Open; benchmark in Phase 10. FastEmbed is a candidate |

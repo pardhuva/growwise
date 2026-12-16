@@ -77,6 +77,8 @@ login_failures = AttemptLimiter(limit=10, window_seconds=FIFTEEN_MINUTES)
 # whole college can share one address.
 login_attempts = AttemptLimiter(limit=200, window_seconds=FIFTEEN_MINUTES)
 registrations = AttemptLimiter(limit=60, window_seconds=60 * 60)
+# Requirement searches by one student. Each can keep the local model busy.
+suggestion_runs = AttemptLimiter(limit=10, window_seconds=60 * 60)
 
 
 def client_address(request: Request) -> str:

@@ -94,6 +94,8 @@ async function fakeApi(config) {
       });
     case "get /skills":
       return reply(200, SKILLS);
+    case "get /opportunities/7/suggestions":
+      return reply(200, { is_enabled: false, run: null });
     case "get /opportunities/7/gap-report":
       return reply(200, { ...report, items });
     case "get /opportunities/7/assessments/preview":

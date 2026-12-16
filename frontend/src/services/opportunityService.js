@@ -42,6 +42,32 @@ export async function deleteRequirement(id, requirementId) {
   await api.delete(`${requirementsUrl(id)}/${requirementId}`);
 }
 
+function suggestionsUrl(id) {
+  return `/opportunities/${encodeURIComponent(id)}/suggestions`;
+}
+
+export async function getSuggestions(id) {
+  const response = await api.get(suggestionsUrl(id));
+  return response.data;
+}
+
+export async function startSuggestions(id) {
+  const response = await api.post(suggestionsUrl(id));
+  return response.data;
+}
+
+export async function acceptSuggestion(id, suggestionId, data) {
+  const response = await api.post(
+    `${suggestionsUrl(id)}/${suggestionId}/accept`,
+    data
+  );
+  return response.data;
+}
+
+export async function dismissSuggestion(id, suggestionId) {
+  await api.post(`${suggestionsUrl(id)}/${suggestionId}/dismiss`);
+}
+
 export async function getGapReport(id) {
   const response = await api.get(
     `/opportunities/${encodeURIComponent(id)}/gap-report`

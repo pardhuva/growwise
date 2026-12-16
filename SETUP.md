@@ -100,6 +100,8 @@ Then, in a second terminal:
 cd frontend; $env:E2E_BASE_URL = "http://localhost:8200"; $env:E2E_BROWSER = "msedge"; npm run test:e2e
 ```
 
+The test of suggested requirements is skipped while they are off. To include it, keep Ollama running and also set `$env:REQUIREMENT_SUGGESTIONS = "rules_and_ai"` before starting the server.
+
 ## Settings
 
 Backend settings are read from the environment or `backend/.env`.
@@ -114,6 +116,7 @@ Backend settings are read from the environment or `backend/.env`.
 | `SESSION_IDLE_MINUTES` | `480` | The website signs out after this long without use |
 | `SESSION_MAX_HOURS` | `168` | And after this long in any case |
 | `FRONTEND_DIST` | `../frontend/dist` | Folder with the built website, for `app.server` |
+| `REQUIREMENT_SUGGESTIONS` | `off` | `rules` or `rules_and_ai` tries out suggested requirements. Both are below the quality bar, so `production` refuses to start unless this is `off` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
 | `OLLAMA_MODEL` | `qwen2.5:1.5b` | |
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | |

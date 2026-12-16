@@ -105,3 +105,19 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 26. Extraction stays off until it passes a quality bar set in advance
 **Why:** the bar was fixed before seeing the test results, so it cannot be bent to fit them.
 **Cost:** a useful but imperfect feature waits.
+
+### 27. Only local models, and no spending on cloud models
+**Why:** the project owner decided so on 2026-12-16. It also means students' text stays on the server.
+**Cost:** quality is limited to what rules and a small local model can do, and it is unknown whether a larger model would pass.
+
+### 28. The review screen is built, but production refuses to switch it on
+**Why:** it can be tried and improved locally, while a setting changed by mistake cannot give students a feature that failed its quality bar.
+**Cost:** students still type requirements themselves.
+
+### 29. A suggestion is stored apart from a requirement
+**Why:** readiness reads only requirements, so an unconfirmed guess cannot affect it, even through a bug. It also keeps the quote after the student rewords it.
+**Cost:** two more tables.
+
+### 30. Background work without a queue
+**Why:** one process does one search per student at a time, with its status in PostgreSQL. A queue would add a service for no gain.
+**Cost:** a restart stops a search, and the student must start it again.

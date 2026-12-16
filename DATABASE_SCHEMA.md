@@ -7,6 +7,7 @@ PostgreSQL, managed only by Alembic migrations in `backend/alembic/versions`. `?
 ```text
 users 1--1 student_profiles
 users 1--* opportunities 1--* opportunity_requirements 1--* requirement_skills *--1 skills
+opportunities 1--* suggestion_runs 1--* requirement_suggestions *--0..1 opportunity_requirements
 users 1--* assessments 1--* assessment_questions 1--1 student_answers
 users 1--* learning_evidence 1--* learning_evidence_questions *--1 questions
 users 1--* student_skill_states *--1 skills
@@ -44,6 +45,8 @@ Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again
 | `opportunities` | user_id, title, company_name, job_description, application_deadline?, job_url?, created_at, updated_at | The job description keeps its original text |
 | `opportunity_requirements` | opportunity_id, kind, importance, text, skill_match, created_at, updated_at | Deleted with the job. `kind`: skill, responsibility, qualification. `importance`: required, preferred. `skill_match`: all, any |
 | `requirement_skills` | requirement_id, skill_id, origin | Deleted with the requirement. `origin`: alias (matched from the text) or student. No rows means "not covered" |
+| `suggestion_runs` | opportunity_id, status, method, version, source_text, unchecked_lines?, created_at, finished_at? | One search for requirements. `source_text` is a copy, so editing the job cannot move the quotes. `status`: running, completed, failed. `method`: rules, rules_and_ai. Deleted with the job |
+| `requirement_suggestions` | run_id, source_start, source_end, kind, importance, found_by, decision, decided_at?, requirement_id? | **Not a requirement.** The quote is `source_text[source_start:source_end]`. `found_by`: rule, ai. `decision`: pending, added, dismissed. `requirement_id` is what the student added |
 
 Status, coverage and readiness are **not stored**. They are worked out when read.
 
@@ -97,5 +100,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `ca0e7dd913cc` | Requirements, skill links, aliases |
 | `fb334a4b3b36` | Assessments for a job. Makes the track optional |
 | `54ee0b25b817` | Log of language model calls |
+| `be75d322dc9f` | Suggested requirements |
 
-The last three only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.
+The last four only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

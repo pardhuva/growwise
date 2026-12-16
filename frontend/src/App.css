@@ -497,6 +497,40 @@ h2 {
   min-width: 0;
 }
 
+.suggestion-review {
+  padding: 1rem;
+  margin: 1rem 0;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+}
+
+.suggestion-review h3 {
+  margin-top: 0;
+}
+
+.suggestion-item {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.suggestion-item blockquote {
+  margin: 0 0 0.5rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid #94a3b8;
+}
+
+/* Positioned, so the quote's place is measured from the top of this box. */
+.source-text {
+  position: relative;
+  max-height: 14rem;
+  margin: 0.75rem 0;
+}
+
+.source-text mark {
+  background-color: #fde68a;
+  color: inherit;
+}
+
 .requirement-form {
   padding: 1rem;
   margin: 1rem 0;

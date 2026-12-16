@@ -109,7 +109,7 @@ def _apply(
     requirement.skill_links = links
 
 
-def _normalize(text: str) -> str:
+def normalize_text(text: str) -> str:
     return " ".join(text.lower().split())
 
 
@@ -120,19 +120,10 @@ def _reject_duplicate(
 ) -> None:
     """A repeated requirement would count twice towards readiness."""
     if any(
-        item.id != ignore_id and _normalize(item.text) == _normalize(text)
+        item.id != ignore_id and normalize_text(item.text) == normalize_text(text)
         for item in existing
     ):
         raise DuplicateRequirementError("This opportunity already has that requirement.")
-
-
-def _save(db: Session, requirement: OpportunityRequirement) -> dict:
-    """Commit, returning the saved values as they were under the lock."""
-    db.add(requirement)
-    db.flush()
-    saved = _serialize(requirement)
-    db.commit()
-    return saved
 
 
 def _find(
@@ -151,13 +142,13 @@ def list_requirements(db: Session, user_id: int, opportunity_id: int) -> list[di
     return [_serialize(item) for item in _load_requirements(db, opportunity_id)]
 
 
-def add_requirement(
+def create_requirement(
     db: Session,
     user_id: int,
     opportunity_id: int,
     data: RequirementWrite,
 ) -> dict:
-    """Add a requirement to the student's own opportunity."""
+    """Check and write a new requirement. The caller commits."""
     # Locking the opportunity makes the limit and duplicate checks reliable.
     get_opportunity_for_user(db, user_id, opportunity_id, for_update=True)
     existing = _load_requirements(db, opportunity_id)
@@ -169,7 +160,21 @@ def add_requirement(
 
     requirement = OpportunityRequirement(opportunity_id=opportunity_id)
     _apply(db, requirement, data)
-    return _save(db, requirement)
+    db.add(requirement)
+    db.flush()
+    return _serialize(requirement)
+
+
+def add_requirement(
+    db: Session,
+    user_id: int,
+    opportunity_id: int,
+    data: RequirementWrite,
+) -> dict:
+    """Add a requirement to the student's own opportunity."""
+    saved = create_requirement(db, user_id, opportunity_id, data)
+    db.commit()
+    return saved
 
 
 def update_requirement(
@@ -186,7 +191,11 @@ def update_requirement(
     _reject_duplicate(existing, data.text, ignore_id=requirement_id)
 
     _apply(db, requirement, data)
-    return _save(db, requirement)
+    db.flush()
+    # Read before the commit, which releases the lock.
+    saved = _serialize(requirement)
+    db.commit()
+    return saved
 
 
 def delete_requirement(

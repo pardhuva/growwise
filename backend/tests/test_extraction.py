@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core import config
+from app.core.config import AppSettings
 from app.models.llm_call import LLMCall
 from app.services import llm_call_log
 from app.services.extraction import (
@@ -302,11 +304,20 @@ def test_saved_results_are_current():
     assert "| rules |" in compare()
 
 
-def test_extraction_is_not_offered_to_students():
-    """Remove this only when an approach has passed the quality bar."""
-    from app.main import app
+def test_extraction_stays_off_until_an_approach_passes(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Change this only when a saved result meets the quality bar."""
+    assert AppSettings.model_fields["REQUIREMENT_SUGGESTIONS"].default == "off"
+    saved = [json.loads(path.read_text("utf-8")) for path in RESULTS.glob("*-test.json")]
+    assert not [item["approach"] for item in saved if item["meets_quality_bar"]]
 
-    assert not [path for path in app.openapi()["paths"] if "extract" in path]
+    monkeypatch.setenv("JWT_SECRET_KEY", "x" * 40)
+    monkeypatch.setattr(config.app_settings, "APP_ENV", "production")
+    for method in ("rules", "rules_and_ai"):
+        monkeypatch.setattr(config.app_settings, "REQUIREMENT_SUGGESTIONS", method)
+        with pytest.raises(RuntimeError, match="must be off in production"):
+            config.check_production_settings()
 
 
 # --- Call log --------------------------------------------------------------

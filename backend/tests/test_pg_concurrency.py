@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 
+from app.core.config import app_settings
 from app.db.session import SessionLocal, engine
 from app.models.assessment import Assessment, SkillAssessmentResult, StudentAnswer
 from app.models.catalog import CareerField, Skill, TechnologyPath
@@ -15,6 +16,7 @@ from app.models.intelligence import (
 )
 from app.models.opportunity import Opportunity
 from app.models.requirement import OpportunityRequirement
+from app.models.suggestion import RequirementSuggestion, SuggestionRun
 from app.models.user import User
 from app.schemas.assessment import (
     AnswerSubmissionItem,
@@ -38,6 +40,13 @@ from app.services.opportunity_service import (
 from app.services.requirement_service import (
     DuplicateRequirementError,
     add_requirement,
+)
+from app.services.suggestion_service import (
+    SuggestionAlreadyAddedError,
+    SuggestionRunInProgressError,
+    accept_suggestion,
+    perform_run,
+    start_run,
 )
 from app.services.targeted_assessment_service import create_targeted_assessment
 
@@ -425,6 +434,102 @@ def test_postgresql_simultaneous_changes_to_one_job_stay_consistent():
             setup_db.delete(assessment)
         for opportunity in setup_db.query(Opportunity).filter_by(user_id=user_id):
             setup_db.delete(opportunity)
+        setup_db.flush()
+        setup_db.query(User).filter_by(id=user_id).delete()
+        setup_db.commit()
+        setup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_simultaneous_suggestion_requests_stay_consistent(monkeypatch):
+    """One search at a time, one requirement per suggestion, and no deadlocks."""
+    monkeypatch.setattr(app_settings, "REQUIREMENT_SUGGESTIONS", "rules")
+    setup_db = SessionLocal()
+    user = User(
+        name="PG Suggestions User",
+        email=f"pg_suggest_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    setup_db.add(user)
+    setup_db.commit()
+    user_id = user.id
+    data = OpportunityWrite(
+        title="Engineer",
+        company_name="Acme",
+        job_description="Requirements:\n- Java",
+    )
+
+    def race(*actions) -> list[str]:
+        barrier = threading.Barrier(len(actions))
+
+        def attempt(action) -> str:
+            with SessionLocal() as db:
+                barrier.wait()
+                try:
+                    action(db)
+                    return "ok"
+                except (SuggestionRunInProgressError, SuggestionAlreadyAddedError):
+                    return "refused"
+                except OpportunityNotFoundError:
+                    return "missing"
+
+        with ThreadPoolExecutor(max_workers=len(actions)) as pool:
+            futures = [pool.submit(attempt, action) for action in actions]
+            return [future.result(timeout=20) for future in futures]
+
+    try:
+        for _ in range(15):
+            jobs = [create_opportunity_for_user(setup_db, user_id, data).id for _ in "ab"]
+            runs = []
+
+            def start(job):
+                def action(db):
+                    runs.append(start_run(db, user_id, job, lambda _key: None)["id"])
+
+                return action
+
+            # Two jobs, so only the lock on the student can prevent this.
+            assert sorted(race(*map(start, jobs))) == ["ok", "refused"]
+            setup_db.rollback()
+            job = setup_db.get(SuggestionRun, runs[0]).opportunity_id
+            setup_db.rollback()
+            perform_run(runs[0], SessionLocal, llm=None)
+            (suggestion,) = setup_db.query(RequirementSuggestion).filter_by(
+                run_id=runs[0]
+            )
+            suggestion_id = suggestion.id
+            setup_db.rollback()
+
+            def accept(db, job=job, suggestion_id=suggestion_id):
+                accept_suggestion(
+                    db, user_id, job, suggestion_id, RequirementWrite(text="Java")
+                )
+
+            def assess(db, job=job):
+                create_targeted_assessment(db, user_id, job, force_new=True)
+
+            def delete(db, job=job):
+                delete_opportunity_for_user(db, user_id, job)
+
+            assert sorted(race(accept, accept)) == ["ok", "refused"]
+            assert race(start(job), assess) == ["ok", "ok"]
+            # The job is deleted while its search is finishing.
+            assert race(delete, lambda _db, r=runs[-1]: perform_run(r, SessionLocal, None)) == [
+                "ok",
+                "ok",
+            ]
+            setup_db.rollback()
+            assert setup_db.query(SuggestionRun).filter_by(opportunity_id=job).count() == 0
+            setup_db.rollback()
+    finally:
+        setup_db.rollback()
+        for job_id in [
+            row.id for row in setup_db.query(Opportunity.id).filter_by(user_id=user_id)
+        ]:
+            delete_opportunity_for_user(setup_db, user_id, job_id)
+        for assessment in setup_db.query(Assessment).filter_by(user_id=user_id):
+            setup_db.delete(assessment)
         setup_db.flush()
         setup_db.query(User).filter_by(id=user_id).delete()
         setup_db.commit()

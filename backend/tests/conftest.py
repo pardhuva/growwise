@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401 - ensure all ORM models are registered on Base.metadata
 from app.core import rate_limit
-from app.db.session import Base, get_db
+from app.db.session import Base, get_db, get_session_factory
 from app.main import app
 
 
@@ -49,6 +49,7 @@ def fresh_rate_limits() -> None:
         rate_limit.login_attempts,
         rate_limit.login_failures,
         rate_limit.registrations,
+        rate_limit.suggestion_runs,
     ):
         limiter.clear()
 
@@ -68,6 +69,10 @@ def client(
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    # Background work opens its own session on the same test database.
+    app.dependency_overrides[get_session_factory] = lambda: sessionmaker(
+        bind=db_session.get_bind(), autoflush=False
+    )
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

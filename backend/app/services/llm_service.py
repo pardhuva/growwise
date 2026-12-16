@@ -495,23 +495,35 @@ def _get_shared_openai_provider() -> OpenAICompatibleProvider:
 
 def build_llm_service(ollama_client: OllamaClient | None = None) -> LLMService:
     """Build an `LLMService` sharing the app-wide limiter and pooled HTTP clients."""
-    limiter = _get_shared_local_limiter()
-    ollama_provider = OllamaProvider(client=ollama_client or get_ollama_client())
     if llm_settings.LLM_PROVIDER == "openai_compatible":
         return LLMService(
             settings=llm_settings,
             primary_provider=_get_shared_openai_provider(),
             fallback_provider=(
-                ollama_provider if llm_settings.LLM_ALLOW_FALLBACK_TO_OLLAMA else None
+                OllamaProvider(client=ollama_client or get_ollama_client())
+                if llm_settings.LLM_ALLOW_FALLBACK_TO_OLLAMA
+                else None
             ),
-            local_limiter=limiter,
+            local_limiter=_get_shared_local_limiter(),
             on_call=save_llm_call,
         )
+    return _local_llm_service(ollama_client or get_ollama_client())
+
+
+def build_local_llm_service() -> LLMService:
+    """Build a service that uses Ollama only, whatever LLM_PROVIDER says.
+
+    For private text, such as job descriptions, that must not leave this machine.
+    """
+    return _local_llm_service(get_ollama_client())
+
+
+def _local_llm_service(ollama_client: OllamaClient) -> LLMService:
     return LLMService(
         settings=llm_settings,
-        primary_provider=ollama_provider,
+        primary_provider=OllamaProvider(client=ollama_client),
         fallback_provider=None,
-        local_limiter=limiter,
+        local_limiter=_get_shared_local_limiter(),
         on_call=save_llm_call,
     )
 

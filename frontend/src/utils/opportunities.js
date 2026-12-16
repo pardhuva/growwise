@@ -27,3 +27,9 @@ export function describeDeadline(deadline, now = new Date()) {
   if (days === 1) return { label: "Due tomorrow", isPast: false };
   return { label: `${days} days left`, isPast: false };
 }
+
+export const KIND_LABELS = {
+  skill: "Skill",
+  responsibility: "Responsibility",
+  qualification: "Qualification",
+};

@@ -8,8 +8,10 @@ import {
   updateRequirement,
 } from "../services/opportunityService";
 import { getApiErrorMessage } from "../utils/errorMessages";
+import { KIND_LABELS } from "../utils/opportunities";
 import { formatBand } from "../utils/proficiency";
 import RequirementForm from "./RequirementForm";
+import SuggestionReview from "./SuggestionReview";
 import TargetedAssessment from "./TargetedAssessment";
 
 const STATUS_LABELS = {
@@ -17,12 +19,6 @@ const STATUS_LABELS = {
   gap: "Gap",
   unverified: "Not verified yet",
   unmapped: "Not covered by Growwise",
-};
-
-const KIND_LABELS = {
-  skill: "Skill",
-  responsibility: "Responsibility",
-  qualification: "Qualification",
 };
 
 // Short enough for four table columns on a phone.
@@ -278,6 +274,7 @@ export default function OpportunityReadiness({ opportunityId }) {
             )}
           </ul>
         )}
+        <SuggestionReview opportunityId={opportunityId} onAdded={refresh} />
         {editingId === null && (
           <RequirementForm skills={skills} onSave={handleAdd} />
         )}

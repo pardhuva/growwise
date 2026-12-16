@@ -36,7 +36,8 @@ Two service files are pure functions with no database: `scoring.py` (proficiency
 | `intelligence_service` | Evidence ledger, skill states, history, revision advice |
 | `opportunity_service` | Save, list, edit and delete jobs |
 | `requirement_service` | A job's requirements, their skill links and the gap report |
-| `extraction` | Suggest requirements from a job description. Not connected to the website yet |
+| `extraction` | Find likely requirements in a job description, with rules and the local model |
+| `suggestion_service` | Run a search in the background, and record what the student accepts or dismisses. Off by default |
 | `skill_matching` | Find skill names and aliases in text. No AI |
 | `llm_service`, `llm_provider`, `ollama_client` | See [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) |
 
@@ -100,6 +101,20 @@ Then, with required items weighing 2 and preferred items 1:
 
 Degrees and years of experience are kept as qualifications. They are shown, but not counted, because Growwise cannot test them.
 
+## Suggested requirements
+
+```text
+student asks -> a run is saved with a copy of the text -> background work
+             -> suggestions, each pointing to its place in that copy
+             -> the student adds, edits or dismisses each one
+             -> only then is an opportunity requirement created
+```
+
+- **Off by default, and impossible in production** until an approach passes the quality bar.
+- **Nothing is automatic.** A search starts only when asked, and there is no "add all" button.
+- **Only the local model is used**, whatever `LLM_PROVIDER` says. If it is down, the rules' suggestions are kept and the student is told how many lines were not checked.
+- **A restart** marks unfinished searches as failed, so the student can try again.
+
 ## Targeted assessments
 
 1. Take the skills linked to the job's requirements.
@@ -131,6 +146,8 @@ Repeated questions are never used here, because they could not change any result
 |---|---|
 | Creating or submitting an assessment | Locks the student's row first |
 | Changing a job or its requirements | Locks the job's row |
+| Starting two searches | Locks the student's row, so only one can run |
+| Accepting a suggestion twice | Locks the job's row, so only one requirement is created |
 | Two unfinished assessments for one track or job | Partial unique index |
 | A question counted twice | Partial unique index |
 
