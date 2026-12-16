@@ -60,26 +60,15 @@ KEY_POINTS = [
     "Old entries are deleted each night",
     "Readers never wait for writers",
 ]
-SPARE_FACT = "Huge lists need Beta instead"
-
-
-def _question(text="How does Alpha keep the newest value?", angle=0, facts=None) -> dict:
-    """What the model writes: a question, and a fact for each part of the answer."""
-    parts = interview.ANGLES[angle][1]
-    return {
-        "question": text,
-        **dict(zip(parts, facts or [*KEY_POINTS, SPARE_FACT], strict=True)),
-    }
-
-
-QUESTION = _question()
+QUESTION = {
+    "question": "How does Alpha keep the newest value?",
+    "key_points": KEY_POINTS,
+}
 CORRECT, WRONG = {"verdict": "correct"}, {"verdict": "wrong"}
 SAME, DIFFERENT = {"relation": "same_fact"}, {"relation": "different_facts"}
-# A question, and the check of each of its four facts.
-QUESTION_REPLIES = (QUESTION, *[CORRECT] * 4)
 ON_TOPIC, OFF_TOPIC = {"kind": "about_skill"}, {"kind": "something_else"}
 CLAIM = {"claim": "Alpha keeps new values in front."}
-ALL_REPLIES = (NOTES, ACTIVITIES, LESSON, *QUESTION_REPLIES)
+ALL_REPLIES = (NOTES, ACTIVITIES, LESSON, QUESTION)
 
 
 @pytest.fixture()
@@ -215,7 +204,7 @@ def test_one_failing_agent_does_not_hide_facts_or_stop_others(
     client, model, job, failure, code
 ):
     attempts = {"timeout": 1, "busy": 6, "invalid_output": 2}[code]
-    model(*[failure] * attempts, ACTIVITIES, LESSON, *QUESTION_REPLIES)
+    model(*[failure] * attempts, ACTIVITIES, LESSON, QUESTION)
     headers, url = job
     run = _run(client, headers, url)
     assert run["status"] == "partial"
@@ -520,19 +509,16 @@ def test_a_failed_check_can_be_repeated(client, model, job):
 
 
 def test_the_next_question_must_be_different(client, model, job, catalog):
-    repeated = _question(angle=1)
-    other = _question("When would you avoid Alpha in a project?", angle=1)
-    provider = model(*ALL_REPLIES, repeated, other, *[CORRECT] * 4)
+    other = {**QUESTION, "question": "When would you avoid Alpha in a project?"}
+    provider = model(*ALL_REPLIES, QUESTION, other)
     headers, url = job
     _run(client, headers, url)
     step = _step(
         client, headers, url, "interview/questions", skill_id=catalog["alpha"]
     )
     assert step["output"]["question"] == other["question"]
-    # Tried again with the whole task, and the reason why it was refused.
-    first, second = provider.prompts[-6:-4]
-    assert second.startswith(first)
-    assert "different from the earlier questions" in second.removeprefix(first)
+    # One repair, with the reason why the repeated question was refused.
+    assert "different from the earlier questions" in provider.prompts[-1]
 
 
 def _interview_request(asked=()) -> InterviewRequest:
@@ -544,72 +530,38 @@ def _interview_request(asked=()) -> InterviewRequest:
 
 
 DOCKER = "What is a Docker image?"
-IMAGE_FACTS = [
-    "A template for new containers",
-    "Docker unpacks its layers",
-    "Teams share one setup",
-    "Databases lose their data without volumes",
-]
+IMAGE_QUESTION = {
+    "question": DOCKER,
+    "key_points": [
+        "A template for new containers",
+        "Docker unpacks its layers",
+        "Teams share one setup",
+    ],
+}
+REPEATED = {**IMAGE_QUESTION, "key_points": ["An image is a template"] * 3}
 
 
-def test_repeated_facts_do_not_become_key_points():
-    facts = [IMAGE_FACTS[0], "New containers come from this template", *IMAGE_FACTS[2:]]
-    agent_model, _ = _agent_model(_question(DOCKER, facts=facts), *[CORRECT] * 4)
+def test_a_question_takes_one_call_and_its_facts_are_not_judged():
+    agent_model, provider = _agent_model(IMAGE_QUESTION)
     written = interview.ask(_interview_request(), agent_model)
-    assert written.key_points == [facts[0], facts[2], facts[3]]
+    assert written.question == DOCKER
+    assert written.key_points == IMAGE_QUESTION["key_points"]
+    assert len(provider.prompts) == 1
 
 
-def test_wrong_facts_do_not_become_key_points():
-    agent_model, _ = _agent_model(
-        _question(DOCKER, facts=IMAGE_FACTS), CORRECT, WRONG, CORRECT, CORRECT
-    )
+def test_repeated_key_points_are_repaired_once():
+    agent_model, provider = _agent_model(REPEATED, IMAGE_QUESTION)
     written = interview.ask(_interview_request(), agent_model)
-    assert written.key_points == [IMAGE_FACTS[0], *IMAGE_FACTS[2:]]
+    assert written.key_points == IMAGE_QUESTION["key_points"]
+    assert "the key points must all be different" in provider.prompts[1]
 
 
-def test_a_mistake_is_not_checked_as_if_it_were_true():
-    asked = ["Where do you live?", "Why this job?"]
-    question = _question("What goes wrong with images?", angle=2, facts=IMAGE_FACTS)
-    agent_model, provider = _agent_model(question, *[CORRECT] * 3)
-    interview.ask(_interview_request(asked), agent_model)
-    assert not any(f"Statement: {IMAGE_FACTS[0]}" in text for text in provider.prompts)
-
-
-def test_a_question_is_tried_again_with_its_context_and_the_reason():
-    same = ["An image is a template"] * 4
-    agent_model, provider = _agent_model(
-        _question(DOCKER, facts=same), *[CORRECT] * 4,
-        _question(DOCKER, facts=IMAGE_FACTS), *[CORRECT] * 4,
-    )
-    written = interview.ask(_interview_request(), agent_model)
-    assert written.key_points == IMAGE_FACTS[:3]
-    first, second = provider.prompts[0], provider.prompts[5]
-    assert second.startswith(first)
-    assert "repeated each other" in second
-    # A small model copies a refused answer when it sees it.
-    assert same[0] not in second
-
-
-def test_no_question_is_made_up_when_every_try_fails():
-    same = ["An image is a template"] * 4
-    bad = [(_question(DOCKER, angle=angle, facts=same), *[CORRECT] * 4)
-           for angle in (0, 0, 1, 1)]
-    agent_model, provider = _agent_model(*[reply for group in bad for reply in group])
+def test_no_question_is_made_up_when_the_repair_fails():
+    agent_model, provider = _agent_model(REPEATED, REPEATED, IMAGE_QUESTION)
     with pytest.raises(AgentError) as error:
         interview.ask(_interview_request(), agent_model)
     assert (error.value.code, error.value.partial) == ("invalid_output", None)
-    # Two tries with each of two angles, and then no more.
-    assert len(provider.prompts) == 20
-    assert provider.replies == []
-
-
-def test_questions_about_something_else_are_refused():
-    other = _question("Who painted the Mona Lisa?", facts=IMAGE_FACTS)
-    agent_model, provider = _agent_model(
-        other, _question(DOCKER, facts=IMAGE_FACTS), *[CORRECT] * 4
-    )
-    assert interview.ask(_interview_request(), agent_model).question == DOCKER
-    assert "must be about Images in Docker" in provider.prompts[1]
+    assert len(provider.prompts) == 2
 
 
 def test_the_model_only_compares_points_that_are_neither_clear_case():
@@ -721,6 +673,15 @@ def test_calls_and_time_are_bounded():
     with pytest.raises(AgentError) as error:
         ask(late)
     assert error.value.code == "timeout"
+
+
+def test_other_agents_try_again_with_the_task_and_the_reason():
+    reply = {"explanation": "An image is a template for containers."}
+    agent_model, provider = _agent_model({"explanation": ""}, reply)
+    learning.run(_lesson_request(None), agent_model)
+    first, second = provider.prompts
+    assert second.startswith(first)
+    assert "Your earlier answer was refused" in second.removeprefix(first)
 
 
 def test_only_one_thing_runs_at_a_time(client, db_session, model, job, catalog):

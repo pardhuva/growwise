@@ -92,11 +92,12 @@ class AgentModel:
         max_tokens: int,
         temperature: float = 0.2,
         attempts: int = ATTEMPTS,
-        find_problem: Callable[[T], str | None] = lambda _answer: None,
+        repair: bool = False,
     ) -> T:
         """Return an answer that passed every check, or raise `AgentError`.
 
-        `find_problem` checks what the schema cannot, and says what is wrong.
+        With `repair`, `LLMService` repairs each invalid answer once by itself. It
+        sees only that answer and the schema, not the task.
         """
         feedback = ""
         for attempt in range(1, attempts + 1):
@@ -109,17 +110,15 @@ class AgentModel:
                     system_prompt=f"{instructions}\n{DATA_WARNING}",
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    repair=False,
+                    repair=repair,
                     is_repair=attempt > 1,
                 )
-                problem = find_problem(result.data)
-                if problem is None:
-                    self.model_name = result.model
-                    return result.data
+                self.model_name = result.model
+                return result.data
             except LLMInvalidOutputError as exc:
-                problem = exc.reason
+                reason = exc.reason
             feedback = (
-                f"\n\nYour earlier answer was refused. Reason: {problem}\n"
+                f"\n\nYour earlier answer was refused. Reason: {reason}\n"
                 "Write a new answer without this problem."
             )
         raise AgentError("invalid_output")

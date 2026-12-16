@@ -63,11 +63,11 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 | Opportunity Intelligence | Met, gap, unverified, unmapped | A summary, and why each skill matters |
 | Planning | Tasks, order, minutes, dates | Activities and advice for the first two skills |
 | Learning | Which Growwise notes are shown, and whether an answer is close enough to one to say so | Whether a question is about the skill, then the answer |
-| Interview | The rubric points, and which key points repeat each other in the clear cases | The question, its key points, whether each is correct, and whether an answer says it |
+| Interview | The rubric points, and that no key point repeats another almost word for word | The question, its key points, and whether an answer says each one |
 
 - **Limits:** two tries per task, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
-- **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it.
-- **Interview questions:** the model writes a question and four facts. Facts that fail a check or repeat another are dropped, and three must remain. After two tries with each of two angles, the student is told that it failed.
+- **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it. Interview questions are the exception, see the next point.
+- **Interview questions:** one call writes the question and three key points. Invalid output is repaired once, from that output and the schema alone. If that fails too, the student is told so. Nobody checks whether the key points are true.
 - **Tutor:** a question about something else is refused, and later answers do not see it. Every answer says whether it comes from a Growwise note or from the model's general knowledge.
 - **Interrupted work:** a run ends after its last step, at the next start of the server, or after 15 minutes without progress. A run that has ended never changes.
 - **Failure:** the step says why it failed. Facts stay visible, and nothing is made up in place of the model's text.
@@ -78,7 +78,7 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 
 `python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository.
 
-`python -m evaluation.agent_benchmark test`, prompts `interview-5` and `learning-3`, the same model and day, judged blindly by an AI model. Old is commit `e39ce34`. The cases, grades and report are not in this repository.
+`python -m evaluation.agent_benchmark test`, prompts `interview-5` and `learning-3`, the same model and day, judged blindly by an AI model. Old is commit `e39ce34`, new is `4f74fcf`. The cases, grades and report are not in this repository.
 
 | | Old | New |
 |---|---|---|
@@ -91,11 +91,11 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 | Tutor: correct answers | 15 of 32 | 17 of 32 |
 | Tutor: corrected a wrong belief | 5 of 8 | 4 of 8 |
 
-**The interview questions did not get better**, and they take four times as long. The summary, the plan advice and the interview feedback text have not been measured.
+**In use now: the old interview questions and the new tutor.** The new interview questions were worse and took four times as long, so they were taken back. Their check for repeated key points found 13 of 16 pairs, and the old rule none. It is not used either, because the repair tends to repeat the same text, so most of what it finds would probably become a failed question. `interview.is_same_point` stays only for the benchmark, which now measures the old questions. The summary, the plan advice and the interview feedback text have not been measured.
 
 Known problems:
 
-- **Most interview questions have a wrong key point.** The model checks its own facts, and misses many mistakes. Cases that start with a common mistake are the worst: none of 16 tries was usable.
+- **Only about a quarter of the interview questions are good.** Of 47, 21 had a wrong key point, 8 repeated one, and 10 had one that did not answer the question. Questions about a common mistake are the worst: 1 of 16 tries was usable.
 - **The tutor is wrong about half of the time**, more often without a note. It can agree with a wrong belief.
 - **The tutor sometimes refuses a real question.** It happened once in the 32 above, and once in a check of the app.
 

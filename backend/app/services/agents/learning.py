@@ -22,13 +22,13 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.services.agents.contracts import LearningRequest, LearningTurn, Lesson, Source
-from app.services.agents.interview import is_correct
 from app.services.agents.model import ATTEMPTS, AgentError, AgentModel, Prose
 from app.services.agents.words import key_words, shared_words
 
 VERSION = "learning-3"
 TOPIC_VERSION = "learning-topic-1"
 CLAIM_VERSION = "learning-claim-1"
+FACT_VERSION = "learning-fact-1"
 # The topic, the claim and its check, and the explanation.
 CALLS = 4 * ATTEMPTS
 
@@ -82,6 +82,9 @@ CLAIM_INSTRUCTIONS = (
     "Question: Why are unit tests slow? -> Unit tests are slow.\n"
     "Question: What is a stack? -> A stack exists."
 )
+FACT_INSTRUCTIONS = (
+    "You check statements for a computer science textbook. Reply correct or wrong."
+)
 INSTRUCTIONS = (
     "You are a patient tutor for students who prepare for backend jobs. You explain "
     "in short, simple English. If you are not sure about a detail, say so, and never "
@@ -100,6 +103,10 @@ class _Topic(BaseModel):
 
 class _Claim(BaseModel):
     claim: Prose
+
+
+class _FactCheck(BaseModel):
+    verdict: Literal["correct", "wrong"]
 
 
 class _Explanation(BaseModel):
@@ -170,7 +177,22 @@ def _find_doubtful_claim(request: LearningRequest, model: AgentModel) -> str | N
         max_tokens=60,
         temperature=0,
     ).claim
-    return None if is_correct(request.skill.name, claim, model) else claim
+    return None if _is_correct(request.skill.name, claim, model) else claim
+
+
+def _is_correct(subject: str, fact: str, model: AgentModel) -> bool:
+    """Ask the model to check one fact. It misses some mistakes."""
+    checked = model.ask(
+        task="learning_fact",
+        version=FACT_VERSION,
+        instructions=FACT_INSTRUCTIONS,
+        prompt=f"Subject: {subject}. Statement: {fact}",
+        answer=_FactCheck,
+        max_tokens=20,
+        temperature=0,
+        attempts=1,
+    )
+    return checked.verdict == "correct"
 
 
 def _find_note(request: LearningRequest) -> Source | None:
