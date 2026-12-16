@@ -1,0 +1,467 @@
+{
+ "1": {
+  "fingerprint": "947006d507138942",
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc9110.html"
+ },
+ "2": {
+  "fingerprint": "3631fc86a898abbc",
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc9110.html"
+ },
+ "3": {
+  "fingerprint": "e745b653863119a1",
+  "kind": "source",
+  "where": "https://docs.stripe.com/api/idempotent_requests"
+ },
+ "4": {
+  "fingerprint": "512ac1516b159ee4",
+  "kind": "ran",
+  "where": null
+ },
+ "5": {
+  "fingerprint": "4d1a1b58dec82f09",
+  "kind": "ran",
+  "where": null
+ },
+ "6": {
+  "fingerprint": "3baa4bb20aaad7eb",
+  "kind": "ran",
+  "where": null
+ },
+ "7": {
+  "fingerprint": "4e050ea8be38725f",
+  "kind": "source",
+  "where": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
+ },
+ "8": {
+  "fingerprint": "ccb07312ead2b453",
+  "kind": "source",
+  "where": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+ },
+ "9": {
+  "fingerprint": "117ad5de9f4f8cef",
+  "kind": "none",
+  "where": null
+ },
+ "10": {
+  "fingerprint": "65db2a46cf50a3cd",
+  "kind": "ran",
+  "where": null
+ },
+ "11": {
+  "fingerprint": "71dba7e4d70e6448",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"
+ },
+ "12": {
+  "fingerprint": "811475ea1c3c6c92",
+  "kind": "none",
+  "where": null
+ },
+ "13": {
+  "fingerprint": "fee60ee522d1d1ce",
+  "kind": "source",
+  "where": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+ },
+ "14": {
+  "fingerprint": "13ca01ea902b8898",
+  "kind": "source",
+  "where": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+ },
+ "15": {
+  "fingerprint": "d58147c4d6e2e98b",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker"
+ },
+ "16": {
+  "fingerprint": "c0c1435daae625a1",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/best-practices/auto-scaling"
+ },
+ "17": {
+  "fingerprint": "73c2704322513d5d",
+  "kind": "source",
+  "where": "https://www.postgresql.org/docs/current/runtime-config-connection.html"
+ },
+ "18": {
+  "fingerprint": "36f906f7c93ed068",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding"
+ },
+ "19": {
+  "fingerprint": "3d5e597a8b5913f9",
+  "kind": "ran",
+  "where": null
+ },
+ "20": {
+  "fingerprint": "f41ed19dc1c9b8ad",
+  "kind": "ran",
+  "where": null
+ },
+ "21": {
+  "fingerprint": "c784dbc138fd34db",
+  "kind": "ran",
+  "where": null
+ },
+ "22": {
+  "fingerprint": "536703dbec52246b",
+  "kind": "ran",
+  "where": null
+ },
+ "23": {
+  "fingerprint": "63ec29d1db3b922f",
+  "kind": "ran",
+  "where": null
+ },
+ "24": {
+  "fingerprint": "e7eb713cc9bd50d2",
+  "kind": "ran",
+  "where": null
+ },
+ "25": {
+  "fingerprint": "fbe75f10d79ac2d8",
+  "kind": "ran",
+  "where": null
+ },
+ "26": {
+  "fingerprint": "d60b423b48825e63",
+  "kind": "ran",
+  "where": null
+ },
+ "27": {
+  "fingerprint": "884c6d70204d1b5a",
+  "kind": "ran",
+  "where": null
+ },
+ "28": {
+  "fingerprint": "5564f57e18edb983",
+  "kind": "ran",
+  "where": null
+ },
+ "29": {
+  "fingerprint": "832b59e1c0e5a399",
+  "kind": "ran",
+  "where": null
+ },
+ "30": {
+  "fingerprint": "03bd54b11865958d",
+  "kind": "ran",
+  "where": null
+ },
+ "31": {
+  "fingerprint": "4c5081ea930e97cb",
+  "kind": "ran",
+  "where": null
+ },
+ "32": {
+  "fingerprint": "d881c9c59d65c563",
+  "kind": "ran",
+  "where": null
+ },
+ "33": {
+  "fingerprint": "065c0ece0c92ac8a",
+  "kind": "ran",
+  "where": null
+ },
+ "34": {
+  "fingerprint": "7fdbb06b65bc8705",
+  "kind": "ran",
+  "where": null
+ },
+ "35": {
+  "fingerprint": "a3769b1f279544bd",
+  "kind": "ran",
+  "where": null
+ },
+ "36": {
+  "fingerprint": "9c6e4d5a1422f6dd",
+  "kind": "source",
+  "where": "https://docs.python.org/3/library/asyncio-task.html"
+ },
+ "37": {
+  "fingerprint": "926fe85547461688",
+  "kind": "ran",
+  "where": null
+ },
+ "38": {
+  "fingerprint": "d086eaffc2d1998f",
+  "kind": "ran",
+  "where": null
+ },
+ "39": {
+  "fingerprint": "01bf9d1518277818",
+  "kind": "ran",
+  "where": null
+ },
+ "40": {
+  "fingerprint": "c4aef53eaa04e20d",
+  "kind": "ran",
+  "where": null
+ },
+ "41": {
+  "fingerprint": "da63a7022614befc",
+  "kind": "ran",
+  "where": null
+ },
+ "42": {
+  "fingerprint": "5af1dc1e9e8350c2",
+  "kind": "source",
+  "where": "https://docs.djangoproject.com/en/5.2/howto/writing-migrations/"
+ },
+ "43": {
+  "fingerprint": "075cca158e944955",
+  "kind": "ran",
+  "where": null
+ },
+ "44": {
+  "fingerprint": "a71ce021c74003bf",
+  "kind": "ran",
+  "where": null
+ },
+ "45": {
+  "fingerprint": "82ee1f2dbcdde7a2",
+  "kind": "ran",
+  "where": null
+ },
+ "46": {
+  "fingerprint": "5ec8c8cb9ed3f8cc",
+  "kind": "ran",
+  "where": null
+ },
+ "47": {
+  "fingerprint": "cac235ad41af5fe7",
+  "kind": "ran",
+  "where": null
+ },
+ "48": {
+  "fingerprint": "b8937a9c8963f4cb",
+  "kind": "ran",
+  "where": null
+ },
+ "49": {
+  "fingerprint": "6352405e4cc27c83",
+  "kind": "ran",
+  "where": null
+ },
+ "50": {
+  "fingerprint": "22455c314d519081",
+  "kind": "ran",
+  "where": null
+ },
+ "51": {
+  "fingerprint": "9004d7c8451c209f",
+  "kind": "ran",
+  "where": null
+ },
+ "52": {
+  "fingerprint": "34173e0d3ca78bc9",
+  "kind": "ran",
+  "where": null
+ },
+ "53": {
+  "fingerprint": "98ba955383ba467a",
+  "kind": "source",
+  "where": "https://docs.libuv.org/en/v1.x/threadpool.html"
+ },
+ "54": {
+  "fingerprint": "627ef2ee69410dd4",
+  "kind": "ran",
+  "where": null
+ },
+ "55": {
+  "fingerprint": "66dc9497cab836b8",
+  "kind": "source",
+  "where": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html"
+ },
+ "56": {
+  "fingerprint": "5947725af246bbaf",
+  "kind": "source",
+  "where": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html"
+ },
+ "57": {
+  "fingerprint": "29264b28e743fb90",
+  "kind": "source",
+  "where": "https://docs.oracle.com/javase/tutorial/essential/concurrency/interfere.html"
+ },
+ "58": {
+  "fingerprint": "9d2d83d8e25aaafa",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html"
+ },
+ "59": {
+  "fingerprint": "f108e53ce9ab8c84",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/requestbody.html"
+ },
+ "60": {
+  "fingerprint": "71d7098668f470a0",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html"
+ },
+ "61": {
+  "fingerprint": "acfcc1ef4bea27fa",
+  "kind": "source",
+  "where": "https://jakarta.ee/specifications/persistence/3.1/apidocs/jakarta.persistence/jakarta/persistence/OneToMany.html"
+ },
+ "62": {
+  "fingerprint": "200de52cc60fea01",
+  "kind": "source",
+  "where": "https://docs.hibernate.org/orm/6.6/javadocs/org/hibernate/LazyInitializationException.html"
+ },
+ "63": {
+  "fingerprint": "3f31f20ef080a1e9",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html"
+ },
+ "64": {
+  "fingerprint": "977163eac47cd07f",
+  "kind": "source",
+  "where": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Stack.html"
+ },
+ "65": {
+  "fingerprint": "608603b896cb5d40",
+  "kind": "ran",
+  "where": null
+ },
+ "66": {
+  "fingerprint": "a748c4d5a710bc87",
+  "kind": "ran",
+  "where": null
+ },
+ "67": {
+  "fingerprint": "969dbfb8b2c4dd63",
+  "kind": "ran",
+  "where": null
+ },
+ "68": {
+  "fingerprint": "194a4d6b1fe99afd",
+  "kind": "ran",
+  "where": null
+ },
+ "69": {
+  "fingerprint": "2a4c2d820e53fda0",
+  "kind": "ran",
+  "where": null
+ },
+ "70": {
+  "fingerprint": "bc43228348d58b4b",
+  "kind": "ran",
+  "where": null
+ },
+ "71": {
+  "fingerprint": "10ac14a95fcd2463",
+  "kind": "ran",
+  "where": null
+ },
+ "72": {
+  "fingerprint": "93377a054bcf12a6",
+  "kind": "ran",
+  "where": null
+ },
+ "73": {
+  "fingerprint": "2bce803be734bd8a",
+  "kind": "ran",
+  "where": null
+ },
+ "74": {
+  "fingerprint": "77b565f2ed5f92be",
+  "kind": "ran",
+  "where": null
+ },
+ "75": {
+  "fingerprint": "23c8a435a750e204",
+  "kind": "ran",
+  "where": null
+ },
+ "76": {
+  "fingerprint": "cb3ecf67664def49",
+  "kind": "none",
+  "where": null
+ },
+ "77": {
+  "fingerprint": "98a50266e819bd2a",
+  "kind": "source",
+  "where": "https://docs.docker.com/engine/network/port-publishing/"
+ },
+ "78": {
+  "fingerprint": "3ae42466e42188ff",
+  "kind": "source",
+  "where": "https://docs.docker.com/build/cache/"
+ },
+ "79": {
+  "fingerprint": "676a294551d90256",
+  "kind": "source",
+  "where": "https://docs.docker.com/compose/how-tos/networking/"
+ },
+ "80": {
+  "fingerprint": "81e9e1f495c5982d",
+  "kind": "source",
+  "where": "https://docs.docker.com/build/building/multi-stage/"
+ },
+ "81": {
+  "fingerprint": "348ea5e18d030fb4",
+  "kind": "source",
+  "where": "https://docs.docker.com/engine/storage/"
+ },
+ "82": {
+  "fingerprint": "b0d7d92bc37bdd34",
+  "kind": "source",
+  "where": "https://martinfowler.com/articles/continuousIntegration.html"
+ },
+ "83": {
+  "fingerprint": "a9a3b49fb682a0e5",
+  "kind": "source",
+  "where": "https://martinfowler.com/bliki/ContinuousDelivery.html"
+ },
+ "84": {
+  "fingerprint": "a931ad190a239742",
+  "kind": "source",
+  "where": "https://cheatsheetseries.owasp.org/cheatsheets/CI_CD_Security_Cheat_Sheet.html"
+ },
+ "85": {
+  "fingerprint": "377873680e80504c",
+  "kind": "source",
+  "where": "https://martinfowler.com/bliki/BlueGreenDeployment.html"
+ },
+ "86": {
+  "fingerprint": "2547df1c29b56fd9",
+  "kind": "source",
+  "where": "https://12factor.net/build-release-run"
+ },
+ "87": {
+  "fingerprint": "99bbbbded8e18929",
+  "kind": "source",
+  "where": "https://martinfowler.com/bliki/ParallelChange.html"
+ },
+ "88": {
+  "fingerprint": "42ad13e6d4a182b3",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling"
+ },
+ "89": {
+  "fingerprint": "9f4de5b3812df950",
+  "kind": "source",
+  "where": "https://www.rabbitmq.com/docs/confirms"
+ },
+ "90": {
+  "fingerprint": "3ca69f1c14bcf581",
+  "kind": "source",
+  "where": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html"
+ },
+ "91": {
+  "fingerprint": "479d46f96065cb1e",
+  "kind": "source",
+  "where": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+ },
+ "92": {
+  "fingerprint": "50176047b71c5645",
+  "kind": "source",
+  "where": "https://kafka.apache.org/41/getting-started/introduction/"
+ },
+ "93": {
+  "fingerprint": "60fb0d4b0ab8541f",
+  "kind": "source",
+  "where": "https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html"
+ }
+}
