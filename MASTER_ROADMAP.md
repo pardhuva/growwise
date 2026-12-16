@@ -1,133 +1,276 @@
 # Growwise — Master Roadmap
 
-Product direction comes from [GROWWISE_CONTEXT.md](GROWWISE_CONTEXT.md). This file covers the build order and current status. If the two disagree on direction, the context document wins.
+**This is the only implementation roadmap.** It sets the build order, phase numbers and current status. Product direction comes from [GROWWISE_CONTEXT.md](GROWWISE_CONTEXT.md); if the two disagree on direction, the context document wins.
+
+Status last updated: 2026-12-16.
+
+**Replaced phase lists.** Do not plan from these:
+
+| Where | Status |
+|---|---|
+| `GROWWISE_CONTEXT.md`, section 10 and the phase numbers in its amendments | Replaced by section 4 below. The rest of that document still applies |
+| `PROJECT_OVERVIEW.txt`, `techstack.txt`, `README (2).md` | Historical; each says so at the top |
+| `phases/PHASE_1.md`, `phases/PHASE_3_CLOSURE.md` | Records of finished work; still accurate as history |
+| Earlier versions of this file | Phases 1–4 keep their numbers. Phases 5 and later were renumbered |
 
 ## 1. The complete product
 
 Growwise is an integrated, AI-powered placement readiness platform for undergraduate students and fresh graduates.
 
-**Discover Opportunity → Analyze Requirements → Assess Student → Identify Skill Gaps → Prepare → Learn → Practise → Reassess → Improve Readiness**
+**Job Opportunity → Understand Requirements → Assess Student → Identify Skill Gaps → Prepare → Learn → Practise → Reassess → Track Readiness**
 
 All six product areas are in scope:
 
 | Product area | What it does for the student | Status | Built in |
 |---|---|---|---|
-| Opportunity Intelligence | Turns a job description into reviewed, structured requirements | Not started | Phase 6 |
-| Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working; evidence rules need fixing | Phases 3–5, extended in 7 |
-| Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | Not started | Phase 7 |
-| Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | Not started | Phase 8 |
-| Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | Not started | Phase 9 |
-| Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress working; readiness not started | Phases 4, 6, 7, 10 |
+| Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | In progress | Phases 5, 7 |
+| Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working | Phases 3–5, extended in 9 |
+| Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | Not started | Phase 8 |
+| Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | Not started | Phase 10 |
+| Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | Not started | Phase 11 |
+| Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress working; readiness not started | Phases 4, 5, 8, 12 |
 
-**Opportunity Intelligence is built first because it is the first end-to-end slice, not because it is the whole product.** It produces the requirements that planning, tutoring, practice and readiness all work from.
+## 2. Rules every phase follows
 
-## 2. Completed
+**Product**
+
+1. One global skill profile per student; requirements and readiness belong to each opportunity.
+2. Proficiency comes only from evidence. Resume claims are claims to investigate, never proof.
+3. Unassessed skills are shown as unverified, never as weak or zero.
+4. Requirements that match no catalog skill stay visible as unmapped.
+5. Preparation progress, skill readiness and application progress stay separate.
+6. Readiness is never presented as a chance of being selected.
+7. Students review and correct AI-generated requirements, claims and plans.
+
+**AI**
+
+8. Python services calculate proficiency, gaps, readiness and priorities. An LLM never does.
+9. Every AI feature ships with call logging, a versioned prompt, validated output, bounded retries and a measured quality result. Valid JSON is not proof of a correct answer.
+10. Student data goes to an external model only when that model won a benchmark for the task **and** the student has agreed. It is never sent silently, including through fallback.
+11. The four AI capabilities (extraction, planning, learning, interviewing) are logical roles, not four autonomous agents.
+
+**Engineering**
+
+12. Add a dependency only when its phase needs it.
+13. Security ships with the feature that needs it, not in a later phase.
+14. Content, such as questions and learning material, is planned work with its own review.
+15. Everything must suit one developer and an 8 GB, CPU-only machine.
+
+## 3. Completed and current status
 
 - [x] **Phase 1 — Foundation:** React/Vite, FastAPI, PostgreSQL, SQLAlchemy, Alembic.
 - [x] **Phase 2 — Authentication and profiles:** registration, login, JWT, Argon2, protected APIs, student profiles.
 - [x] **Phase 3 — Skill catalog and assessment engine:** 4 technology paths, 19 skills, 57 questions, deterministic grading, answer-key protection.
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
+- [ ] **Phase 5 — Opportunity Intelligence:** in progress. The opportunity model, migration and API are complete and merged into `main`.
 
-## 3. Build order
+**Next task: the opportunity frontend (5.2).**
 
-### Phase 5 — Foundations the opportunity slice depends on
+## 4. Build order
 
-**5.1 Repository stabilization**
+### Phase 5 — Opportunity Intelligence, without AI
 
-- [x] Commit the LLM foundation: Ollama client, provider abstraction, structured output validation with one repair retry, local concurrency limit.
+Students enter requirements by hand first. The whole path from job to gap report then works, and can be tested, before any AI is involved.
+
+**5.1 Foundations** — complete
+
+- [x] Commit the LLM foundation: Ollama client, provider abstraction, explicit fallback policy, structured output validation with one repair retry, local concurrency limit.
 - [x] Declare pinned backend dependencies.
-- [x] Align the roadmap and context documents.
-- [ ] CI runs backend, frontend and lint checks on every push. *(Workflow written; tick this after its first successful run on GitHub.)*
+- [x] CI runs backend, frontend and lint checks on every push.
+- [x] Stop retakes from raising proficiency through repeated, already-revealed questions.
+- [x] Stop counting unanswered questions as zero proficiency.
+- [x] Define the minimum evidence needed before showing a proficiency band.
+- [x] Prefer unseen questions, and tell students about repeats before they start.
 
-**5.2 Evidence integrity**
+**5.2 Opportunity management**
 
-- [ ] Stop retakes from raising proficiency through repeated, already-revealed questions.
-- [ ] Stop counting unanswered questions as zero proficiency (principle 4).
-- [ ] Define the minimum evidence needed before showing a proficiency band.
-- [ ] Expand the Python + FastAPI track's question bank, and add common JD skills such as DSA, Git, Docker, CI/CD and message queues.
-- [ ] Add skill aliases to the catalog.
+- [x] Opportunity model and migration (`18985d5e862a`).
+- [x] Opportunity API: create, paged list, view, replace and delete, with ownership checks.
+- [ ] **Next:** list, form and detail pages, with a confirmation step before deleting.
 
-*Exit:* retaking an identical assessment does not raise proficiency or confidence, and skipped questions leave a skill unverified.
+**5.3 Requirements**
 
-**5.3 LLM foundation completion**
+- [ ] Add, edit, confirm and delete requirements by hand.
+- [ ] Keep requirements atomic: one skill or condition each where possible.
+- [ ] Record the kind (skill, responsibility, qualification) and whether it is required or preferred.
 
-- [ ] Record every LLM call: task, model, prompt version, tokens, latency, retries, outcome.
+**5.4 Skill mapping, gap report and readiness**
+
+- [ ] Map a requirement to zero, one or several catalog skills.
+- [ ] Add skill aliases to the catalog, such as "Postgres" for PostgreSQL knowledge.
+- [ ] Report each requirement as met, gap, unverified or unmapped, using rules in Python.
+- [ ] Calculate opportunity readiness deterministically, and show how much of the job it covers as a separate figure.
+
+**5.5 Targeted assessments**
+
+- [ ] Start an assessment from an opportunity's mapped skills. Assessments currently require a career track, so this needs a schema change.
+- [ ] Reuse the existing engine: same question selection, repeat rules, grading and evidence ledger.
+- [ ] Write results to the **global** skill profile, so every opportunity using that skill benefits. The opportunity stores no proficiency of its own.
+- [ ] Keep assessments and evidence when an opportunity is deleted.
+- [ ] Say clearly when a skill has too few questions to assess.
+
+**5.6 Content**
+
+- [ ] Review the 12 drafted Python and FastAPI questions, then add the approved ones.
+- [ ] Fix the answer pattern: B is correct in 36 of the 52 multiple-choice questions.
+- [ ] Add skills that job descriptions often ask for: DSA, Git, Docker, CI/CD, message queues.
+- [ ] Give each targeted skill enough questions to reach a proficiency band, including after a retake.
+
+*Exit:* a student can save a job, enter its requirements, see a gap report with readiness and coverage, take a targeted assessment and watch the report update.
+
+### Phase 6 — First deployment
+
+A small public version of what already works. AI features stay off.
+
+- [ ] Add Dockerfiles and Docker Compose for the app and PostgreSQL.
+- [ ] Deploy with HTTPS, managed secrets and environment-specific settings. Choose the host at this point.
+- [ ] Rate-limit login and registration, using the simplest method that works on one server.
+- [ ] Review token storage and session expiry. Sessions end after 30 minutes, which can lose an unsaved form.
+- [ ] Run migrations as a deployment step, take automatic backups and test a restore.
+- [ ] Add structured logs, error reporting and an uptime check.
+- [ ] Add a browser test covering the Phase 5 exit workflow.
+
+*Exit:* a new user can complete the Phase 5 workflow on the deployed site, and a backup has been restored successfully.
+
+### Phase 7 — AI job description extraction
+
+**7.1 Measurement first**
+
+- [ ] Log every LLM call in PostgreSQL: task, model, prompt version, tokens, latency, retries, cost, outcome. Do not log private text.
 - [ ] Pass full JSON schemas to providers and set the context size explicitly.
-- [ ] Build a hand-labelled job description dataset and a benchmark harness.
+- [ ] Build a hand-labelled job description dataset and a one-command benchmark.
+- [ ] Benchmark the local model against at least one cloud model. Choose using precision, recall, valid output, latency and cost.
+- [ ] Set a minimum quality level, and add a regression check for prompt and model changes.
 
-*Exit:* one command reports extraction quality and latency for each model and prompt version.
+**7.2 Extraction and review**
 
-### Phase 6 — Opportunity Intelligence (first major vertical slice)
+- [ ] Add consent: explain what is sent and to whom, allow it to be withdrawn, and block external calls without it.
+- [ ] Run extraction in the background with its status stored in PostgreSQL, and recover runs interrupted by a restart.
+- [ ] Keep the original source text with each run, so later edits cannot invalidate its evidence.
+- [ ] Suggest atomic requirements, each with an exact quote that is checked against the source.
+- [ ] Treat job descriptions as untrusted input. Text inside one must not change what the system does.
+- [ ] Let students accept, edit or reject suggestions. Nothing counts until confirmed.
+- [ ] Limit extraction requests per student.
 
-- [ ] Create and manage opportunities.
-- [ ] Extract skills, responsibilities and qualifications, each with supporting text.
-- [ ] Run extraction as a background job with a visible status.
-- [ ] Let the student review, correct and confirm the result.
-- [ ] Map requirements to catalog skills, keeping unmapped ones visible.
-- [ ] Produce a first deterministic gap report that separates gaps from unverified skills.
-- [ ] Start an assessment targeted at an opportunity's skills.
+*Exit:* the chosen model meets the quality level, and a student can review suggested requirements. Manual entry still works when AI is unavailable or declined.
 
-*Exit:* a student can paste a job description, correct the extraction, see a gap report, take a targeted assessment and watch the report update.
+### Phase 8 — Personalized preparation planner
 
-### Phase 7 — Resume claims, readiness and preparation planning
+- [ ] Rank skills in Python from requirement importance, current evidence, deadline and available time.
+- [ ] Fit tasks to the available time in Python, and say so when the deadline is too close.
+- [ ] Let AI suggest tasks for each skill and explain why they matter. It cannot change priorities or dates.
+- [ ] Check AI suggestions against the catalog, and provide a plain template plan when AI is unavailable.
+- [ ] Let students edit, reorder and complete tasks.
+- [ ] Recalculate when proficiency, requirements or the deadline change, keeping the student's edits.
+- [ ] Show preparation progress separately. Completing a task never raises proficiency.
+- [ ] Evaluate suggested tasks for relevance and usefulness.
+- [ ] **Content:** define topics and reviewed starter resources for each plannable skill.
 
-- [ ] Extract resume claims and project evidence, stored separately from proficiency evidence.
-- [ ] Let the student review and correct claims.
-- [ ] Build the deterministic readiness engine, with coverage reported separately from readiness.
-- [ ] Generate and adapt plans from gaps, priorities and deadlines.
-- [ ] Keep preparation progress, skill readiness and application progress separate.
+*Exit:* a student gets an editable plan from a real gap report, and it adapts after a reassessment.
 
-*Exit:* each opportunity has its own readiness profile and plan, both drawn from one global skill profile.
+### Phase 9 — Resume intelligence
 
-### Phase 8 — Grounded learning tutor
+- [ ] Accept PDF uploads securely: size and page limits, real file-type checks, private storage, ownership checks and permanent deletion.
+- [ ] Extract education, experience, projects and skill claims, each with supporting text.
+- [ ] Obtain separate consent before sending a resume to an external model.
+- [ ] Let students review and correct claims.
+- [ ] Map claims to catalog skills, keeping unsupported, ambiguous and unmapped ones visible.
+- [ ] Compare claims with an opportunity and suggest what to assess next.
+- [ ] Build a labelled set of made-up or consented resumes and benchmark extraction.
 
-- [ ] Build a curated knowledge collection and ingestion pipeline.
-- [ ] Implement hybrid retrieval behind a replaceable interface.
-- [ ] Evaluate retrieval quality on a test set.
-- [ ] Provide cited explanations, follow-up questions and tutoring sessions.
+*Exit:* a student can review their claims against a job, and no claim changes proficiency.
+
+### Phase 10 — Grounded learning tutor
+
+Starts with one track, Python + FastAPI, and a small set of sources.
+
+- [ ] **Content:** choose and review sources, checking that their licences allow this use.
+- [ ] Build ingestion with heading-aware chunks.
+- [ ] Combine PostgreSQL full-text search with embeddings compared in Python, behind a replaceable interface.
+- [ ] Measure Recall@K and MRR on a test set before building the chat.
+- [ ] Provide cited explanations, follow-up questions and saved sessions linked to the student's gaps and job.
 - [ ] Decline to answer when the sources do not support an answer.
-- [ ] Feed understanding checks into the evidence ledger.
+- [ ] Measure correctness, groundedness and correct refusals.
+- [ ] Use reviewed, objectively graded questions for understanding checks, so they can enter the evidence ledger.
 
-*Exit:* a student can learn a planned topic from cited sources, with measured retrieval quality.
+*Exit:* a student can learn a planned topic from cited sources, with measured retrieval and answer quality.
 
-### Phase 9 — Practice and interview intelligence
+### Phase 11 — Practice and interview intelligence
 
-- [ ] Provide practice targeted at gaps and weak topics.
-- [ ] Run role-specific mock interviews with adaptive follow-ups.
-- [ ] Evaluate answers with explicit rubrics and actionable feedback.
-- [ ] Compare LLM grading with human scores before it can affect proficiency.
+**11.1 Practice**
 
-*Exit:* a student can complete a resumable mock interview for a chosen opportunity and receive rubric-based feedback.
+- [ ] Provide practice targeted at gaps and weak topics, with adaptive difficulty and objective grading.
+- [ ] Limit DSA to concept and output-prediction questions. Running student code waits for a justified, secure sandbox.
+- [ ] Apply the same evidence rules as assessments, including for repeated questions.
+- [ ] **Content:** expand reviewed questions for SQL, computer science fundamentals, backend scenarios and DSA concepts.
 
-### Phase 10 — Unified experience and production readiness
+**11.2 Mock interviews**
 
-- [ ] Build a unified dashboard across all six product areas.
-- [ ] Harden security, including token storage, rate limiting and upload handling.
-- [ ] Add Docker, deployment, monitoring and a product demo.
+- [ ] Run role-specific interviews with adaptive follow-ups that can be paused and resumed. Evaluate LangGraph here.
+- [ ] Give feedback on technical accuracy, reasoning and communication using explicit rubrics.
+- [ ] Produce a report that feeds recommendations into the preparation plan.
+- [ ] Compare LLM grading with human scores. It cannot affect proficiency until agreement is good enough.
+- [ ] **Content:** write rubrics and example graded answers for each supported role.
 
-*Exit:* a new user can complete the whole workflow on a deployed instance.
+*Exit:* a student can practise a gap, then complete a resumable interview for a chosen job and receive rubric-based feedback.
 
-## 4. Technology decisions
+### Phase 12 — Unified dashboard and final hardening
 
-| Area | Status |
+- [ ] Bring skills, opportunities, gaps, plans, learning, practice and interviews into one dashboard.
+- [ ] Track application status, separate from readiness and preparation.
+- [ ] Show skill history and upcoming deadlines.
+- [ ] Review security across the whole application.
+- [ ] Load-test, fix measured bottlenecks and rehearse recovery.
+- [ ] Prepare the product demo and project documentation.
+
+*Exit:* a new user can complete the whole journey on the deployed application, within agreed speed and reliability targets.
+
+## 5. Where ongoing work happens
+
+| Phase | Security and operations | AI evaluation | Content |
+|---|---|---|---|
+| 5 | Ownership, validation, safe links | — | Question bank, job skills, aliases |
+| 6 | Deployment, HTTPS, rate limits, backups, monitoring | — | — |
+| 7 | Consent, untrusted input, request limits | Call logs, dataset, benchmark, regression check | Labelled job descriptions |
+| 8 | Validation of AI suggestions | Task relevance | Topics and starter resources |
+| 9 | Secure uploads, private storage, deletion | Claim extraction | Labelled resumes |
+| 10 | Source licences, untrusted input | Retrieval, groundedness, refusals | Learning material, check questions |
+| 11 | Fair use limits | Agreement with human graders | Practice questions, rubrics |
+| 12 | Full review, load and recovery tests | Final quality report | Demo data |
+
+If time runs short, cut from the end. Phases 5–8 already form a complete product.
+
+## 6. Technology decisions
+
+| Area | Decision |
 |---|---|
 | React, Vite, FastAPI, SQLAlchemy, Alembic, PostgreSQL | In use |
-| Ollama with Qwen 2.5 1.5B | In use as the baseline model |
-| External OpenAI-compatible provider | Implemented and optional; no real provider tested yet |
-| Vector storage | Open. pgvector is not available on the current Windows PostgreSQL 19 install |
-| Embedding model | Open; decide in Phase 8 |
-| LangGraph | Planned; decide where it fits when a workflow needs branching, saved state and resuming |
+| GitHub Actions CI | In use |
+| LLM access | Reuse the existing provider abstraction, fallback policy, output validation and repair retry. **No LiteLLM or LangChain** |
+| Local model | Ollama with Qwen 2.5 1.5B, as the baseline. It got details wrong in an early extraction test |
+| Cloud model | Allowed for quality-sensitive tasks only after a benchmark and student consent. The OpenAI-compatible provider exists but has not been tested with a real service |
+| LangGraph | Interviews only at first (Phase 11), if pausing and branching justify it |
+| Vector search | **No pgvector**: it is not available on the current PostgreSQL 19 install. Compare embeddings in Python for a small collection |
+| Embedding model | Open; benchmark in Phase 10. FastEmbed is a candidate |
+| PDF parsing | Prefer `pypdf`. PyMuPDF is offered under AGPL or a commercial licence. Confirm both licences and compare results in Phase 9 |
+| Background work | FastAPI background tasks with job records in PostgreSQL |
+| Docker | Added in Phase 6 |
+| Playwright | Candidate for the Phase 6 browser test |
+| Recharts | Only when a screen needs charts that plain CSS cannot handle |
+| Redis, Celery, S3, Nginx, Langfuse, OpenTelemetry | **Not until a real requirement appears.** Record that requirement here before adding one |
 
-## 5. Deferred
+## 7. Deferred
 
+- Running student code, until a secure sandbox is justified.
 - College placement-cell features.
 - Social features.
-- Custom coding sandboxes.
 
-## 6. Definition of done
+## 8. Definition of done
 
 - The behaviour works in the application and its edge cases are handled.
 - Relevant tests pass.
+- Security for the feature is included, not postponed.
 - AI features have a measured quality result, not only valid output.
+- Required content has been reviewed.
 - The design is understood and documented.
 - The work is committed.
