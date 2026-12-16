@@ -42,7 +42,7 @@ A student can always learn answers by taking assessments, for example with a sec
 
 ## What you need to provide
 
-1. **A server** with Docker and at least 1 GB of memory. AI features are off, so no more is needed.
+1. **A server** with Docker and at least 1 GB of memory. The four agents need more: this setup contains no Ollama, so on a server they show facts and the plan, but no AI text. Running them there has not been tried.
 2. **A domain name**, or an address from the host.
 3. **HTTPS.** Either the host provides it, or you run a small proxy such as Caddy on the server. Login does not work over plain HTTP, because browsers hold back the secure cookie.
 4. **A second place for backups**, outside the server.

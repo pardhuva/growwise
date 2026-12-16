@@ -72,7 +72,13 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 
 ### Measured quality
 
-`python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository. **Nothing else the agents write has been measured.** In trials the model sometimes wrote wrong facts, so the screen marks all of it as AI text that may be wrong.
+`python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository. **The quality of everything else the agents write has not been measured.** In trials the model sometimes wrote wrong facts, so the screen marks all of it as AI text that may be wrong.
+
+Known problems, seen on 2026-12-16 with the real model:
+
+- **Interview questions often fail.** 4 of 11 in the app were rejected, and the repair fixed none of them. In two repeated cases the key points were too similar, and the repair prompt does not contain the original task. The student has to ask again.
+- **The tutor does not stay on topic.** Told to help only with the skill, it still answered a question about football, with wrong facts.
+- **Key points can be wrong or overlap**, so one idea can earn two points.
 
 ## Requirement extraction
 

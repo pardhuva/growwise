@@ -1,6 +1,6 @@
 # Setup
 
-For Windows with PowerShell. You need Python 3.11, Node.js 22 and PostgreSQL. Ollama is optional, as the only feature that uses it is off by default.
+For Windows with PowerShell. You need Python 3.11, Node.js 22 and PostgreSQL. The four agents also need Ollama. Everything else works without it.
 
 ## First time
 
@@ -40,6 +40,14 @@ Never commit `.env`. Git already ignores it.
 cd ..\frontend
 npm ci
 ```
+
+**6. Install the AI model**, for the agents. Install Ollama from https://ollama.com, then download the model (about 1 GB):
+
+```powershell
+ollama pull qwen2.5:1.5b
+```
+
+Ollama for Windows starts by itself. `ollama list` shows the installed models. Without it, the agents show only facts and the plan, and say that the model is not running.
 
 ## Running
 

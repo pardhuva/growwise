@@ -11,7 +11,7 @@ FastAPI            (also serves the built website once deployed)
    |  routers -> services -> models
 PostgreSQL
 
-FastAPI --> Ollama on the same machine   (suggested requirements, off by default)
+FastAPI --> Ollama on the same machine   (the four agents, and suggested requirements, which are off)
 ```
 
 `app/main.py` is the API. `app/server.py` is what gets deployed: the same API under `/api`, plus the website's files. In development, Vite forwards `/api` instead, so the browser always sees one address.
