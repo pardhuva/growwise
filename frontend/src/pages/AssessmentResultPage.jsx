@@ -2,18 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import CodeText from "../components/CodeText";
 import { getAssessmentResults } from "../services/assessmentService";
-import { describeAssessment, formatSkillScope } from "../utils/assessments";
+import {
+  describeAnswer,
+  describeAssessment,
+  formatSkillScope,
+} from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
-
-/** Multiple-choice answers are letters, so add the text they stood for. */
-function describeAnswer(review, answer) {
-  if (!answer) return "Not answered";
-  const option = review.options?.find(
-    (item) => item.key.toLowerCase() === answer.trim().toLowerCase()
-  );
-  return option ? `${option.key}. ${option.text}` : answer;
-}
 
 export default function AssessmentResultPage() {
   const { id } = useParams();

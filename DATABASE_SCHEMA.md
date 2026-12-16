@@ -55,7 +55,7 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | Table | Columns | Notes |
 |---|---|---|
 | `assessments` | user_id, career_field_id?, technology_path_id?, opportunity_id?, focus_label?, experience_level, attempt_number, status, total_questions, correct_count, score_percentage?, started_at, submitted_at? | Either a track (field and path set) or a job (`focus_label` set). Deleting the job empties `opportunity_id` |
-| `assessment_questions` | assessment_id, question_id, skill_id, topic_id, skill_scope, order_index, question_type, difficulty, prompt_snapshot, options_snapshot?, correct_answer_snapshot, accepted_answers_snapshot?, explanation_snapshot? | A copy of each question, with its options shuffled for this assessment |
+| `assessment_questions` | assessment_id, question_id, skill_id, topic_id, skill_scope, order_index, question_type, difficulty, prompt_snapshot, options_snapshot?, correct_answer_snapshot, accepted_answers_snapshot?, explanation_snapshot?, draft_answer? | A copy of each question, with its options shuffled for this assessment. `draft_answer` is what the student has chosen so far. It is never graded, and is emptied on submission |
 | `student_answers` | assessment_id, assessment_question_id, submitted_answer?, is_correct, answered_at | |
 | `skill_assessment_results` | assessment_id, skill_id, skill_scope, total_questions, correct_count, score_percentage, proficiency_band, is_gap | The score of one attempt, not the student's proficiency |
 
@@ -101,5 +101,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `fb334a4b3b36` | Assessments for a job. Makes the track optional |
 | `54ee0b25b817` | Log of language model calls |
 | `be75d322dc9f` | Suggested requirements |
+| `c4f1a7e2b9d0` | Answers saved before submission |
 
 The last four only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

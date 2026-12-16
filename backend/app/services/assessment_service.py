@@ -17,9 +17,11 @@ from app.models.assessment import (
 from app.models.catalog import Question
 from app.models.student_profile import StudentProfile
 from app.schemas.assessment import (
+    AssessmentAnswersRequest,
     AssessmentCreateRequest,
     AssessmentSelectionRequest,
     AssessmentSubmitRequest,
+    DraftAnswersRequest,
 )
 from app.services.catalog_service import (
     get_resolved_skills_for_path,
@@ -560,6 +562,62 @@ def get_user_assessment_detail(
     return assessment
 
 
+def _lock_in_progress_assessment(
+    db: Session,
+    user_id: int,
+    assessment_id: int,
+) -> None:
+    """Lock the assessment row, so saving and submitting take turns."""
+    assessment = (
+        db.query(Assessment)
+        .filter(
+            Assessment.id == assessment_id,
+            Assessment.user_id == user_id,
+        )
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+    if assessment is None:
+        raise AssessmentNotFoundError("Assessment not found.")
+    if assessment.status != "in_progress":
+        raise AssessmentAlreadySubmittedError(
+            "This assessment has already been submitted or closed."
+        )
+
+
+def _map_answers_to_questions(
+    assessment: Assessment,
+    payload: AssessmentAnswersRequest,
+) -> dict[int, str | None]:
+    """Return the answers by question id, refusing other assessments' questions."""
+    question_ids = {q.id for q in assessment.questions}
+    answers: dict[int, str | None] = {}
+    for item in payload.answers:
+        if item.assessment_question_id not in question_ids:
+            raise InvalidAnswerPayloadError(
+                f"Question {item.assessment_question_id} does not belong to this assessment."
+            )
+        answers[item.assessment_question_id] = item.submitted_answer
+    return answers
+
+
+def save_draft_answers(
+    db: Session,
+    user_id: int,
+    assessment_id: int,
+    payload: DraftAnswersRequest,
+) -> None:
+    """Keep answers for later, without grading them."""
+    _lock_in_progress_assessment(db, user_id, assessment_id)
+    assessment = get_user_assessment_detail(db, user_id, assessment_id)
+    answers = _map_answers_to_questions(assessment, payload)
+    for question in assessment.questions:
+        if question.id in answers:
+            question.draft_answer = answers[question.id] or None
+    db.commit()
+
+
 def submit_assessment_answers(
     db: Session,
     user_id: int,
@@ -571,34 +629,9 @@ def submit_assessment_answers(
     # other submissions, and assessment creation takes locks in this order too.
     lock_student(db, user_id)
 
-    # Acquire a row-level lock on the Assessment row in PostgreSQL before grading
-    # so concurrent submissions serialize cleanly instead of racing.
-    locked_assessment = (
-        db.query(Assessment)
-        .filter(
-            Assessment.id == assessment_id,
-            Assessment.user_id == user_id,
-        )
-        .with_for_update()
-        .first()
-    )
-    if locked_assessment is None:
-        raise AssessmentNotFoundError("Assessment not found.")
-    if locked_assessment.status != "in_progress":
-        raise AssessmentAlreadySubmittedError(
-            "This assessment has already been submitted or closed."
-        )
-
+    _lock_in_progress_assessment(db, user_id, assessment_id)
     assessment = get_user_assessment_detail(db, user_id, assessment_id)
-
-    questions_by_id = {q.id: q for q in assessment.questions}
-    submitted_map: dict[int, str | None] = {}
-    for item in payload.answers:
-        if item.assessment_question_id not in questions_by_id:
-            raise InvalidAnswerPayloadError(
-                f"Question {item.assessment_question_id} does not belong to this assessment."
-            )
-        submitted_map[item.assessment_question_id] = item.submitted_answer
+    submitted_map = _map_answers_to_questions(assessment, payload)
 
     now = datetime.now(timezone.utc)
     total_correct = 0
@@ -629,6 +662,7 @@ def submit_assessment_answers(
                 answered_at=now,
             )
         )
+        aq.draft_answer = None
 
         if aq.skill_id not in skill_stats:
             skill_stats[aq.skill_id] = {
@@ -920,6 +954,7 @@ def serialize_assessment_detail(db: Session, assessment: Assessment) -> dict:
             "prompt": aq.prompt_snapshot,
             "options": aq.options_snapshot,
             "is_repeat": aq.question_id in seen_question_ids,
+            "draft_answer": aq.draft_answer,
         }
         for aq in sorted(assessment.questions, key=lambda q: q.order_index)
     ]

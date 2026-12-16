@@ -1,19 +1,74 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import CodeText from "../components/CodeText";
-import { getAssessment, submitAssessment } from "../services/assessmentService";
-import { describeAssessment, formatSkillScope } from "../utils/assessments";
+import AssessmentQuestion from "../components/AssessmentQuestion";
+import AssessmentReview from "../components/AssessmentReview";
+import {
+  getAssessment,
+  saveDraftAnswers,
+  submitAssessment,
+} from "../services/assessmentService";
+import { createAnswerSaver } from "../utils/answerSaver";
+import { describeAssessment, isAnswered } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
+
+// Typed answers are saved after a short pause, not on every key.
+const TYPING_PAUSE_MS = 600;
+
+const SAVE_MESSAGES = {
+  idle: "Your answers are saved as you go, so you can leave and come back.",
+  saving: "Saving...",
+  saved: "All answers saved.",
+};
+
+function toPayload(entries) {
+  return [...entries].map(([questionId, answer]) => ({
+    assessment_question_id: questionId,
+    submitted_answer: answer || null,
+  }));
+}
 
 export default function AssessmentTakePage() {
   const { id } = useParams();
+  // A fresh start for each assessment, so answers never carry over.
+  return <TakeAssessment key={id} id={id} />;
+}
+
+function TakeAssessment({ id }) {
   const navigate = useNavigate();
 
   const [assessment, setAssessment] = useState(null);
   const [answers, setAnswers] = useState({});
+  // A position in the question list, or its length for the review step.
+  const [position, setPosition] = useState(0);
+  const [hasMoved, setHasMoved] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("idle");
+  const [saveError, setSaveError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const saverRef = useRef(null);
+
+  useEffect(() => {
+    const saver = createAnswerSaver({
+      send: (unsaved) => saveDraftAnswers(id, toPayload(unsaved)),
+      onStatus: (status, error) => {
+        setSaveStatus(status);
+        if (status === "refused") {
+          setSaveError(getApiErrorMessage(error, "Your answers can't be saved."));
+        }
+      },
+    });
+    saverRef.current = saver;
+
+    const warnIfUnsaved = (event) => {
+      if (saver.hasUnsaved()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warnIfUnsaved);
+    return () => {
+      window.removeEventListener("beforeunload", warnIfUnsaved);
+      saver.close();
+    };
+  }, [id]);
 
   useEffect(() => {
     let isMounted = true;
@@ -28,6 +83,18 @@ export default function AssessmentTakePage() {
           return;
         }
 
+        const firstBlank = data.questions.findIndex(
+          (question) => !isAnswered(question.draft_answer)
+        );
+        setAnswers(
+          Object.fromEntries(
+            data.questions.map((question) => [
+              question.id,
+              question.draft_answer ?? "",
+            ])
+          )
+        );
+        setPosition(firstBlank === -1 ? data.questions.length : firstBlank);
         setAssessment(data);
       } catch (error) {
         if (isMounted) {
@@ -46,161 +113,172 @@ export default function AssessmentTakePage() {
     };
   }, [id, navigate]);
 
-  const handleAnswerChange = (questionId, value) => {
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: value,
-    }));
+  if (!assessment) {
+    return (
+      <main className="page-container wide-container">
+        <section className="card">
+          {isLoading && <p role="status">Loading assessment questions...</p>}
+          {errorMessage && (
+            <p className="banner banner-error" role="alert">
+              {errorMessage}
+            </p>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const { questions } = assessment;
+  const isReviewing = position === questions.length;
+  const question = questions[position];
+  const answeredCount = questions.filter((q) => isAnswered(answers[q.id])).length;
+
+  const goTo = (nextPosition) => {
+    setHasMoved(true);
+    setPosition(nextPosition);
   };
 
-  const answeredCount = assessment
-    ? assessment.questions.filter(
-        (q) =>
-          typeof answers[q.id] === "string" && answers[q.id].trim().length > 0
-      ).length
-    : 0;
+  const handleAnswer = (value) => {
+    setAnswers((previous) => ({ ...previous, [question.id]: value }));
+    saverRef.current.change(
+      question.id,
+      value,
+      question.question_type === "mcq" ? 0 : TYPING_PAUSE_MS
+    );
+  };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (!assessment) return;
-
+  const handleSubmit = async () => {
     setErrorMessage("");
     setIsSubmitting(true);
-
-    const payloadAnswers = assessment.questions.map((q) => ({
-      assessment_question_id: q.id,
-      submitted_answer: answers[q.id] ?? null,
-    }));
-
+    saverRef.current.pause();
     try {
-      await submitAssessment(assessment.id, payloadAnswers);
+      await submitAssessment(
+        assessment.id,
+        toPayload(questions.map((q) => [q.id, answers[q.id]]))
+      );
       navigate(`/assessments/${assessment.id}/results`, { replace: true });
     } catch (error) {
       setErrorMessage(
         getApiErrorMessage(error, "Failed to submit assessment answers.")
       );
-    } finally {
       setIsSubmitting(false);
+      saverRef.current.resume();
     }
   };
 
   return (
     <main className="page-container wide-container">
       <section className="card" aria-labelledby="assessment-take-heading">
-        {isLoading && <p role="status">Loading assessment questions...</p>}
+        <h1 id="assessment-take-heading">{describeAssessment(assessment)}</h1>
+        <p className="subtitle">
+          Attempt #{assessment.attempt_number} · Target level:{" "}
+          {assessment.experience_level} · {answeredCount} of {questions.length}{" "}
+          answered
+        </p>
 
-        {!isLoading && errorMessage && !assessment && (
+        <progress
+          className="answer-progress"
+          aria-label="Questions answered"
+          value={answeredCount}
+          max={questions.length}
+        />
+        {SAVE_MESSAGES[saveStatus] && (
+          <p className="save-status">{SAVE_MESSAGES[saveStatus]}</p>
+        )}
+        {saveStatus === "retrying" && (
+          <p className="banner banner-error" role="alert">
+            Your latest answers are not saved yet. Keep this page open while we
+            try again.
+          </p>
+        )}
+        {saveStatus === "refused" && (
+          <p className="banner banner-error" role="alert">
+            {saveError}
+          </p>
+        )}
+
+        {assessment.repeated_questions_count > 0 && (
+          <p className="banner banner-info">
+            {assessment.repeated_questions_count} of {questions.length} questions
+            are repeats, marked &quot;Repeat&quot;. They are graded but won&apos;t
+            change your skill level.
+          </p>
+        )}
+
+        <nav aria-label="Questions">
+          <ol className="question-map">
+            {questions.map((q, index) => (
+              <li key={q.id}>
+                <button
+                  type="button"
+                  className={isAnswered(answers[q.id]) ? "is-answered" : undefined}
+                  aria-label={`Question ${q.order_index}, ${
+                    isAnswered(answers[q.id]) ? "answered" : "blank"
+                  }`}
+                  aria-current={index === position ? "step" : undefined}
+                  disabled={isSubmitting}
+                  onClick={() => goTo(index)}
+                >
+                  {q.order_index}
+                </button>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                aria-current={isReviewing ? "step" : undefined}
+                disabled={isSubmitting}
+                onClick={() => goTo(questions.length)}
+              >
+                Review
+              </button>
+            </li>
+          </ol>
+        </nav>
+
+        {errorMessage && (
           <p className="banner banner-error" role="alert">
             {errorMessage}
           </p>
         )}
 
-        {!isLoading && assessment && (
-          <>
-            <div className="assessment-header">
-              <div>
-                <h1 id="assessment-take-heading">
-                  {describeAssessment(assessment)}
-                </h1>
-                <p className="subtitle">
-                  Attempt #{assessment.attempt_number} · Target level:{" "}
-                  {assessment.experience_level} · {answeredCount} of{" "}
-                  {assessment.total_questions} answered
-                </p>
-              </div>
-            </div>
-
-            {errorMessage && (
-              <p className="banner banner-error" role="alert">
-                {errorMessage}
-              </p>
-            )}
-
-            {assessment.repeated_questions_count > 0 && (
-              <p className="banner banner-info">
-                {assessment.repeated_questions_count} of{" "}
-                {assessment.total_questions} questions are repeats, marked below.
-                They are graded but won&apos;t change your skill level.
-              </p>
-            )}
-
-            <form onSubmit={handleSubmit} className="stack-form">
-              {assessment.questions.map((q) => (
-                <fieldset key={q.id} className="question-card">
-                  <legend className="question-legend">
-                    Question {q.order_index} of {assessment.total_questions}
-                  </legend>
-
-                  <div className="question-meta">
-                    <span className="badge">
-                      {[formatSkillScope(q.skill_scope), q.skill_name]
-                        .filter(Boolean)
-                        .join(": ")}
-                    </span>
-                    <span className="badge badge-muted">{q.topic_name}</span>
-                    <span className="badge badge-muted">{q.difficulty}</span>
-                    {q.is_repeat && <span className="badge">Repeat</span>}
-                  </div>
-
-                  <p className="question-prompt">
-                    <CodeText text={q.prompt} />
-                  </p>
-
-                  {q.question_type === "mcq" && Array.isArray(q.options) ? (
-                    <div className="options-list">
-                      {q.options.map((opt) => {
-                        const inputId = `q-${q.id}-opt-${opt.key}`;
-                        return (
-                          <label
-                            key={opt.key}
-                            htmlFor={inputId}
-                            className="option-label"
-                          >
-                            <input
-                              id={inputId}
-                              type="radio"
-                              name={`question-${q.id}`}
-                              value={opt.key}
-                              checked={answers[q.id] === opt.key}
-                              onChange={(e) =>
-                                handleAnswerChange(q.id, e.target.value)
-                              }
-                            />
-                            <span>
-                              <strong>{opt.key}.</strong> <CodeText text={opt.text} />
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="form-field">
-                      <label htmlFor={`q-${q.id}-text`}>Your answer</label>
-                      <input
-                        id={`q-${q.id}-text`}
-                        name={`question-${q.id}`}
-                        type="text"
-                        maxLength={255}
-                        placeholder="Enter concise technical answer"
-                        value={answers[q.id] || ""}
-                        onChange={(e) =>
-                          handleAnswerChange(q.id, e.target.value)
-                        }
-                      />
-                    </div>
-                  )}
-                </fieldset>
-              ))}
-
+        {isReviewing ? (
+          <AssessmentReview
+            questions={questions}
+            answers={answers}
+            isSubmitting={isSubmitting}
+            onOpenQuestion={(q) => goTo(questions.indexOf(q))}
+            onSubmit={handleSubmit}
+          />
+        ) : (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              goTo(position + 1);
+            }}
+          >
+            <AssessmentQuestion
+              key={question.id}
+              question={question}
+              total={questions.length}
+              answer={answers[question.id]}
+              takesFocus={hasMoved}
+              onAnswer={handleAnswer}
+            />
+            <div className="button-row question-nav">
               <button
-                type="submit"
-                className="btn-primary"
-                disabled={isSubmitting}
+                type="button"
+                className="btn-secondary"
+                disabled={position === 0}
+                onClick={() => goTo(position - 1)}
               >
-                {isSubmitting ? "Evaluating answers..." : "Submit Assessment"}
+                Previous
               </button>
-            </form>
-          </>
+              <button type="submit" className="btn-primary">
+                {position === questions.length - 1 ? "Review Answers" : "Next"}
+              </button>
+            </div>
+          </form>
         )}
       </section>
     </main>

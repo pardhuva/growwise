@@ -56,13 +56,30 @@ test("a new student goes from a job to a readiness report", async ({ page, conte
   await expect(page.getByText("Not enough evidence")).toBeVisible();
 
   await page.getByRole("button", { name: "Start Assessment for This Job" }).click();
-  const questions = page.locator("fieldset");
-  await expect(questions).toHaveCount(6);
-  for (const question of await questions.all()) {
+  const answerQuestion = async (number) => {
+    const question = page.getByRole("group", { name: `Question ${number} of 6` });
+    await expect(question).toBeVisible();
     const options = question.getByRole("radio");
     if (await options.count()) await options.first().check();
     else await question.getByLabel("Your answer").fill("not sure");
+  };
+  for (const number of [1, 2, 3]) {
+    await answerQuestion(number);
+    await page.getByRole("button", { name: "Next" }).click();
   }
+  await expect(page.getByText("All answers saved.")).toBeVisible();
+
+  // Answers survive a reload, which opens the first blank question.
+  await page.reload();
+  await expect(page.getByText("3 of 6 answered")).toBeVisible();
+  await answerQuestion(4);
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page.getByText("2 questions are blank.")).toBeVisible();
+  await page.getByRole("button", { name: "Go to Blank Question" }).click();
+  await answerQuestion(5);
+  await page.getByRole("button", { name: "Next" }).click();
+  await answerQuestion(6);
+  await page.getByRole("button", { name: "Review Answers" }).click();
   await page.getByRole("button", { name: "Submit Assessment" }).click();
   await expect(page).toHaveURL(/\/results$/);
 

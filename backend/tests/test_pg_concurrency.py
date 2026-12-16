@@ -6,7 +6,12 @@ import pytest
 
 from app.core.config import app_settings
 from app.db.session import SessionLocal, engine
-from app.models.assessment import Assessment, SkillAssessmentResult, StudentAnswer
+from app.models.assessment import (
+    Assessment,
+    AssessmentQuestion,
+    SkillAssessmentResult,
+    StudentAnswer,
+)
 from app.models.catalog import CareerField, Skill, TechnologyPath
 from app.models.intelligence import (
     LearningEvidence,
@@ -22,6 +27,7 @@ from app.schemas.assessment import (
     AnswerSubmissionItem,
     AssessmentCreateRequest,
     AssessmentSubmitRequest,
+    DraftAnswersRequest,
 )
 from app.schemas.opportunity import OpportunityWrite
 from app.schemas.requirement import RequirementWrite
@@ -29,6 +35,7 @@ from app.services.assessment_service import (
     AssessmentAlreadySubmittedError,
     AssessmentInProgressError,
     create_assessment_for_user,
+    save_draft_answers,
     submit_assessment_answers,
 )
 from app.services.opportunity_service import (
@@ -534,3 +541,90 @@ def test_postgresql_simultaneous_suggestion_requests_stay_consistent(monkeypatch
         setup_db.query(User).filter_by(id=user_id).delete()
         setup_db.commit()
         setup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_saving_answers_while_submitting_takes_turns():
+    """A save is kept before submission or refused after it, never left behind."""
+    db = SessionLocal()
+    user = User(
+        name="PG Draft User",
+        email=f"pg_draft_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    user_id = user.id
+    selection = AssessmentCreateRequest(
+        career_field_id=db.query(CareerField.id)
+        .filter_by(slug="backend-engineering")
+        .scalar(),
+        technology_path_id=db.query(TechnologyPath.id)
+        .filter_by(slug="python-fastapi")
+        .scalar(),
+        question_count=6,
+    )
+
+    try:
+        for _ in range(10):
+            assessment = create_assessment_for_user(db, user_id, selection)
+            assessment_id = assessment.id
+            answers = [
+                AnswerSubmissionItem(
+                    assessment_question_id=question.id, submitted_answer="A"
+                )
+                for question in assessment.questions
+            ]
+            db.commit()
+            barrier = threading.Barrier(3)
+
+            def run(
+                action,
+                payload,
+                barrier=barrier,
+                assessment_id=assessment_id,
+            ) -> str:
+                session = SessionLocal()
+                try:
+                    barrier.wait(timeout=10)
+                    action(session, user_id, assessment_id, payload)
+                    return "ok"
+                except AssessmentAlreadySubmittedError:
+                    return "closed"
+                finally:
+                    session.close()
+
+            draft = DraftAnswersRequest(answers=answers)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                saves = [pool.submit(run, save_draft_answers, draft) for _ in range(2)]
+                submission = pool.submit(
+                    run, submit_assessment_answers, AssessmentSubmitRequest(answers=answers)
+                )
+                assert submission.result(timeout=20) == "ok"
+                for save in saves:
+                    assert save.result(timeout=20) in ("ok", "closed")
+
+            leftovers = (
+                db.query(AssessmentQuestion)
+                .filter_by(assessment_id=assessment_id)
+                .filter(AssessmentQuestion.draft_answer.isnot(None))
+                .count()
+            )
+            assert leftovers == 0
+            db.commit()
+    finally:
+        db.rollback()
+        for model in (
+            LearningEvidenceQuestion,
+            LearningEvidence,
+            SkillProgressHistory,
+            StudentSkillState,
+        ):
+            db.query(model).filter_by(user_id=user_id).delete()
+        for assessment in db.query(Assessment).filter_by(user_id=user_id):
+            db.delete(assessment)
+        db.flush()
+        db.query(User).filter_by(id=user_id).delete()
+        db.commit()
+        db.close()

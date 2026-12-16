@@ -32,6 +32,11 @@ export async function getAssessment(assessmentId) {
   return response.data;
 }
 
+/** Keep answers for later without grading them. `answers` is as for submitting. */
+export async function saveDraftAnswers(assessmentId, answers) {
+  await api.put(`/assessments/${assessmentId}/draft-answers`, { answers });
+}
+
 export async function submitAssessment(assessmentId, answers) {
   const response = await api.post(`/assessments/${assessmentId}/submit`, {
     answers,

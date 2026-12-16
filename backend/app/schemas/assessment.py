@@ -91,6 +91,8 @@ class AssessmentQuestionPublicResponse(BaseModel):
     options: list[QuestionOptionSchema] | None = None
     # The student has already been shown this question's answer.
     is_repeat: bool
+    # What the student has answered so far, before submitting.
+    draft_answer: str | None = None
 
 
 class AssessmentSummaryResponse(BaseModel):
@@ -126,8 +128,8 @@ class AnswerSubmissionItem(BaseModel):
     submitted_answer: str | None = Field(default=None, max_length=255)
 
 
-class AssessmentSubmitRequest(BaseModel):
-    """Submitted answers for an in-progress assessment."""
+class AssessmentAnswersRequest(BaseModel):
+    """Answers to one or more different questions of an assessment."""
 
     answers: list[AnswerSubmissionItem] = Field(..., min_length=1)
 
@@ -145,6 +147,14 @@ class AssessmentSubmitRequest(BaseModel):
                 )
             seen.add(item.assessment_question_id)
         return answers
+
+
+class AssessmentSubmitRequest(AssessmentAnswersRequest):
+    """Submitted answers for an in-progress assessment."""
+
+
+class DraftAnswersRequest(AssessmentAnswersRequest):
+    """Answers to keep for later. Questions left out are not changed."""
 
 
 class SkillResultResponse(BaseModel):

@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.seed_assessment_catalog import seed_assessment_catalog
-from app.models.assessment import AssessmentQuestion
+from app.models.assessment import AssessmentQuestion, StudentAnswer
 from app.models.catalog import (
     CareerField,
     CareerFieldSkill,
@@ -12,6 +12,7 @@ from app.models.catalog import (
     TechnologyPathSkill,
     Topic,
 )
+from app.models.intelligence import LearningEvidence
 from app.services.scoring import classify_proficiency_band
 
 
@@ -777,3 +778,105 @@ def test_insufficient_questions_graceful_cap_and_untested_skills(
     )
     assert submit_res.status_code == 200
     assert len(submit_res.json()["skill_gap_report"]["untested_skills"]) == 3
+
+
+def _start_assessment(
+    client: TestClient, db_session: Session, headers: dict[str, str]
+) -> dict:
+    field_id, path_id = _get_backend_fastapi_ids(db_session)
+    response = client.post(
+        "/assessments",
+        json={
+            "career_field_id": field_id,
+            "technology_path_id": path_id,
+            "question_count": 6,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+def _drafts(client: TestClient, assessment_id: int, headers: dict[str, str]) -> list:
+    detail = client.get(f"/assessments/{assessment_id}", headers=headers).json()
+    return [question["draft_answer"] for question in detail["questions"]]
+
+
+def test_answers_are_kept_until_submission_and_never_graded(
+    client: TestClient, db_session: Session
+):
+    seed_assessment_catalog(db_session)
+    headers = _register_and_login(client, name="Draft", email="draft@example.com")
+    assessment = _start_assessment(client, db_session, headers)
+    url = f"/assessments/{assessment['id']}"
+    ids = [question["id"] for question in assessment["questions"]]
+    assert _drafts(client, assessment["id"], headers) == [None] * 6
+
+    def save(*answers: tuple[int, str | None]) -> int:
+        return client.put(
+            f"{url}/draft-answers",
+            json={
+                "answers": [
+                    {"assessment_question_id": qid, "submitted_answer": text}
+                    for qid, text in answers
+                ]
+            },
+            headers=headers,
+        ).status_code
+
+    assert save((ids[0], "A"), (ids[1], "B")) == 204
+    # A later save changes only the questions it names, and can clear one.
+    assert save((ids[0], "C"), (ids[1], "")) == 204
+    assert save((ids[2], "D")) == 204
+    assert _drafts(client, assessment["id"], headers) == ["C", None, "D", None, None, None]
+
+    # Saving is not answering: nothing is graded and no evidence exists.
+    assert db_session.query(StudentAnswer).count() == 0
+    assert db_session.query(LearningEvidence).count() == 0
+
+    # Submitting grades exactly what was sent, not what was saved earlier.
+    submitted = client.post(
+        f"{url}/submit",
+        json={"answers": [{"assessment_question_id": ids[0], "submitted_answer": "B"}]},
+        headers=headers,
+    )
+    assert submitted.status_code == 200
+    reviews = submitted.json()["question_reviews"]
+    assert [review["submitted_answer"] for review in reviews] == ["B"] + [None] * 5
+    assert _drafts(client, assessment["id"], headers) == [None] * 6
+
+    # A save that arrives after submission is refused.
+    assert save((ids[0], "A")) == 409
+    assert _drafts(client, assessment["id"], headers) == [None] * 6
+
+
+def test_saving_answers_is_limited_to_the_students_own_questions(
+    client: TestClient, db_session: Session
+):
+    seed_assessment_catalog(db_session)
+    owner = _register_and_login(client, name="Owner", email="owner.d@example.com")
+    other = _register_and_login(client, name="Other", email="other.d@example.com")
+    assessment = _start_assessment(client, db_session, owner)
+    foreign = _start_assessment(client, db_session, other)
+    url = f"/assessments/{assessment['id']}/draft-answers"
+    own_id = assessment["questions"][0]["id"]
+
+    def body(*answers: tuple[int, str]) -> dict:
+        return {
+            "answers": [
+                {"assessment_question_id": qid, "submitted_answer": text}
+                for qid, text in answers
+            ]
+        }
+
+    client.cookies.clear()
+    assert client.put(url, json=body((own_id, "A"))).status_code == 401
+    assert client.put(url, json=body((own_id, "A")), headers=other).status_code == 404
+    # One wrong question refuses the whole request.
+    mixed = body((own_id, "A"), (foreign["questions"][0]["id"], "A"))
+    assert client.put(url, json=mixed, headers=owner).status_code == 422
+    too_long = body((own_id, "x" * 256))
+    assert client.put(url, json=too_long, headers=owner).status_code == 422
+    repeated = body((own_id, "A"), (own_id, "B"))
+    assert client.put(url, json=repeated, headers=owner).status_code == 422
+    assert _drafts(client, assessment["id"], owner) == [None] * 6

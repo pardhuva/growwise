@@ -209,6 +209,12 @@ h2 {
   border-color: #bfdbfe;
 }
 
+.banner-warning {
+  background-color: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
 .form-footer {
   margin: 1.25rem 0 0;
   color: #475569;
@@ -310,6 +316,94 @@ h2 {
   padding: 1.15rem;
   margin: 0;
   background-color: #ffffff;
+}
+
+.question-card:focus {
+  outline: none;
+}
+
+.answer-progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #1d4ed8;
+}
+
+.save-status {
+  margin: 0.35rem 0 1rem;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.question-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.question-map button {
+  font: inherit;
+  font-weight: 600;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.question-map button:hover {
+  background-color: #f1f5f9;
+}
+
+.question-map button.is-answered {
+  background-color: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1e40af;
+}
+
+.question-map button[aria-current] {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a;
+}
+
+.question-nav {
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.review-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.review-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.review-list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-list .review-prompt {
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+.review-blank {
+  font-weight: 600;
+  color: #92400e;
 }
 
 .question-legend {

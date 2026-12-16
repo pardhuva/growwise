@@ -147,6 +147,9 @@ class AssessmentQuestion(Base):
         nullable=True,
     )
     explanation_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Saved while the student works, and cleared on submission. It is never
+    # graded or used as evidence: only a submitted answer is.
+    draft_answer: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     assessment = relationship("Assessment", back_populates="questions")
     question = relationship("Question")

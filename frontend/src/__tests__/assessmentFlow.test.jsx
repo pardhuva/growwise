@@ -308,6 +308,9 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           config,
         };
       }
+      if (config.url === "/assessments/42/draft-answers") {
+        return { data: "", status: 204, statusText: "", headers: {}, config };
+      }
       if (config.url === "/assessments/42/submit" && config.method === "post") {
         submitted = true;
         return {
@@ -352,12 +355,14 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText(/1 of 2 questions are repeats, marked below/i)
+      screen.getByText(/1 of 2 questions are repeats, marked "Repeat"/i)
     ).toBeInTheDocument();
     expect(screen.getAllByText("Repeat")).toHaveLength(1);
 
     await user.click(screen.getByLabelText(/201 Created/i));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText(/your answer/i), "Inject");
+    await user.click(screen.getByRole("button", { name: "Review Answers" }));
     await user.click(
       screen.getByRole("button", { name: /submit assessment/i })
     );

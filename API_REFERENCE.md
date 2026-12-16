@@ -124,7 +124,8 @@ Both accept optional `skill_ids`, which must be linked to the job. `POST` also a
 | `GET /assessments/preview` | How many questions would be repeats. Saves nothing |
 | `POST /assessments` | Start one for a career track, with 6 to 30 questions |
 | `GET /assessments` | The student's assessments of both kinds |
-| `GET /assessments/{assessment_id}` | The questions, without answers |
+| `GET /assessments/{assessment_id}` | The questions and the student's saved answers, without the correct answers |
+| `PUT /assessments/{assessment_id}/draft-answers` | Save some answers without submitting. Questions left out do not change, and an empty answer clears one. 409 once submitted or closed |
 | `POST /assessments/{assessment_id}/submit` | Submit the answers and get the results. Only once |
 | `GET /assessments/{assessment_id}/results` | The results, with answers and explanations |
 

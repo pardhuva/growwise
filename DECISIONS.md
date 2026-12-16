@@ -121,3 +121,15 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 30. Background work without a queue
 **Why:** one process does one search per student at a time, with its status in PostgreSQL. A queue would add a service for no gain.
 **Cost:** a restart stops a search, and the student must start it again.
+
+### 31. Answers are saved on the server while the student works
+**Why:** a refresh used to lose every answer. Saving on the server also lets a student continue on another device. Saved answers are kept apart from submitted ones, so they can never become evidence.
+**Cost:** one more column, and a small request for each answer.
+
+### 32. One question at a time, with a review before submitting
+**Why:** a student trying the app submitted a blank answer without noticing. The review lists the blank ones, and the Enter key can no longer submit.
+**Cost:** one more step for a student who has answered everything.
+
+### 33. "Add All" is still the student's confirmation
+**Why:** copying each requirement by hand put a tester off. One click finds them and one click adds them, but only after the list has been shown, and every item can be dismissed, edited or removed.
+**Cost:** a student in a hurry may add a wrong one. The screen says how often that happened in our test. The feature stays off by default and in production, because no approach has passed the quality bar.
