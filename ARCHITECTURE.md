@@ -38,6 +38,7 @@ Three service files are pure functions with no database: `scoring.py` (proficien
 | `requirement_service` | A job's requirements, their skill links and the gap report |
 | `journey_service` | A job's preparation plan, and the dashboard with its next steps. Combines the other services and stores nothing |
 | `extraction` | Find likely requirements in a job description, with rules and the local model |
+| `agents/` | Four AI agents and the orchestrator that runs them in a fixed order. See [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) |
 | `suggestion_service` | Run a search in the background, and record what the student accepts or dismisses. Off by default |
 | `skill_matching` | Find skill names and aliases in text. No AI |
 | `llm_service`, `llm_provider`, `ollama_client` | See [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) |

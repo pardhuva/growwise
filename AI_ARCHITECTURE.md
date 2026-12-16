@@ -2,7 +2,7 @@
 
 ## Current status
 
-**No AI feature is available to students yet.** Suggested requirements, with a review screen, are built but switched off, because extraction has **not reached the quality bar**. The project owner can switch them on locally to try them. A production server refuses to start with them on.
+**One AI feature is available: the AI Preparation Workspace, a first version with four agents.** Suggested requirements, with a review screen, are built but switched off, because extraction has **not reached the quality bar**. The project owner can switch them on locally to try them. A production server refuses to start with them on.
 
 **Only local models are used.** The project owner decided on 2026-12-16 not to spend money on cloud models.
 
@@ -11,10 +11,10 @@ Everything students see today (grading, proficiency, gaps, readiness, skill matc
 | Feature | Phase | Status |
 |---|---|---|
 | Suggest requirements from a job description | 7 | Built and switched off; below the quality bar |
-| Suggest preparation tasks | 8 | Not started |
+| Suggest preparation tasks | 8 | First version: Planning Agent |
 | Extract claims from a resume | 9 | Not started |
-| Tutor that cites its sources | 10 | Not started |
-| Mock interviews | 11 | Not started |
+| Tutor that cites its sources | 10 | First version: Learning Agent. No document search yet |
+| Mock interviews | 11 | First version: Interview Agent |
 
 ## The line AI may not cross
 
@@ -48,6 +48,31 @@ feature code
 Fallback goes only from external to local, so student data cannot leave the machine by accident.
 
 Every request is recorded in `llm_calls` with its task, prompt version, model, outcome, time and tokens. Prompts, answers and students are never recorded.
+
+## The four agents
+
+```text
+Opportunity Intelligence -> Planning -> Learning -> Interview
+        facts and notes ----^  first skill --^---------^
+```
+
+The code is in `backend/app/services/agents`. The order is fixed, so agents can never call each other in a loop. All four share the one local model, with their own instructions and their own checked input and output (`contracts.py`).
+
+| Agent | Python decides | The model writes |
+|---|---|---|
+| Opportunity Intelligence | Met, gap, unverified, unmapped | A summary, and why each skill matters |
+| Planning | Tasks, order, minutes, dates | Activities and advice for the first two skills |
+| Learning | Which Growwise notes are shown | The explanation and answers |
+| Interview | The rubric points | The question, its key points, and whether an answer says each one |
+
+- **Limits:** one repair per call, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
+- **Failure:** the step says why it failed. Facts stay visible, and nothing is made up in place of the model's text.
+- **No RAG:** the Learning Agent gets the skill's description, and explanations of questions the student has already answered. They are chosen by shared words.
+- **Practice only:** interview feedback never becomes evidence.
+
+### Measured quality
+
+`python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository. **Nothing else the agents write has been measured.** In trials the model sometimes wrote wrong facts, so the screen marks all of it as AI text that may be wrong.
 
 ## Requirement extraction
 

@@ -136,6 +136,10 @@ Then, in a second terminal:
 cd frontend; $env:E2E_BASE_URL = "http://localhost:8200"; $env:E2E_BROWSER = "msedge"; npm run test:e2e
 ```
 
+The test of the four agents needs a real model, so it is skipped unless Ollama is running and you set `$env:E2E_AGENTS = "1"`. It takes about 3 minutes.
+
+**To try the agents yourself:** run the migrations, start Ollama, the backend and the frontend, add a job with requirements, then open **AI Workspace**.
+
 The test of suggested requirements is skipped while they are off. To include it, keep Ollama running and also set `$env:REQUIREMENT_SUGGESTIONS = "rules_and_ai"` before starting the server.
 
 ## Settings

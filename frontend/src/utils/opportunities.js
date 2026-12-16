@@ -34,6 +34,13 @@ export const KIND_LABELS = {
   qualification: "Qualification",
 };
 
+export const REQUIREMENT_STATUS_LABELS = {
+  met: "Met",
+  gap: "Gap",
+  unverified: "Not verified yet",
+  unmapped: "Not covered by Growwise",
+};
+
 /** The student's current calendar day, such as "2026-12-16". */
 export function localToday(now = new Date()) {
   const pad = (value) => String(value).padStart(2, "0");

@@ -166,6 +166,12 @@ export default function OpportunityDetailPage() {
 
         <OpportunityReadiness key={id} opportunityId={id} />
 
+        <p>
+          <Link to={`/workspace/${id}`}>
+            Prepare for this job in the AI Workspace
+          </Link>
+        </p>
+
         <DeleteOpportunity id={id} />
       </section>
     </main>

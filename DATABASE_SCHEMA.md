@@ -9,6 +9,7 @@ users 1--1 student_profiles
 users 1--* login_sessions
 users 1--* opportunities 1--* opportunity_requirements 1--* requirement_skills *--1 skills
 opportunities 1--* suggestion_runs 1--* requirement_suggestions *--0..1 opportunity_requirements
+opportunities 1--* agent_runs 1--* agent_steps
 users 1--* assessments 1--* assessment_questions 1--1 student_answers
 users 1--* learning_evidence 1--* learning_evidence_questions *--1 questions
 users 1--* student_skill_states *--1 skills
@@ -47,6 +48,8 @@ Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again
 | `opportunities` | user_id, title, company_name, job_description, application_deadline?, job_url?, application_status, created_at, updated_at | The job description keeps its original text. `application_status`: interested, preparing, applied, online_assessment, interview, selected, rejected, withdrawn |
 | `opportunity_requirements` | opportunity_id, kind, importance, text, skill_match, created_at, updated_at | Deleted with the job. `kind`: skill, responsibility, qualification. `importance`: required, preferred. `skill_match`: all, any |
 | `requirement_skills` | requirement_id, skill_id, origin | Deleted with the requirement. `origin`: alias (matched from the text) or student. No rows means "not covered" |
+| `agent_runs` | opportunity_id, status, created_at, finished_at? | One run of the four agents. `status`: running, completed, partial, failed. Deleted with the job |
+| `agent_steps` | run_id, agent, action, status, error?, model?, input_json?, output_json?, started_at?, finished_at? | One piece of work by one agent. Holds practice and advice, **never evidence** |
 | `suggestion_runs` | opportunity_id, status, method, version, source_text, unchecked_lines?, created_at, finished_at? | One search for requirements. `source_text` is a copy, so editing the job cannot move the quotes. `status`: running, completed, failed. `method`: rules, rules_and_ai. Deleted with the job |
 | `requirement_suggestions` | run_id, source_start, source_end, kind, importance, found_by, decision, decided_at?, requirement_id? | **Not a requirement.** The quote is `source_text[source_start:source_end]`. `found_by`: rule, ai. `decision`: pending, added, dismissed. `requirement_id` is what the student added |
 
@@ -106,5 +109,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `c4f1a7e2b9d0` | Answers saved before submission |
 | `d8b3e6f1a2c4` | Application status and daily study time. Existing jobs become "interested" |
 | `e5a9c2d7f3b1` | Login sessions. Everyone has to log in once more |
+| `f7b2d4e9a1c6` | Agent runs and their steps. Only adds tables |
 
 The last six only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

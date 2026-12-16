@@ -79,6 +79,9 @@ login_attempts = AttemptLimiter(limit=200, window_seconds=FIFTEEN_MINUTES)
 registrations = AttemptLimiter(limit=60, window_seconds=60 * 60)
 # Requirement searches by one student. Each can keep the local model busy.
 suggestion_runs = AttemptLimiter(limit=10, window_seconds=60 * 60)
+# Agent work by one student: whole runs, and single questions or answers.
+agent_runs = AttemptLimiter(limit=10, window_seconds=60 * 60)
+agent_steps = AttemptLimiter(limit=60, window_seconds=60 * 60)
 
 
 def client_address(request: Request) -> str:

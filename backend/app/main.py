@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import app_settings, check_production_settings
 from app.core.observability import install_observability
 from app.db.session import SessionLocal, get_db
+from app.routers.agents import router as agents_router
 from app.routers.assessments import router as assessments_router
 from app.routers.auth import router as auth_router
 from app.routers.catalog import router as catalog_router
@@ -21,6 +22,7 @@ from app.routers.targeted_assessments import (
     router as targeted_assessments_router,
 )
 from app.routers.teaching import router as teaching_router
+from app.services.agents import orchestrator as agents
 from app.services.llm_service import close_llm_service
 from app.services.suggestion_service import fail_interrupted_runs, is_enabled
 
@@ -31,13 +33,16 @@ logger = logging.getLogger("growwise")
 async def lifespan(_app: FastAPI):
     """Manage application-scoped resources such as reusable HTTP clients."""
     check_production_settings()
+    cleanups = [agents.fail_interrupted]
     if is_enabled():
+        cleanups.append(fail_interrupted_runs)
+    for close_interrupted in cleanups:
         try:
             with SessionLocal() as db:
-                fail_interrupted_runs(db)
+                close_interrupted(db)
         except Exception:
             # The rest of the app must still start, for example before migrating.
-            logger.exception("Could not close interrupted suggestion runs")
+            logger.exception("Could not close work that a restart interrupted")
     yield
     close_llm_service()
 
@@ -67,6 +72,7 @@ app.include_router(requirements_router)
 app.include_router(suggestions_router)
 app.include_router(targeted_assessments_router)
 app.include_router(journey_router)
+app.include_router(agents_router)
 app.include_router(teaching_router)
 
 

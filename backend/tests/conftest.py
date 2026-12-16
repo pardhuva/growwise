@@ -57,6 +57,8 @@ def fresh_rate_limits() -> None:
         rate_limit.login_failures,
         rate_limit.registrations,
         rate_limit.suggestion_runs,
+        rate_limit.agent_runs,
+        rate_limit.agent_steps,
     ):
         limiter.clear()
 
@@ -77,9 +79,10 @@ def client(
 
     app.dependency_overrides[get_db] = override_get_db
     # Background work opens its own session on the same test database.
-    app.dependency_overrides[get_session_factory] = lambda: sessionmaker(
-        bind=db_session.get_bind(), autoflush=False
-    )
+    open_session = sessionmaker(bind=db_session.get_bind(), autoflush=False)
+    app.dependency_overrides[get_session_factory] = lambda: open_session
+    # So does the clean-up at startup, which would otherwise use the real one.
+    monkeypatch.setattr("app.main.SessionLocal", open_session)
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

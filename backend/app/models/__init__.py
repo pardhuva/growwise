@@ -1,3 +1,4 @@
+from app.models.agent_run import AgentRun, AgentStep
 from app.models.assessment import (
     Assessment,
     AssessmentQuestion,
@@ -33,6 +34,8 @@ __all__ = [
     "StudentProfile",
     "LLMCall",
     "LoginSession",
+    "AgentRun",
+    "AgentStep",
     "CareerField",
     "TechnologyPath",
     "Skill",

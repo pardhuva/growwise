@@ -170,3 +170,7 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 42. Growwise advises applying only with proof
 **Why:** the dashboard said "apply" whenever it had nothing left to suggest, even for a job with no skill it knows. Having nothing to check is not the same as being ready.
 **Cost:** jobs with many uncovered requirements never reach "apply". The student gets a list to check instead.
+
+### 43. Four agents in a fixed order, without a framework
+**Why:** each agent has its own job, instructions and checked output, and the order never changes. Plain Python is enough for that, and nothing can loop. One small local model serves all four.
+**Cost:** agents cannot choose their own next step. A run takes 2 to 3 minutes on a CPU, and the model's text can be wrong, so the screen marks it.

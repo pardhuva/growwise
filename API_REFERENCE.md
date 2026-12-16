@@ -99,6 +99,22 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 
 In the gap report, `readiness_percentage` is null until `coverage_percentage` reaches `minimum_coverage_for_readiness`. Neither is a chance of being selected. The rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## AI Preparation Workspace
+
+Four agents work on one job. Everything they produce is practice or advice, never evidence.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /opportunities/{opportunity_id}/agents` | The latest run with every step, and whether the facts changed since |
+| `POST /opportunities/{opportunity_id}/agents/runs` | Start all four agents |
+| `POST /opportunities/{opportunity_id}/agents/explanations` | Ask the Learning Agent. `skill_id`, and an optional `question` |
+| `POST /opportunities/{opportunity_id}/agents/interview/questions` | Ask for a new interview question on `skill_id` |
+| `POST /opportunities/{opportunity_id}/agents/interview/answers` | Send `question_step_id` and `answer` to get feedback |
+
+- Each `POST` returns 202 and works in the background. Read the `GET` until no step is `pending` or `running`.
+- A `partial` step has the facts but not the model's text. `error` says why.
+- 409 without requirements, while agents are working, or when a question already has feedback. 429 after 10 runs or 60 other requests in an hour.
+
 ## Suggested requirements
 
 Off by default, see `REQUIREMENT_SUGGESTIONS` in [SETUP.md](SETUP.md). A suggestion is not a requirement and does not affect readiness.

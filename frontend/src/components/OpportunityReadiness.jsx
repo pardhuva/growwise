@@ -8,19 +8,12 @@ import {
   updateRequirement,
 } from "../services/opportunityService";
 import { getApiErrorMessage } from "../utils/errorMessages";
-import { KIND_LABELS } from "../utils/opportunities";
+import { KIND_LABELS, REQUIREMENT_STATUS_LABELS } from "../utils/opportunities";
 import { formatBand } from "../utils/proficiency";
 import PreparationPlan from "./PreparationPlan";
 import RequirementForm from "./RequirementForm";
 import SuggestionReview from "./SuggestionReview";
 import TargetedAssessment from "./TargetedAssessment";
-
-const STATUS_LABELS = {
-  met: "Met",
-  gap: "Gap",
-  unverified: "Not verified yet",
-  unmapped: "Not covered by Growwise",
-};
 
 // Short enough for four table columns on a phone.
 const COLUMN_LABELS = {
@@ -111,7 +104,7 @@ function describeSkill(skill) {
 function RequirementItem({ item, onEdit, onDelete }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const status = item.counts_towards_readiness
-    ? STATUS_LABELS[item.status]
+    ? REQUIREMENT_STATUS_LABELS[item.status]
     : "Check this yourself";
 
   return (

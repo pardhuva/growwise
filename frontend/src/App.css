@@ -755,6 +755,86 @@ h2 {
   color: #334155;
 }
 
+.page-container > .card + .card {
+  margin-top: 1rem;
+}
+
+.agent-list,
+.agent-turns {
+  list-style: none;
+  padding: 0;
+}
+
+.agent-item {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  column-gap: 0.75rem;
+  align-items: center;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.agent-item .badge {
+  justify-self: start;
+}
+
+.agent-item .field-hint,
+.agent-error {
+  grid-column: 2;
+  margin: 0;
+}
+
+.agent-error {
+  color: #92400e;
+  font-size: 0.9rem;
+}
+
+.agent-finding,
+.agent-turn {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.agent-finding .badge {
+  margin-right: 0.5rem;
+}
+
+.agent-finding .field-hint {
+  display: block;
+}
+
+.agent-turn blockquote {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid #94a3b8;
+}
+
+/* Sets what a model wrote apart from what Growwise itself knows. */
+.ai-text {
+  padding: 0.65rem 0.85rem;
+  margin: 0.5rem 0;
+  background-color: #f5f3ff;
+  border-left: 3px solid #7c3aed;
+  border-radius: 0 6px 6px 0;
+}
+
+.ai-text p:last-child,
+.ai-text ul:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 480px) {
+  .agent-item {
+    grid-template-columns: 1fr;
+    row-gap: 0.25rem;
+  }
+
+  .agent-item .field-hint,
+  .agent-error {
+    grid-column: 1;
+  }
+}
+
 code {
   padding: 0.1rem 0.3rem;
   font-size: 0.92em;
