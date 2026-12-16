@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalog import (
@@ -27,6 +28,16 @@ def list_career_fields(db: Session) -> list[CareerField]:
         db.query(CareerField)
         .filter(CareerField.is_active.is_(True))
         .order_by(CareerField.id)
+        .all()
+    )
+
+
+def list_skills(db: Session) -> list[Skill]:
+    """Return all active skills by name, for linking to job requirements."""
+    return (
+        db.query(Skill)
+        .filter(Skill.is_active.is_(True))
+        .order_by(func.lower(Skill.name))
         .all()
     )
 

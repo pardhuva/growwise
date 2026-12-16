@@ -8,6 +8,7 @@ from app.models.catalog import (
     CareerFieldSkill,
     Question,
     Skill,
+    SkillAlias,
     TechnologyPath,
     TechnologyPathSkill,
     Topic,
@@ -154,6 +155,37 @@ SKILLS = [
         "description": "Entity mapping, fetch strategies, transactions, and N+1 prevention.",
     },
 ]
+
+# Other names job descriptions use. Everyday words that could match by accident,
+# such as "rest", "express" or "spring" alone, are left out on purpose.
+SKILL_ALIASES = {
+    "http-rest-apis": [
+        "http", "rest api", "rest apis", "restful", "restful api", "restful apis",
+        "api design", "api development", "web services",
+    ],
+    "database-fundamentals": [
+        "sql", "postgresql", "postgres", "mysql", "relational database",
+        "relational databases", "rdbms", "database", "databases",
+    ],
+    "auth-and-security": [
+        "authentication", "authorization", "oauth", "oauth2", "jwt", "rbac",
+    ],
+    "caching": ["cache", "redis", "memcached"],
+    "system-design": ["distributed systems", "microservices"],
+    "scalability": ["horizontal scaling", "high availability"],
+    "python": ["python3", "python 3"],
+    "fastapi": ["fast api", "pydantic"],
+    "sqlalchemy": ["sql alchemy"],
+    "python-async": ["asyncio", "async python", "python async"],
+    "django-drf": ["django", "drf", "django rest framework"],
+    "javascript": ["js", "es6", "ecmascript"],
+    "nodejs": ["node", "nodejs", "node js"],
+    "express": ["expressjs", "express js"],
+    "node-event-loop": ["event loop"],
+    "java": ["core java", "java 8", "java 11", "java 17", "java 21"],
+    "spring-boot": ["springboot", "spring framework", "spring mvc"],
+    "jpa-hibernate": ["hibernate", "jpa", "spring data jpa"],
+}
 
 CAREER_FIELD_SKILLS = {
     "backend-engineering": [
@@ -993,6 +1025,7 @@ def seed_assessment_catalog(db: Session) -> dict[str, int]:
         "career_fields": 0,
         "technology_paths": 0,
         "skills": 0,
+        "skill_aliases": 0,
         "topics": 0,
         "questions": 0,
     }
@@ -1039,6 +1072,13 @@ def seed_assessment_catalog(db: Session) -> dict[str, int]:
             db.flush()
             created_counts["skills"] += 1
         skills_by_slug[item["slug"]] = skill
+
+    known_aliases = {row[0] for row in db.query(SkillAlias.alias)}
+    for skill_slug, aliases in SKILL_ALIASES.items():
+        for alias in aliases:
+            if alias not in known_aliases:
+                db.add(SkillAlias(skill_id=skills_by_slug[skill_slug].id, alias=alias))
+                created_counts["skill_aliases"] += 1
 
     for field_slug, skill_slugs in CAREER_FIELD_SKILLS.items():
         field = fields_by_slug[field_slug]

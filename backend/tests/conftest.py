@@ -2,7 +2,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -19,6 +19,12 @@ def db_session() -> Generator[Session, None, None]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    if test_engine.dialect.name == "sqlite":
+        # SQLite ignores foreign keys unless asked; PostgreSQL always enforces them.
+        @event.listens_for(test_engine, "connect")
+        def enforce_foreign_keys(connection, _record):
+            connection.execute("PRAGMA foreign_keys=ON")
+
     TestingSessionLocal = sessionmaker(
         bind=test_engine,
         autoflush=False,

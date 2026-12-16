@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import zip_longest
 import logging
+import random
 
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Query, Session, selectinload
 
 from app.models.assessment import (
     Assessment,
@@ -16,7 +16,6 @@ from app.models.assessment import (
 )
 from app.models.catalog import Question
 from app.models.student_profile import StudentProfile
-from app.models.user import User
 from app.schemas.assessment import (
     AssessmentCreateRequest,
     AssessmentSelectionRequest,
@@ -87,6 +86,20 @@ def _normalize_experience_level(
         if normalized in DIFFICULTY_ORDER_BY_LEVEL:
             return normalized
     return "beginner"
+
+
+def resolve_experience_level(
+    db: Session,
+    user_id: int,
+    requested_level: str | None,
+) -> str:
+    """Use the requested level, else the profile's, else beginner."""
+    profile = (
+        db.query(StudentProfile)
+        .filter(StudentProfile.user_id == user_id)
+        .first()
+    )
+    return _normalize_experience_level(requested_level, profile)
 
 
 @dataclass(frozen=True)
@@ -190,7 +203,7 @@ def _build_spread_difficulty_schedule(
     return schedule
 
 
-def _select_questions_deterministically(
+def select_questions(
     resolved_skills: list[dict],
     questions_by_skill: dict[int, list[Question]],
     experience_level: str,
@@ -311,14 +324,8 @@ def _choose_questions(
     payload: AssessmentSelectionRequest,
 ) -> QuestionSelection:
     """Choose an assessment's questions without saving anything."""
-    profile = (
-        db.query(StudentProfile)
-        .filter(StudentProfile.user_id == user_id)
-        .first()
-    )
-    experience_level = _normalize_experience_level(
-        payload.experience_level,
-        profile,
+    experience_level = resolve_experience_level(
+        db, user_id, payload.experience_level
     )
 
     _, _, common_skills, path_specific_skills = get_resolved_skills_for_path(
@@ -350,7 +357,7 @@ def _choose_questions(
         user_id=user_id,
         question_ids=[question.id for question in active_questions],
     )
-    chosen = _select_questions_deterministically(
+    chosen = select_questions(
         resolved_skills=resolved_skills,
         questions_by_skill=questions_by_skill,
         experience_level=experience_level,
@@ -397,6 +404,84 @@ def preview_assessment_for_user(
     }
 
 
+def close_in_progress(
+    db: Session,
+    attempts: Query,
+    force_new: bool,
+    message: str,
+) -> None:
+    """Abandon unfinished attempts if asked to, and otherwise refuse to start."""
+    in_progress = (
+        attempts.filter(Assessment.status == "in_progress").with_for_update().all()
+    )
+    if in_progress and not force_new:
+        raise AssessmentInProgressError(message)
+    for assessment in in_progress:
+        assessment.status = "abandoned"
+    db.flush()
+
+
+def _shuffle_options(
+    question: Question,
+    assessment_id: int,
+) -> tuple[list[dict[str, str]] | None, str]:
+    """Return the options in a new order, with the matching correct letter.
+
+    The question bank favours some letters, which would reward guessing. The
+    order is fixed per assessment, and only the snapshot is affected.
+    """
+    if question.question_type != "mcq" or not question.options:
+        return question.options, question.correct_answer
+    shuffled = list(question.options)
+    random.Random(f"{assessment_id}:{question.id}").shuffle(shuffled)
+    correct_answer = question.correct_answer
+    options = []
+    for position, option in zip(question.options, shuffled, strict=True):
+        options.append({"key": position["key"], "text": option["text"]})
+        if option["key"] == question.correct_answer:
+            correct_answer = position["key"]
+    return options, correct_answer
+
+
+def save_new_assessment(
+    db: Session,
+    assessment: Assessment,
+    questions: list[tuple[Question, str]],
+    in_progress_message: str,
+) -> Assessment:
+    """Save an assessment with a snapshot of each `(question, skill_scope)`."""
+    assessment.status = "in_progress"
+    assessment.total_questions = len(questions)
+    assessment.correct_count = 0
+    db.add(assessment)
+    try:
+        db.flush()
+        for idx, (question, skill_scope) in enumerate(questions, start=1):
+            options, correct_answer = _shuffle_options(question, assessment.id)
+            db.add(
+                AssessmentQuestion(
+                    assessment_id=assessment.id,
+                    question_id=question.id,
+                    skill_id=question.skill_id,
+                    topic_id=question.topic_id,
+                    skill_scope=skill_scope,
+                    order_index=idx,
+                    question_type=question.question_type,
+                    difficulty=question.difficulty,
+                    prompt_snapshot=question.prompt,
+                    options_snapshot=options,
+                    correct_answer_snapshot=correct_answer,
+                    accepted_answers_snapshot=question.accepted_answers,
+                    explanation_snapshot=question.explanation,
+                )
+            )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AssessmentInProgressError(in_progress_message) from exc
+    return get_user_assessment_detail(db, assessment.user_id, assessment.id)
+
+
 def create_assessment_for_user(
     db: Session,
     user_id: int,
@@ -409,85 +494,31 @@ def create_assessment_for_user(
         payload.technology_path_id,
     )
 
-    # Lock the user row on PostgreSQL to serialize concurrent assessment creation
-    # and keep attempt numbering / force_new transitions race-free.
-    db.query(User.id).filter(User.id == user_id).with_for_update().first()
+    # Serialize concurrent creation, so attempt numbers and replacing an
+    # unfinished attempt are free of races.
+    lock_student(db, user_id)
 
-    in_progress = (
-        db.query(Assessment)
-        .filter(
-            Assessment.user_id == user_id,
-            Assessment.career_field_id == payload.career_field_id,
-            Assessment.technology_path_id == payload.technology_path_id,
-            Assessment.status == "in_progress",
-        )
-        .with_for_update()
-        .all()
+    message = "An assessment for this track is already in progress."
+    attempts = db.query(Assessment).filter(
+        Assessment.user_id == user_id,
+        Assessment.career_field_id == payload.career_field_id,
+        Assessment.technology_path_id == payload.technology_path_id,
     )
-    if in_progress:
-        if not payload.force_new:
-            raise AssessmentInProgressError(
-                "An assessment for this track is already in progress."
-            )
-        for old_assessment in in_progress:
-            old_assessment.status = "abandoned"
-        db.flush()
+    close_in_progress(db, attempts, payload.force_new, message)
 
     selection = _choose_questions(db, user_id, payload)
-
-    previous_attempts = (
-        db.query(func.count(Assessment.id))
-        .filter(
-            Assessment.user_id == user_id,
-            Assessment.career_field_id == payload.career_field_id,
-            Assessment.technology_path_id == payload.technology_path_id,
-        )
-        .scalar()
-    ) or 0
-
-    assessment = Assessment(
-        user_id=user_id,
-        career_field_id=payload.career_field_id,
-        technology_path_id=payload.technology_path_id,
-        experience_level=selection.experience_level,
-        attempt_number=previous_attempts + 1,
-        status="in_progress",
-        total_questions=len(selection.questions),
-        correct_count=0,
-        score_percentage=None,
+    return save_new_assessment(
+        db,
+        Assessment(
+            user_id=user_id,
+            career_field_id=payload.career_field_id,
+            technology_path_id=payload.technology_path_id,
+            experience_level=selection.experience_level,
+            attempt_number=attempts.count() + 1,
+        ),
+        selection.questions,
+        message,
     )
-    db.add(assessment)
-
-    try:
-        db.flush()
-        for idx, (question, skill_scope) in enumerate(
-            selection.questions, start=1
-        ):
-            db.add(
-                AssessmentQuestion(
-                    assessment_id=assessment.id,
-                    question_id=question.id,
-                    skill_id=question.skill_id,
-                    topic_id=question.topic_id,
-                    skill_scope=skill_scope,
-                    order_index=idx,
-                    question_type=question.question_type,
-                    difficulty=question.difficulty,
-                    prompt_snapshot=question.prompt,
-                    options_snapshot=question.options,
-                    correct_answer_snapshot=question.correct_answer,
-                    accepted_answers_snapshot=question.accepted_answers,
-                    explanation_snapshot=question.explanation,
-                )
-            )
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise AssessmentInProgressError(
-            "An assessment for this track is already in progress."
-        ) from exc
-
-    return get_user_assessment_detail(db, user_id, assessment.id)
 
 
 def list_user_assessments(db: Session, user_id: int) -> list[Assessment]:
@@ -699,16 +730,18 @@ def get_assessment_results_data(
 
     repeated_question_ids = {g.question_id for g in graded if g.is_repeat}
 
-    _, _, common_skills, path_specific_skills = get_resolved_skills_for_path(
-        db,
-        assessment.technology_path_id,
-    )
-    assessed_skill_ids = {r.skill_id for r in sorted_skill_results}
-    untested_skills = [
-        s["name"]
-        for s in _interleave_skills(common_skills, path_specific_skills)
-        if s["id"] not in assessed_skill_ids
-    ]
+    untested_skills: list[str] = []
+    if assessment.technology_path_id is not None:
+        _, _, common_skills, path_specific_skills = get_resolved_skills_for_path(
+            db,
+            assessment.technology_path_id,
+        )
+        assessed_skill_ids = {r.skill_id for r in sorted_skill_results}
+        untested_skills = [
+            s["name"]
+            for s in _interleave_skills(common_skills, path_specific_skills)
+            if s["id"] not in assessed_skill_ids
+        ]
 
     strong_skills: list[str] = []
     moderate_skills: list[str] = []
@@ -730,7 +763,7 @@ def get_assessment_results_data(
         if res.skill_scope == "common":
             common_totals[0] += res.correct_count
             common_totals[1] += res.total_questions
-        else:
+        elif res.skill_scope == "path_specific":
             path_totals[0] += res.correct_count
             path_totals[1] += res.total_questions
 
@@ -840,10 +873,16 @@ def serialize_assessment_summary(assessment: Assessment) -> dict:
     return {
         "id": assessment.id,
         "career_field_id": assessment.career_field_id,
-        "career_field_name": assessment.career_field.name,
+        "career_field_name": (
+            assessment.career_field.name if assessment.career_field else None
+        ),
         "technology_path_id": assessment.technology_path_id,
-        "technology_path_name": assessment.technology_path.name,
+        "technology_path_name": (
+            assessment.technology_path.name if assessment.technology_path else None
+        ),
         "experience_level": assessment.experience_level,
+        "opportunity_id": assessment.opportunity_id,
+        "focus_label": assessment.focus_label,
         "attempt_number": assessment.attempt_number,
         "status": assessment.status,
         "total_questions": assessment.total_questions,

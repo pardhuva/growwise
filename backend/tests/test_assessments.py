@@ -417,6 +417,11 @@ def test_difficulty_spread_across_common_and_path_specific_skills(
     assert sum(1 for q in adv_qs if q["difficulty"] == "intermediate") == 4
 
 
+def _option_key(question: dict, text: str) -> str:
+    """Options are shuffled, so find the letter that shows this text."""
+    return next(o["key"] for o in question["options"] if o["text"] == text)
+
+
 def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
     client: TestClient,
     db_session: Session,
@@ -498,7 +503,7 @@ def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
         answers_1.append(
             {
                 "assessment_question_id": q["id"],
-                "submitted_answer": "A" if correct else "B",
+                "submitted_answer": _option_key(q, "Opt A" if correct else "Opt B"),
             }
         )
 
@@ -563,7 +568,7 @@ def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
         answers_2.append(
             {
                 "assessment_question_id": q["id"],
-                "submitted_answer": "A" if correct else "B",
+                "submitted_answer": _option_key(q, "Opt A" if correct else "Opt B"),
             }
         )
 

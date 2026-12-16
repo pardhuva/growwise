@@ -30,6 +30,13 @@ class Assessment(Base):
             postgresql_where=text("status = 'in_progress'"),
             sqlite_where=text("status = 'in_progress'"),
         ),
+        Index(
+            "uq_assessments_active_opportunity",
+            "opportunity_id",
+            unique=True,
+            postgresql_where=text("status = 'in_progress'"),
+            sqlite_where=text("status = 'in_progress'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
@@ -38,16 +45,25 @@ class Assessment(Base):
         nullable=False,
         index=True,
     )
-    career_field_id: Mapped[int] = mapped_column(
+    # Set together for track assessments, and both empty for targeted ones.
+    career_field_id: Mapped[int | None] = mapped_column(
         ForeignKey("career_fields.id"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
-    technology_path_id: Mapped[int] = mapped_column(
+    technology_path_id: Mapped[int | None] = mapped_column(
         ForeignKey("technology_paths.id"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
+    # Cleared when the job is deleted. The assessment and its evidence stay.
+    opportunity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    # What a targeted assessment was for; empty for track assessments.
+    focus_label: Mapped[str | None] = mapped_column(String(410), nullable=True)
     experience_level: Mapped[str] = mapped_column(String(50), nullable=False)
     attempt_number: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     status: Mapped[str] = mapped_column(

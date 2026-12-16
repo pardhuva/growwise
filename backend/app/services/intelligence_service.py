@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -647,6 +647,9 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
     for item in graded:
         topic_slices[(item.skill_id, item.topic_id)].append(item)
 
+    assessment_name = (
+        "Targeted assessment" if assessment.focus_label else "Baseline assessment"
+    )
     affected_skill_ids = sorted({item.skill_id for item in graded})
     prior_states = {
         st.skill_id: (st.proficiency_score, st.proficiency_band)
@@ -738,7 +741,7 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
                         new_band=updated.proficiency_band,
                         confidence_after=updated.confidence_score,
                         summary_reason=(
-                            f"Baseline assessment #{assessment.attempt_number}: "
+                            f"{assessment_name} #{assessment.attempt_number}: "
                             f"{s_correct}/{len(counted)} correct"
                         ),
                         recorded_at=recorded_at,
@@ -907,6 +910,7 @@ def _get_track_skills_for_user(
             .filter(
                 Assessment.user_id == user_id,
                 Assessment.status == "submitted",
+                Assessment.technology_path_id.is_not(None),
             )
             .order_by(Assessment.submitted_at.desc(), Assessment.id.desc())
             .first()
@@ -999,6 +1003,35 @@ def _build_skill_snapshot(
         "last_assessed_at": _ensure_utc(state.last_assessed_at),
         "last_activity_at": _ensure_utc(state.last_activity_at),
         "weak_topics": weak_topics,
+    }
+
+
+def get_skill_snapshots(
+    db: Session,
+    user_id: int,
+    skill_ids: Collection[int],
+    now: datetime | None = None,
+) -> dict[int, dict]:
+    """Return the student's current standing in each given skill, by skill id."""
+    ref_now = _ensure_utc(now) or datetime.now(timezone.utc)
+    states = {
+        state.skill_id: state
+        for state in db.query(StudentSkillState).filter(
+            StudentSkillState.user_id == user_id,
+            StudentSkillState.skill_id.in_(skill_ids),
+        )
+    }
+    return {
+        skill.id: _build_skill_snapshot(
+            skill_id=skill.id,
+            skill_slug=skill.slug,
+            skill_name=skill.name,
+            skill_scope=None,
+            state=states.get(skill.id),
+            weak_topics=[],
+            ref_now=ref_now,
+        )
+        for skill in db.query(Skill).filter(Skill.id.in_(skill_ids))
     }
 
 

@@ -42,3 +42,8 @@ class Opportunity(Base):
     )
 
     user = relationship("User")
+    requirements = relationship(
+        "OpportunityRequirement",
+        order_by="OpportunityRequirement.id",
+        cascade="all, delete-orphan",
+    )

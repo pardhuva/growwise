@@ -9,6 +9,7 @@ from app.models.catalog import (
     CareerFieldSkill,
     Question,
     Skill,
+    SkillAlias,
     TechnologyPath,
     TechnologyPathSkill,
     Topic,
@@ -20,6 +21,7 @@ from app.models.intelligence import (
     StudentSkillState,
 )
 from app.models.opportunity import Opportunity
+from app.models.requirement import OpportunityRequirement, RequirementSkill
 from app.models.student_profile import StudentProfile
 from app.models.user import User
 
@@ -29,6 +31,7 @@ __all__ = [
     "CareerField",
     "TechnologyPath",
     "Skill",
+    "SkillAlias",
     "CareerFieldSkill",
     "TechnologyPathSkill",
     "Topic",
@@ -42,4 +45,6 @@ __all__ = [
     "LearningEvidenceQuestion",
     "SkillProgressHistory",
     "Opportunity",
+    "OpportunityRequirement",
+    "RequirementSkill",
 ]

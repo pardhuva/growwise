@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.requirement import RequirementStatus, SkillId
+
 
 class AssessmentSelectionRequest(BaseModel):
     """Choices that decide which questions an assessment contains."""
@@ -27,6 +29,35 @@ class AssessmentCreateRequest(AssessmentSelectionRequest):
     """Payload to start a new assessment for the authenticated student."""
 
     force_new: bool = False
+
+
+class TargetedAssessmentRequest(BaseModel):
+    """Payload to start an assessment of one opportunity's skills."""
+
+    # None lets the server choose: unverified skills first, then gaps.
+    skill_ids: list[SkillId] | None = Field(default=None, min_length=1, max_length=50)
+    experience_level: Literal["beginner", "intermediate", "advanced"] | None = None
+    force_new: bool = False
+
+
+class TargetedSkillResponse(BaseModel):
+    skill_id: int
+    skill_name: str
+    importance: str
+    status: RequirementStatus
+    decision: Literal["included", "already_met", "no_new_questions", "over_limit"]
+    planned_questions: int
+    # False when the bank has too few questions to show a level for this skill.
+    can_reach_level: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TargetedPreviewResponse(BaseModel):
+    """What a targeted assessment started now would cover."""
+
+    total_questions: int
+    skills: list[TargetedSkillResponse]
 
 
 class AssessmentPreviewResponse(BaseModel):
@@ -66,10 +97,13 @@ class AssessmentSummaryResponse(BaseModel):
     """Overview metadata and score summary for an assessment."""
 
     id: int
-    career_field_id: int
-    career_field_name: str
-    technology_path_id: int
-    technology_path_name: str
+    career_field_id: int | None = None
+    career_field_name: str | None = None
+    technology_path_id: int | None = None
+    technology_path_name: str | None = None
+    # Set for targeted assessments. The id is cleared if the job is deleted.
+    opportunity_id: int | None = None
+    focus_label: str | None = None
     experience_level: str
     attempt_number: int
     status: str

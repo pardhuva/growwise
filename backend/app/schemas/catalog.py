@@ -36,6 +36,17 @@ class TopicResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class SkillResponse(BaseModel):
+    """A catalog skill, without its topics."""
+
+    id: int
+    slug: str
+    name: str
+    description: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class SkillWithTopicsResponse(BaseModel):
     """Skill with its scope (common vs path_specific) and child topics."""
 

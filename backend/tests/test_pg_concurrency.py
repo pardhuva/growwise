@@ -6,7 +6,7 @@ import pytest
 
 from app.db.session import SessionLocal, engine
 from app.models.assessment import Assessment, SkillAssessmentResult, StudentAnswer
-from app.models.catalog import CareerField, TechnologyPath
+from app.models.catalog import CareerField, Skill, TechnologyPath
 from app.models.intelligence import (
     LearningEvidence,
     LearningEvidenceQuestion,
@@ -14,6 +14,7 @@ from app.models.intelligence import (
     StudentSkillState,
 )
 from app.models.opportunity import Opportunity
+from app.models.requirement import OpportunityRequirement
 from app.models.user import User
 from app.schemas.assessment import (
     AnswerSubmissionItem,
@@ -21,6 +22,7 @@ from app.schemas.assessment import (
     AssessmentSubmitRequest,
 )
 from app.schemas.opportunity import OpportunityWrite
+from app.schemas.requirement import RequirementWrite
 from app.services.assessment_service import (
     AssessmentAlreadySubmittedError,
     AssessmentInProgressError,
@@ -33,6 +35,11 @@ from app.services.opportunity_service import (
     delete_opportunity_for_user,
     update_opportunity_for_user,
 )
+from app.services.requirement_service import (
+    DuplicateRequirementError,
+    add_requirement,
+)
+from app.services.targeted_assessment_service import create_targeted_assessment
 
 IS_POSTGRES = engine.dialect.name == "postgresql"
 
@@ -331,6 +338,94 @@ def test_postgresql_editing_while_deleting_an_opportunity_never_crashes():
     finally:
         setup_db.rollback()
         setup_db.query(Opportunity).filter_by(user_id=user_id).delete()
+        setup_db.query(User).filter_by(id=user_id).delete()
+        setup_db.commit()
+        setup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_simultaneous_changes_to_one_job_stay_consistent():
+    """Double clicks create one requirement and one assessment, never two.
+
+    Deleting the job at the same moment either wins or leaves the assessment
+    without a job. It never crashes or deadlocks.
+    """
+    data = OpportunityWrite(title="T", company_name="C", job_description="D")
+    setup_db = SessionLocal()
+    user = User(
+        name="PG Target User",
+        email=f"pg_target_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    setup_db.add(user)
+    setup_db.commit()
+    user_id = user.id
+    skill_id = setup_db.query(Skill.id).filter_by(slug="python").scalar()
+    requirement = RequirementWrite(text="Python", skill_ids=[skill_id])
+
+    def race(*actions) -> list[str]:
+        barrier = threading.Barrier(len(actions))
+
+        def run(action):
+            db = SessionLocal()
+            try:
+                barrier.wait(timeout=10)
+                action(db)
+                return "ok"
+            except (DuplicateRequirementError, AssessmentInProgressError):
+                return "duplicate"
+            except OpportunityNotFoundError:
+                return "missing"
+            finally:
+                db.close()
+
+        with ThreadPoolExecutor(max_workers=len(actions)) as pool:
+            return [f.result(timeout=20) for f in [pool.submit(run, a) for a in actions]]
+
+    try:
+        for _ in range(20):
+            target = create_opportunity_for_user(setup_db, user_id, data).id
+
+            def add(db, target=target):
+                add_requirement(db, user_id, target, requirement)
+
+            def start(db, target=target):
+                create_targeted_assessment(db, user_id, target)
+
+            def delete(db, target=target):
+                delete_opportunity_for_user(db, user_id, target)
+
+            assert sorted(race(add, add)) == ["duplicate", "ok"]
+            assert sorted(race(start, start)) == ["duplicate", "ok"]
+            setup_db.rollback()
+            assert (
+                setup_db.query(OpportunityRequirement)
+                .filter_by(opportunity_id=target)
+                .count()
+                == 1
+            )
+            assert (
+                setup_db.query(Assessment).filter_by(opportunity_id=target).count() == 1
+            )
+            setup_db.rollback()
+
+            outcome = race(
+                lambda db, target=target: create_targeted_assessment(
+                    db, user_id, target, force_new=True
+                ),
+                delete,
+            )
+            assert outcome in (["ok", "ok"], ["missing", "ok"])
+        setup_db.rollback()
+        assert setup_db.query(Assessment).filter_by(user_id=user_id).count() >= 20
+    finally:
+        setup_db.rollback()
+        for assessment in setup_db.query(Assessment).filter_by(user_id=user_id):
+            setup_db.delete(assessment)
+        for opportunity in setup_db.query(Opportunity).filter_by(user_id=user_id):
+            setup_db.delete(opportunity)
+        setup_db.flush()
         setup_db.query(User).filter_by(id=user_id).delete()
         setup_db.commit()
         setup_db.close()
