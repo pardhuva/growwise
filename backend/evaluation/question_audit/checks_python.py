@@ -7,9 +7,11 @@ question number -> whether running the code gave the keyed answer.
 import asyncio
 import json
 import os
+import random
 import subprocess
 import tempfile
 import time
+from collections import Counter
 from functools import wraps
 
 from fastapi import APIRouter, Depends, FastAPI
@@ -81,6 +83,13 @@ def sql_checks() -> None:
 
 def python_checks() -> None:
     results[10] = 850 / 1000 * 100 == 85
+
+    # 1,000 entries cached at once: how many expire in the same second?
+    chance = random.Random(1)
+    same = Counter(300 for _ in range(1000))
+    jittered = Counter(300 + int(chance.uniform(0, 60)) for _ in range(1000))
+    results[12] = max(same.values()) == 1000 and max(jittered.values()) < 50
+
     a = [1, 2]
     b = a
     b.append(3)
@@ -284,7 +293,6 @@ def algorithm_checks() -> None:
     results[68] = all(steps(2**k) == 2**k * (k + 1) for k in range(1, 14))
 
     import heapq
-    import random
 
     numbers = [random.Random(1).random() for _ in range(1)] + [
         random.Random(seed).random() for seed in range(5000)

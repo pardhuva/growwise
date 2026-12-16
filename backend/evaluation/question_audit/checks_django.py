@@ -57,6 +57,87 @@ class Product(models.Model):
         super().save(*args, **kwargs)
 
 
+class Maker(models.Model):
+    class Meta:
+        app_label = "audit"
+
+
+class Part(models.Model):
+    maker = models.ForeignKey(Maker, models.CASCADE, related_name="parts")
+
+    class Meta:
+        app_label = "audit"
+
+
+def original_checks(results: dict) -> None:
+    """The original questions, O31 to O36."""
+    from django.core.management import get_commands, load_command_class
+    from rest_framework import permissions, serializers, viewsets
+    from rest_framework.test import APIRequestFactory
+
+    with connection.schema_editor() as editor:
+        editor.create_model(Maker)
+        editor.create_model(Part)
+    for _ in range(3):
+        Part.objects.create(maker=Maker.objects.create())
+
+    def queries(run) -> list[str]:
+        before = len(connection.queries)
+        run()
+        return [query["sql"] for query in connection.queries[before:]]
+
+    joined = queries(lambda: [p.maker.pk for p in Part.objects.select_related("maker")])
+    results["O34"] = len(joined) == 1 and "JOIN" in joined[0]
+    split = queries(
+        lambda: [len(m.parts.all()) for m in Maker.objects.prefetch_related("parts")]
+    )
+    results["O35"] = len(split) == 2 and " IN (" in split[1]
+
+    called = []
+
+    class Form(serializers.Serializer):
+        email = serializers.CharField()
+
+        def validate_email(self, value):
+            called.append(value)
+            return value.lower()
+
+    form = Form(data={"email": "A@B.C"})
+    results["O31"] = form.is_valid() and not Form(data={}).is_valid()
+    results["O32"] = called == ["A@B.C"] and form.validated_data["email"] == "a@b.c"
+
+    asked = []
+
+    class Noted(permissions.BasePermission):
+        def has_permission(self, request, view):
+            asked.append("view")
+            return True
+
+        def has_object_permission(self, request, view, obj):
+            asked.append("object")
+            return True
+
+    class PartSerializer(serializers.ModelSerializer):
+        class Meta:
+            model = Part
+            fields = ["id"]
+
+    class Parts(viewsets.ModelViewSet):
+        queryset = Part.objects.all()
+        serializer_class = PartSerializer
+        permission_classes = [Noted]
+        authentication_classes = []
+
+    request = APIRequestFactory().get("/")
+    Parts.as_view({"get": "list"})(request)
+    listed, asked[:] = list(asked), []
+    Parts.as_view({"get": "retrieve"})(request, pk=1)
+    results["O36"] = listed == ["view"] and asked == ["view", "object"]
+
+    command = load_command_class(get_commands()["makemigrations"], "makemigrations")
+    results["O33"] = "Creates new migration" in command.help
+
+
 def main() -> None:
     from django.db.models import F
     from django.test import Client
@@ -104,6 +185,8 @@ def main() -> None:
     in_database = '"stock" - 1' in connection.queries[-1]["sql"]
     # Goes below zero and never calls save(), as the explanation says.
     results[41] = in_database and Product.objects.get(id=1).stock == -1 and Product.saves == 0
+
+    original_checks(results)
     print(json.dumps(results))
 
 

@@ -1,4 +1,289 @@
 {
+ "O1": {
+  "fingerprint": "aec3dab4d3143f39",
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc9110.html"
+ },
+ "O2": {
+  "fingerprint": "7a0e8c2c82a36851",
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc9110.html"
+ },
+ "O3": {
+  "fingerprint": "0987ca4c0d1fc99c",
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc9110.html"
+ },
+ "O4": {
+  "fingerprint": "5542eeb672ee3da7",
+  "kind": "ran",
+  "where": null
+ },
+ "O5": {
+  "fingerprint": "6308823f57688261",
+  "kind": "ran",
+  "where": null
+ },
+ "O6": {
+  "fingerprint": "253c706a9be89db0",
+  "kind": "ran",
+  "where": null
+ },
+ "O7": {
+  "fingerprint": "757c9bebcaf58543",
+  "kind": "source",
+  "where": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+ },
+ "O8": {
+  "fingerprint": "7f3c39cd14dfec54",
+  "kind": "ran",
+  "where": null
+ },
+ "O9": {
+  "fingerprint": "325aa60767924838",
+  "kind": "ran",
+  "where": null
+ },
+ "O10": {
+  "fingerprint": "663548f1f3ccefa3",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"
+ },
+ "O11": {
+  "fingerprint": "40ad1673e8f8c89d",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"
+ },
+ "O12": {
+  "fingerprint": "cbeb1121ded8a0be",
+  "kind": "source",
+  "where": "https://en.wikipedia.org/wiki/Cache_stampede"
+ },
+ "O13": {
+  "fingerprint": "bb5d43994117fc14",
+  "kind": "source",
+  "where": "https://nginx.org/en/docs/http/load_balancing.html"
+ },
+ "O14": {
+  "fingerprint": "a9874a8a263f0a68",
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc6585.html"
+ },
+ "O15": {
+  "fingerprint": "ea315430e6fbe6ef",
+  "kind": "source",
+  "where": "https://learn.microsoft.com/en-us/azure/architecture/best-practices/background-jobs"
+ },
+ "O16": {
+  "fingerprint": "e7f12f74cb17ff2f",
+  "kind": "source",
+  "where": "https://12factor.net/processes"
+ },
+ "O17": {
+  "fingerprint": "28a2be800731a7ac",
+  "kind": "source",
+  "where": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+ },
+ "O18": {
+  "fingerprint": "9d28cdb06e0a4c97",
+  "kind": "source",
+  "where": "https://www.postgresql.org/docs/current/hot-standby.html"
+ },
+ "O19": {
+  "fingerprint": "417e8f24709a3d89",
+  "kind": "ran",
+  "where": null
+ },
+ "O20": {
+  "fingerprint": "071fc90140544765",
+  "kind": "ran",
+  "where": null
+ },
+ "O21": {
+  "fingerprint": "aa02d6f4b49933c5",
+  "kind": "ran",
+  "where": null
+ },
+ "O22": {
+  "fingerprint": "a873639f47ba59b7",
+  "kind": "ran",
+  "where": null
+ },
+ "O23": {
+  "fingerprint": "dc38a0fa19c88f68",
+  "kind": "ran",
+  "where": null
+ },
+ "O24": {
+  "fingerprint": "e2b94d6e80e0b6bc",
+  "kind": "ran",
+  "where": null
+ },
+ "O25": {
+  "fingerprint": "eb20934ff84e5fba",
+  "kind": "ran",
+  "where": null
+ },
+ "O26": {
+  "fingerprint": "4309591dfe6bd340",
+  "kind": "ran",
+  "where": null
+ },
+ "O27": {
+  "fingerprint": "1006c945b7b339a9",
+  "kind": "ran",
+  "where": null
+ },
+ "O28": {
+  "fingerprint": "407d7a890655f886",
+  "kind": "ran",
+  "where": null
+ },
+ "O29": {
+  "fingerprint": "ef16054db8c3c698",
+  "kind": "ran",
+  "where": null
+ },
+ "O30": {
+  "fingerprint": "cc30694013f9ac76",
+  "kind": "ran",
+  "where": null
+ },
+ "O31": {
+  "fingerprint": "82ff0d6ff0feefe1",
+  "kind": "ran",
+  "where": null
+ },
+ "O32": {
+  "fingerprint": "415506dbc876331b",
+  "kind": "ran",
+  "where": null
+ },
+ "O33": {
+  "fingerprint": "1ab1fc909d3da0e5",
+  "kind": "ran",
+  "where": null
+ },
+ "O34": {
+  "fingerprint": "dd9374742c685a50",
+  "kind": "ran",
+  "where": null
+ },
+ "O35": {
+  "fingerprint": "aa7042dff255ace9",
+  "kind": "ran",
+  "where": null
+ },
+ "O36": {
+  "fingerprint": "e2eca9d9a1f17525",
+  "kind": "ran",
+  "where": null
+ },
+ "O37": {
+  "fingerprint": "aa2e5fb1684b6834",
+  "kind": "ran",
+  "where": null
+ },
+ "O38": {
+  "fingerprint": "b7c29ba3acbd59a3",
+  "kind": "ran",
+  "where": null
+ },
+ "O39": {
+  "fingerprint": "c01348ccdd8ba1dc",
+  "kind": "ran",
+  "where": null
+ },
+ "O40": {
+  "fingerprint": "0dfba287ddaa6b81",
+  "kind": "ran",
+  "where": null
+ },
+ "O41": {
+  "fingerprint": "db9c1770d7a15038",
+  "kind": "ran",
+  "where": null
+ },
+ "O42": {
+  "fingerprint": "8e3367fce71575c3",
+  "kind": "ran",
+  "where": null
+ },
+ "O43": {
+  "fingerprint": "761911b8d641cc4a",
+  "kind": "ran",
+  "where": null
+ },
+ "O44": {
+  "fingerprint": "bb0500c5b8ea4aa5",
+  "kind": "ran",
+  "where": null
+ },
+ "O45": {
+  "fingerprint": "f9cb18ee8665e98c",
+  "kind": "source",
+  "where": "https://expressjs.com/en/guide/migrating-5.html"
+ },
+ "O46": {
+  "fingerprint": "9a8824a40fd8e37c",
+  "kind": "ran",
+  "where": null
+ },
+ "O47": {
+  "fingerprint": "0f674ffbeeba46cd",
+  "kind": "ran",
+  "where": null
+ },
+ "O48": {
+  "fingerprint": "61ce46bdaf2f6348",
+  "kind": "ran",
+  "where": null
+ },
+ "O49": {
+  "fingerprint": "7347d8d5cf0fe303",
+  "kind": "source",
+  "where": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashSet.html"
+ },
+ "O50": {
+  "fingerprint": "babd6cc852d1cc56",
+  "kind": "source",
+  "where": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html"
+ },
+ "O51": {
+  "fingerprint": "078d69f1ef2facdb",
+  "kind": "source",
+  "where": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html"
+ },
+ "O52": {
+  "fingerprint": "bfff4304cc1dc321",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/bind/annotation/RestController.html"
+ },
+ "O53": {
+  "fingerprint": "91184a21fcc5bc9c",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html"
+ },
+ "O54": {
+  "fingerprint": "31224d7af71f0176",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/bind/annotation/RestControllerAdvice.html"
+ },
+ "O55": {
+  "fingerprint": "ec77943da491ea57",
+  "kind": "source",
+  "where": "https://jakarta.ee/specifications/persistence/3.1/apidocs/jakarta.persistence/jakarta/persistence/Entity.html"
+ },
+ "O56": {
+  "fingerprint": "6c061c73f7bc326f",
+  "kind": "source",
+  "where": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html"
+ },
+ "O57": {
+  "fingerprint": "4309a06b69b8508f",
+  "kind": "source",
+  "where": "https://jakarta.ee/specifications/persistence/3.1/apidocs/jakarta.persistence/jakarta/persistence/ManyToOne.html"
+ },
  "1": {
   "fingerprint": "947006d507138942",
   "kind": "source",
@@ -41,8 +326,8 @@
  },
  "9": {
   "fingerprint": "117ad5de9f4f8cef",
-  "kind": "none",
-  "where": null
+  "kind": "source",
+  "where": "https://www.rfc-editor.org/rfc/rfc7009.html"
  },
  "10": {
   "fingerprint": "65db2a46cf50a3cd",
@@ -56,7 +341,7 @@
  },
  "12": {
   "fingerprint": "811475ea1c3c6c92",
-  "kind": "none",
+  "kind": "ran",
   "where": null
  },
  "13": {
@@ -376,8 +661,8 @@
  },
  "76": {
   "fingerprint": "cb3ecf67664def49",
-  "kind": "none",
-  "where": null
+  "kind": "source",
+  "where": "https://docs.docker.com/reference/cli/docker/container/create/"
  },
  "77": {
   "fingerprint": "98a50266e819bd2a",

@@ -12,6 +12,72 @@ const script = (code, env = {}) =>
   execFileSync(process.execPath, ["-e", code], { env: { ...process.env, ...env } })
     .toString().trim().split(/\s+/).join(",");
 
+// The original questions, O37 to O48. O45 is about Express 4, so it is not run.
+async function originalChecks() {
+  const never = new Promise(() => {});
+  results.O37 = (await Promise.all([Promise.reject("first"), never]).catch((reason) => reason)) === "first";
+  results.O38 = 1 == "1" && !(1 === "1");
+  const counter = () => { let n = 0; return () => ++n; };
+  const [one, two] = [counter(), counter()];
+  results.O39 = one() === 1 && one() === 2 && two() === 1;
+
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "audit-"));
+  const file = path.join(folder, "big");
+  fs.writeFileSync(file, Buffer.alloc(5_000_000));
+  let largest = 0;
+  for await (const chunk of fs.createReadStream(file)) largest = Math.max(largest, chunk.length);
+  results.O40 = largest < 100_000 && fs.readFileSync(file).length === 5_000_000;
+
+  const fails = (code) => { try { execFileSync(process.execPath, ["-e", code], { stdio: "pipe" }); return false; } catch (error) { return error.status !== 0; } };
+  const emit = "const e = new (require('events'))();";
+  results.O41 = fails(`${emit} e.emit('error', new Error('x'))`) && !fails(`${emit} e.on('error', () => {}); e.emit('error', new Error('x'))`);
+
+  const { pipeline, Readable } = require("node:stream");
+  const broken = () => new Readable({ read() { this.destroy(new Error("x")); } });
+  const sink = () => new Writable({ write(_c, _e, done) { done(); } });
+  const [piped, managed] = [sink(), sink()];
+  broken().on("error", () => {}).pipe(piped);
+  const error = await new Promise((resolve) => pipeline(broken(), managed, resolve));
+  await wait(20);
+  results.O42 = error.message === "x" && managed.destroyed && !piped.destroyed;
+  fs.rmSync(folder, { recursive: true });
+
+  const app = express();
+  app.set("env", "test");
+  app.get("/next", (_req, _res, next) => next(), (_req, res) => res.send("second"));
+  app.get("/stuck", () => {}, (_req, res) => res.send("second"));
+  app.get("/fails", () => { throw new Error("x"); });
+  app.use((_req, res, _next) => res.status(404).send("three parameters"));
+  app.use((_err, _req, res, _next) => res.status(418).send("four parameters"));
+  const server = app.listen(0);
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const stuck = await fetch(url + "/stuck", { signal: AbortSignal.timeout(300) }).catch((problem) => problem.name);
+  results.O43 = (await (await fetch(url + "/next")).text()) === "second" && stuck === "TimeoutError";
+  results.O44 = (await (await fetch(url + "/fails")).text()) === "four parameters";
+  server.closeAllConnections();
+  server.close();
+
+  results.O46 = script("setTimeout(() => console.log('timer'), 0); Promise.resolve().then(() => console.log('promise'));") === "promise,timer";
+
+  // With one pool thread a lookup has to wait for the hashing, so it uses the pool.
+  const pool = "const t=performance.now();let h;require('crypto').pbkdf2('a','b',4e5,64,'sha512',()=>{h=performance.now()-t});require('dns').lookup('localhost',()=>{console.log(h===undefined?'before':'after')});";
+  results.O47 = script(pool, { UV_THREADPOOL_SIZE: "1" }) === "after";
+
+  const { Worker } = require("node:worker_threads");
+  const busy = "const s=Date.now();while(Date.now()-s<300);";
+  const lateness = async (start) => {
+    const from = performance.now();
+    const timer = wait(10).then(() => performance.now() - from);
+    const work = start();
+    const late = await timer;
+    await work;
+    return late;
+  };
+  const inWorker = await lateness(() => new Promise((done) => new Worker(busy, { eval: true }).on("exit", done)));
+  const inPromise = await lateness(() => Promise.resolve().then(() => { const s = Date.now(); while (Date.now() - s < 300); }));
+  results.O48 = inWorker < 200 && inPromise > 290;
+}
+
 async function main() {
   let letVisible = true;
   (function () {
@@ -62,6 +128,7 @@ async function main() {
   const failed = await fetch(url + "/fails");
   results[51] = failed.status === 500 && !handlerRan;
   server.close();
+  await originalChecks();
   console.log(JSON.stringify(results));
 }
 main();
