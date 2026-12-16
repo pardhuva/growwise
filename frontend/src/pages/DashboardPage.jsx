@@ -111,7 +111,10 @@ export default function DashboardPage() {
             {latestAssessment ? (
               <div className="banner banner-info">
                 <p>
-                  Latest: <strong>{latestAssessment.technology_path_name}</strong>{" "}
+                  Latest: <strong>
+                    {latestAssessment.focus_label ??
+                      latestAssessment.technology_path_name}
+                  </strong>{" "}
                   (Attempt #{latestAssessment.attempt_number},{" "}
                   {latestAssessment.status}
                   {latestAssessment.score_percentage !== null

@@ -11,6 +11,7 @@ import {
   getTechnologyPathSkills,
 } from "../services/catalogService";
 import { getMyProfile } from "../services/profileService";
+import { describeAssessment } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 
 function describeRepeats({ total_questions, repeated_questions_count }) {
@@ -446,7 +447,7 @@ export default function AssessmentStartPage() {
               <li key={item.id} className="history-item">
                 <div>
                   <strong>
-                    {item.career_field_name} — {item.technology_path_name}
+                    {describeAssessment(item)}
                   </strong>
                   <p className="field-hint">
                     Attempt #{item.attempt_number} · Level:{" "}

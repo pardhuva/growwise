@@ -39,6 +39,18 @@ async function fakeApi(config) {
   if (config.url === "/auth/me") {
     return reply(200, { id: 1, name: "Asha", email: "asha@example.com" });
   }
+  // The readiness sections have their own tests; here the job has none.
+  if (config.url === "/skills") return reply(200, []);
+  if (config.url.endsWith("/assessments/preview")) {
+    return reply(200, { total_questions: 0, skills: [] });
+  }
+  if (config.url.endsWith("/gap-report")) {
+    return reply(200, {
+      coverage_percentage: null,
+      readiness_percentage: null,
+      items: [],
+    });
+  }
 
   const body = config.data ? JSON.parse(config.data) : undefined;
   requests.push({ method: config.method, url: config.url, body });

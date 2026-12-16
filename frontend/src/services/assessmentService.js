@@ -43,3 +43,18 @@ export async function getAssessmentResults(assessmentId) {
   const response = await api.get(`/assessments/${assessmentId}/results`);
   return response.data;
 }
+
+export async function previewTargetedAssessment(opportunityId) {
+  const response = await api.get(
+    `/opportunities/${encodeURIComponent(opportunityId)}/assessments/preview`
+  );
+  return response.data;
+}
+
+export async function startTargetedAssessment(opportunityId, options) {
+  const response = await api.post(
+    `/opportunities/${encodeURIComponent(opportunityId)}/assessments`,
+    options
+  );
+  return response.data;
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import OpportunityLoadState from "../components/OpportunityLoadState";
+import OpportunityReadiness from "../components/OpportunityReadiness";
 import { useOpportunity } from "../hooks/useOpportunity";
 import { deleteOpportunity } from "../services/opportunityService";
 import { getApiErrorMessage } from "../utils/errorMessages";
@@ -145,9 +146,18 @@ export default function OpportunityDetailPage() {
         </dl>
 
         <h2>Job Description</h2>
-        <div className="job-description long-text" data-testid="job-description">
+        {/* Focusable, so long descriptions can be scrolled from the keyboard. */}
+        <div
+          className="job-description long-text"
+          data-testid="job-description"
+          role="region"
+          aria-label="Job description"
+          tabIndex={0}
+        >
           {opportunity.job_description}
         </div>
+
+        <OpportunityReadiness key={id} opportunityId={id} />
 
         <DeleteOpportunity id={id} />
       </section>

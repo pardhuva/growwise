@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getAssessmentResults } from "../services/assessmentService";
+import { describeAssessment, formatSkillScope } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
 
@@ -50,8 +51,7 @@ export default function AssessmentResultPage() {
           <>
             <h1 id="results-heading">Assessment & Skill Gap Report</h1>
             <p className="subtitle">
-              {results.assessment.career_field_name} —{" "}
-              {results.assessment.technology_path_name} (Attempt #
+              {describeAssessment(results.assessment)} (Attempt #
               {results.assessment.attempt_number})
             </p>
 
@@ -68,23 +68,28 @@ export default function AssessmentResultPage() {
                 </span>
               </div>
 
-              <div className="metric-box">
-                <span className="metric-label">Common Backend Skills</span>
-                <strong className="metric-value">
-                  {results.skill_gap_report.common_skills_score !== null
-                    ? `${results.skill_gap_report.common_skills_score}%`
-                    : "N/A"}
-                </strong>
-              </div>
+              {!results.assessment.focus_label && (
+                <>
+                  <div className="metric-box">
+                    <span className="metric-label">Common Backend Skills</span>
+                    <strong className="metric-value">
+                      {results.skill_gap_report.common_skills_score !== null
+                        ? `${results.skill_gap_report.common_skills_score}%`
+                        : "N/A"}
+                    </strong>
+                  </div>
 
-              <div className="metric-box">
-                <span className="metric-label">Path-Specific Skills</span>
-                <strong className="metric-value">
-                  {results.skill_gap_report.path_specific_skills_score !== null
-                    ? `${results.skill_gap_report.path_specific_skills_score}%`
-                    : "N/A"}
-                </strong>
-              </div>
+                  <div className="metric-box">
+                    <span className="metric-label">Path-Specific Skills</span>
+                    <strong className="metric-value">
+                      {results.skill_gap_report.path_specific_skills_score !==
+                      null
+                        ? `${results.skill_gap_report.path_specific_skills_score}%`
+                        : "N/A"}
+                    </strong>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="gap-report-box">
@@ -163,11 +168,9 @@ export default function AssessmentResultPage() {
               {results.skill_results.map((skill) => (
                 <div key={skill.skill_id}>
                   <dt>
-                    {skill.skill_name} (
-                    {skill.skill_scope === "common"
-                      ? "Common"
-                      : "Path-Specific"}
-                    )
+                    {skill.skill_name}
+                    {formatSkillScope(skill.skill_scope) &&
+                      ` (${formatSkillScope(skill.skill_scope)})`}
                   </dt>
                   <dd>
                     {formatProficiency({
@@ -224,6 +227,14 @@ export default function AssessmentResultPage() {
             </div>
 
             <div className="button-row" style={{ marginTop: "1.5rem" }}>
+              {results.assessment.opportunity_id && (
+                <Link
+                  to={`/opportunities/${results.assessment.opportunity_id}`}
+                  className="btn-primary inline-link"
+                >
+                  See Readiness for This Job
+                </Link>
+              )}
               <Link to="/progress" className="btn-primary inline-link">
                 View Skill Intelligence & Progress
               </Link>

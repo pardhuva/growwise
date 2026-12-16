@@ -6,6 +6,7 @@ import {
   getSkillDetail,
   getSkillIntelligence,
 } from "../services/intelligenceService";
+import { formatSkillScope } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
 
@@ -183,11 +184,7 @@ export default function ProgressPage() {
                       <dt>
                         {skill.skill_name}
                         {skill.skill_scope
-                          ? ` (${
-                              skill.skill_scope === "common"
-                                ? "Common"
-                                : "Path-Specific"
-                            })`
+                          ? ` (${formatSkillScope(skill.skill_scope)})`
                           : ""}
                       </dt>
                       <dd>

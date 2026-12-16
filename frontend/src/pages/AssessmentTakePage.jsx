@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getAssessment, submitAssessment } from "../services/assessmentService";
+import { describeAssessment, formatSkillScope } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 
 export default function AssessmentTakePage() {
@@ -98,8 +99,7 @@ export default function AssessmentTakePage() {
             <div className="assessment-header">
               <div>
                 <h1 id="assessment-take-heading">
-                  {assessment.career_field_name}:{" "}
-                  {assessment.technology_path_name}
+                  {describeAssessment(assessment)}
                 </h1>
                 <p className="subtitle">
                   Attempt #{assessment.attempt_number} · Target level:{" "}
@@ -132,8 +132,9 @@ export default function AssessmentTakePage() {
 
                   <div className="question-meta">
                     <span className="badge">
-                      {q.skill_scope === "common" ? "Common" : "Path-Specific"}:{" "}
-                      {q.skill_name}
+                      {[formatSkillScope(q.skill_scope), q.skill_name]
+                        .filter(Boolean)
+                        .join(": ")}
                     </span>
                     <span className="badge badge-muted">{q.topic_name}</span>
                     <span className="badge badge-muted">{q.difficulty}</span>

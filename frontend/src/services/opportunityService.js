@@ -23,3 +23,28 @@ export async function updateOpportunity(id, data) {
 export async function deleteOpportunity(id) {
   await api.delete(`/opportunities/${encodeURIComponent(id)}`);
 }
+
+function requirementsUrl(id) {
+  return `/opportunities/${encodeURIComponent(id)}/requirements`;
+}
+
+export async function addRequirement(id, data) {
+  const response = await api.post(requirementsUrl(id), data);
+  return response.data;
+}
+
+export async function updateRequirement(id, requirementId, data) {
+  const response = await api.put(`${requirementsUrl(id)}/${requirementId}`, data);
+  return response.data;
+}
+
+export async function deleteRequirement(id, requirementId) {
+  await api.delete(`${requirementsUrl(id)}/${requirementId}`);
+}
+
+export async function getGapReport(id) {
+  const response = await api.get(
+    `/opportunities/${encodeURIComponent(id)}/gap-report`
+  );
+  return response.data;
+}
