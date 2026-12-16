@@ -1,6 +1,6 @@
 # Setup
 
-For Windows with PowerShell. You need Python 3.11, Node.js 22 and PostgreSQL. Ollama is optional, as no student feature uses it yet.
+For Windows with PowerShell. You need Python 3.11, Node.js 22 and PostgreSQL. Ollama is optional, as the only feature that uses it is off by default.
 
 ## First time
 
@@ -69,6 +69,42 @@ The seed command only adds what is missing. It never changes students' data. Bac
 ```powershell
 & "C:\Program Files\PostgreSQL\19\bin\pg_dump.exe" -U postgres -Fc -f growwise-backup.dump growwise
 ```
+
+## Adding questions
+
+Questions in this repository are public, and so are their answers. Keep new ones in the folder `private-questions`, which Git ignores. **It exists only on your computer, so back it up yourself.**
+
+1. Write questions in a JSON file there. Each has the status `needs_review`.
+2. Read each one: is the answer right, is every other option wrong, and is the wording clear? Then set `status` to `approved` and `reviewed_by` to your name.
+3. Back up the database, then add the approved ones:
+
+```powershell
+cd backend; .\.venv\Scripts\python -m app.db.import_questions ..\private-questions\batch-02.json
+```
+
+```json
+{
+  "questions": [
+    {
+      "status": "approved",
+      "reviewed_by": "Your name",
+      "skill": "docker",
+      "topic": "docker-images",
+      "difficulty": "beginner",
+      "prompt": "...",
+      "answer": "...",
+      "wrong": ["...", "...", "..."],
+      "explanation": "..."
+    }
+  ],
+  "retired": ["The exact wording of a question students should no longer get"]
+}
+```
+
+- Without `wrong`, the student types the answer. `also_accepted` can then list other correct spellings.
+- One mistake in the file means that nothing is saved. Running it again adds nothing twice.
+- A question that is already saved never changes. To correct one, retire it and add a new one.
+- The command then lists the skills that have fewer than 12 questions.
 
 ## Tests
 
@@ -144,4 +180,5 @@ The frontend calls `/api` on its own address. In development, Vite passes those 
 | Login fails with "Something went wrong" | The backend is not running |
 | `relation ... does not exist` | Run the migrations |
 | Assessments say no questions are available | Run the seed command |
+| Logged out after an update | Expected once after `e5a9c2d7f3b1`. If login itself fails, run the migrations |
 | "Too many attempts" | Ten wrong passwords in 15 minutes. Wait, or restart the backend |

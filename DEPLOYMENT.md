@@ -7,8 +7,8 @@ How to run Growwise on one Linux server. **It has not been deployed yet**, becau
 | Part | Tested |
 |---|---|
 | Server with production settings, login and the full workflow | Yes, in a real browser on Windows |
-| Backup and restore | Yes. All 22 tables were identical after a restore on PostgreSQL 19 |
-| Dockerfile and `deploy/compose.yml` | **Not yet.** Docker is not installed on the development computer. GitHub Actions builds and tests them on the next push |
+| Backup and restore | Yes. All tables were identical after a restore on PostgreSQL 19 |
+| Dockerfile and `deploy/compose.yml` | Yes, by GitHub Actions on 2026-12-16: it built them, ran the browser test against them and restored a backup. Docker is not installed on the development computer, so later changes are tested there on their next push |
 | HTTPS and the public site | Not yet |
 
 ## How it fits together
@@ -20,6 +20,25 @@ Visitor --HTTPS--> proxy on the server --> app (port 8000, this server only) -->
 ```
 
 One container serves both the website and the API, under `/api`. The database is never reachable from outside.
+
+## Before you open it to students
+
+These are not done. The site should stay private until they are decided.
+
+| Open item | Why it matters |
+|---|---|
+| **The answers to 150 questions are public.** They are in this repository and its history | Anyone can look them up, so a level would prove little. Deleting the file does not help, because the history keeps it |
+| No password reset or email verification | A student who forgets the password loses the account, and anyone can register with another person's address. Both need an email service |
+| No account deletion, data download or privacy notice | Students' results are personal data |
+| No way to change a password or sign out everywhere | A student cannot react to a stolen password |
+| Registration says when an email is taken | It shows who has an account. Fixing it needs email too |
+
+**What to do about the answers.** Making the repository private stops new readers, but not copies already made. The lasting fix is to assess with questions that were never public:
+
+1. Write new questions in a private file. See "Adding questions" in [SETUP](SETUP.md).
+2. Once a skill has enough of them, list its public questions under `retired` in that file. Students keep their results, but no longer get those questions.
+
+A student can always learn answers by taking assessments, for example with a second account. Retiring old questions now and then limits that.
 
 ## What you need to provide
 
@@ -91,6 +110,6 @@ Nothing sends you a message when an error happens. An error service can be added
 ## Known limits
 
 - Run **one** app process. Login limits are counted in its memory and start again after a restart.
-- Logging out removes the cookie from the browser. A copied cookie would keep working until it expires. Changing `JWT_SECRET_KEY` signs everyone out.
-- There is no password reset or email verification yet. Both need an email service.
+- Logging out ends that login everywhere, including copies of its cookie. Other browsers stay signed in. Changing `JWT_SECRET_KEY` signs everyone out.
+- A token from `POST /auth/login`, meant for scripts, cannot be cancelled. It lasts 30 minutes.
 - Updating stops the site for a few seconds.

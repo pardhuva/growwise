@@ -8,11 +8,13 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.core import config, observability, sessions
 from app.core.rate_limit import AttemptLimiter
 from app.core.security import create_access_token
 from app.core.sessions import APP_HEADER, COOKIE_NAME
+from app.models.login_session import LoginSession
 from app.main import app
 from app.server import MAX_BODY_BYTES, create_server
 
@@ -52,6 +54,47 @@ def test_session_cookie_signs_in_and_out(client: TestClient):
     assert client.delete("/auth/session").status_code == 204
 
 
+def test_logging_out_ends_copied_cookies_but_not_other_browsers(client: TestClient):
+    _register(client)
+    _sign_in(client)
+    copied = {"Cookie": f"{COOKIE_NAME}={client.cookies[COOKIE_NAME]}"}
+    client.cookies.clear()
+    _sign_in(client)
+    other = {"Cookie": f"{COOKIE_NAME}={client.cookies[COOKIE_NAME]}"}
+    client.cookies.clear()
+    assert client.get("/auth/me", headers=copied).status_code == 200
+
+    assert client.delete("/auth/session", headers=copied).status_code == 204
+
+    assert client.get("/auth/me", headers=copied).status_code == 401
+    assert client.get("/auth/me", headers=other).status_code == 200
+
+
+def test_cookie_token_is_not_accepted_as_a_bearer_token(client: TestClient):
+    """It would keep working after logging out."""
+    _register(client)
+    _sign_in(client)
+    bearer = {"Authorization": f"Bearer {client.cookies[COOKIE_NAME]}"}
+    client.cookies.clear()
+    assert client.get("/auth/me", headers=bearer).status_code == 401
+
+
+def test_signing_in_removes_the_students_ended_sessions(
+    client: TestClient, db_session: Session
+):
+    _register(client)
+    _sign_in(client)
+    old = db_session.query(LoginSession).one()
+    old_id = old.id
+    old.expires_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    db_session.commit()
+
+    _sign_in(client)
+
+    assert db_session.query(LoginSession).count() == 1
+    assert db_session.query(LoginSession).one().id != old_id
+
+
 def test_wrong_password_starts_no_session(client: TestClient):
     _register(client)
     response = _sign_in(client, password="wrong-password")
@@ -88,25 +131,37 @@ def _cookie_token(minutes_left: float, started_hours_ago: float, **extra) -> str
 
 def test_session_is_extended_only_when_due_and_never_past_its_limit(
     client: TestClient,
+    db_session: Session,
 ):
     _register(client)
+    _sign_in(client)
+    session_id = db_session.query(LoginSession).one().id
 
     def use(token: str):
         client.cookies.clear()
         return client.get("/auth/me", headers={"Cookie": f"{COOKIE_NAME}={token}"})
 
-    fresh = use(_cookie_token(minutes_left=479, started_hours_ago=0))
+    fresh = use(_cookie_token(minutes_left=479, started_hours_ago=0, session=session_id))
     assert fresh.status_code == 200 and "set-cookie" not in fresh.headers
 
-    due = use(_cookie_token(minutes_left=60, started_hours_ago=10))
+    due = use(_cookie_token(minutes_left=60, started_hours_ago=10, session=session_id))
     assert "max-age=28800" in due.headers["set-cookie"].lower()
 
     # 167.5 of 168 hours used: half an hour is left, not another eight.
-    nearly_over = use(_cookie_token(minutes_left=20, started_hours_ago=167.5))
+    nearly_over = use(_cookie_token(minutes_left=20, started_hours_ago=167.5, session=session_id))
     age = int(nearly_over.headers["set-cookie"].lower().split("max-age=")[1].split(";")[0])
     assert 1790 <= age <= 1800
 
-    assert use(_cookie_token(minutes_left=-1, started_hours_ago=9)).status_code == 401
+    assert use(_cookie_token(minutes_left=-1, started_hours_ago=9, session=session_id)).status_code == 401
+
+
+def test_cookie_without_a_known_session_is_refused(client: TestClient):
+    """Also covers cookies from before sessions were stored."""
+    _register(client)
+    for extra in ({}, {"session": "unknown"}):
+        token = _cookie_token(minutes_left=60, started_hours_ago=1, **extra)
+        headers = {"Cookie": f"{COOKIE_NAME}={token}"}
+        assert client.get("/auth/me", headers=headers).status_code == 401
 
 
 def test_bearer_token_is_not_accepted_as_a_session(client: TestClient):

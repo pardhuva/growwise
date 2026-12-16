@@ -25,9 +25,10 @@ def get_current_user(
 
     if token:
         payload = decode_access_token(token) or {}
-        sub = payload.get("sub")
+        # A token taken from a cookie would get around logging out.
+        sub = None if "session" in payload else payload.get("sub")
     else:
-        sub = read_session(request, response)
+        sub = read_session(db, request, response)
     if sub is None or isinstance(sub, bool):
         raise credentials_exception
 

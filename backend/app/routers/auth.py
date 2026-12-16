@@ -129,14 +129,16 @@ def start_web_session(
 ):
     """Sign the web app in with a cookie that scripts cannot read."""
     user = _authenticate(request, form_data, db)
-    start_session(response, user.id)
+    start_session(db, response, user.id)
     return user
 
 
 @router.delete("/session", status_code=status.HTTP_204_NO_CONTENT)
-def end_web_session(response: Response):
+def end_web_session(
+    request: Request, response: Response, db: Session = Depends(get_db)
+):
     """Sign the web app out. Works even when the session has already ended."""
-    end_session(response)
+    end_session(db, request, response)
 
 
 @router.get("/me", response_model=UserAuthResponse)

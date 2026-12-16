@@ -29,8 +29,8 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 |---|---|
 | `POST /auth/register` | Create an account. 409 if the email is taken |
 | `POST /auth/session` | Log in the website. Form fields `username` (the email) and `password`. Returns the user and sets the cookie |
-| `DELETE /auth/session` | Log out the website |
-| `POST /auth/login` | The same form fields, but returns a token for scripts |
+| `DELETE /auth/session` | Log out the website. The session ends on the server, so copies of the cookie stop working too |
+| `POST /auth/login` | The same form fields, but returns a token for scripts. Logging out does not cancel it; it lasts 30 minutes |
 | `GET /auth/me` | The logged-in user |
 | `GET /profiles/me` | The student's profile. 404 until it is created |
 | `POST /profiles/me` | Create it |
@@ -65,6 +65,9 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 
 - Both accept `today` (such as `2026-12-16`), the student's own date. Without it, the server uses the UTC date.
 - Both are worked out on every read, with rules and no AI.
+- Each job on the dashboard has a `state`: `no_requirements`, `has_gaps`, `not_enough_evidence`, `not_fully_covered` or `verified_ready`. See [ARCHITECTURE.md](ARCHITECTURE.md).
+- A next step of kind `apply` appears only for `verified_ready`. Its `detail` names qualifications to check. `check_yourself` names what Growwise cannot confirm.
+- `can_measure_again` is false when no new questions are left for a skill, so its level cannot change.
 - The plan's `steps` hold proven gaps only. Skills without enough evidence are in `skills_to_assess`, and requirements no skill covers are in `uncovered_requirements`.
 - `available_minutes` is null without a deadline and 0 once it has passed. A step with `fits` false ends after the deadline.
 
@@ -128,14 +131,14 @@ Both accept optional `skill_ids`, which must be linked to the job. `POST` also a
 | `no_new_questions` | The student has seen every question for this skill |
 | `over_limit` | Beyond the 8 skills that fit. Comes next time |
 
-`can_reach_level` is false when there are too few questions to show a level.
+`can_reach_level` is false when there are too few questions to show a level. `new_questions_left` counts the skill's unseen questions before this assessment.
 
 ## Assessments
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /assessments/preview` | How many questions would be repeats. Saves nothing |
-| `POST /assessments` | Start one for a career track, with 6 to 30 questions |
+| `GET /assessments/preview` | How many questions would be repeats, and which skills would get a level (`skills_measured`), have too few questions (`skills_with_too_few_questions`) or are left out (`skills_not_covered`). Saves nothing |
+| `POST /assessments` | Start one for a career track, with 6 to 30 questions, 3 for each skill |
 | `GET /assessments` | The student's assessments of both kinds |
 | `GET /assessments/{assessment_id}` | The questions and the student's saved answers, without the correct answers |
 | `PUT /assessments/{assessment_id}/draft-answers` | Save some answers without submitting. Questions left out do not change, and an empty answer clears one. 409 once submitted or closed |

@@ -6,6 +6,7 @@ PostgreSQL, managed only by Alembic migrations in `backend/alembic/versions`. `?
 
 ```text
 users 1--1 student_profiles
+users 1--* login_sessions
 users 1--* opportunities 1--* opportunity_requirements 1--* requirement_skills *--1 skills
 opportunities 1--* suggestion_runs 1--* requirement_suggestions *--0..1 opportunity_requirements
 users 1--* assessments 1--* assessment_questions 1--1 student_answers
@@ -22,10 +23,11 @@ career_fields 1--* technology_paths
 |---|---|---|
 | `users` | name, email, password_hash?, is_active, created_at | Email is unique. Argon2 hash |
 | `student_profiles` | user_id, college?, degree?, branch?, graduation_year?, career_goal?, experience_level?, career_field_id?, technology_path_id?, daily_study_minutes? | One per user |
+| `login_sessions` | user_id, created_at, expires_at | One signed-in browser. The random `id` is inside the cookie. Deleted at logout, and with the user |
 
 ## Catalog
 
-Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again.
+Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again. Private questions come from `python -m app.db.import_questions`.
 
 | Table | Columns | Notes |
 |---|---|---|
@@ -36,7 +38,7 @@ Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again
 | `career_field_skills` | career_field_id, skill_id, is_core, display_order | Skills every path in the field shares |
 | `technology_path_skills` | technology_path_id, skill_id, display_order | |
 | `topics` | skill_id, slug, name, description?, display_order | |
-| `questions` | skill_id, topic_id, question_type, difficulty, prompt, options?, correct_answer, accepted_answers?, explanation?, is_active, created_at | `mcq` or `objective` |
+| `questions` | skill_id, topic_id, question_type, difficulty, prompt, options?, correct_answer, accepted_answers?, explanation?, is_active, created_at | `mcq` or `objective`. Retired questions have `is_active` false and stay, because old results refer to them |
 
 ## Opportunities
 
@@ -103,5 +105,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `be75d322dc9f` | Suggested requirements |
 | `c4f1a7e2b9d0` | Answers saved before submission |
 | `d8b3e6f1a2c4` | Application status and daily study time. Existing jobs become "interested" |
+| `e5a9c2d7f3b1` | Login sessions. Everyone has to log in once more |
 
-The last five only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.
+The last six only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

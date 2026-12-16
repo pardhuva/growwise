@@ -21,6 +21,7 @@ from app.models.intelligence import (
     StudentSkillState,
 )
 from app.models.llm_call import LLMCall
+from app.models.login_session import LoginSession
 from app.models.opportunity import Opportunity
 from app.models.requirement import OpportunityRequirement, RequirementSkill
 from app.models.student_profile import StudentProfile
@@ -31,6 +32,7 @@ __all__ = [
     "User",
     "StudentProfile",
     "LLMCall",
+    "LoginSession",
     "CareerField",
     "TechnologyPath",
     "Skill",

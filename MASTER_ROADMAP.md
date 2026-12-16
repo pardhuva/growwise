@@ -25,7 +25,7 @@ All six product areas are in scope:
 
 | Product area | What it does for the student | Status | Built in |
 |---|---|---|---|
-| Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | Working with manual entry; AI extraction not started | Phases 5, 7 |
+| Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | Working with manual entry. Suggested requirements are built, but off: no approach passed the quality bar | Phases 5, 7 |
 | Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working | Phases 3–5, extended in 9 |
 | Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | First version working: plan, next steps, application status. Not editable yet | Phase 8 |
 | Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | Not started | Phase 10 |
@@ -65,8 +65,9 @@ All six product areas are in scope:
 - [x] **Phase 3 — Skill catalog and assessment engine:** 4 technology paths, with 19 skills and 57 questions at the time, deterministic grading, answer-key protection.
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
 - [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
+- [x] **Remediation after the product audit of 2026-12-16:** see section 4, before Phase 6.
 
-**Next task: the rest of Phase 8, editable plans and starter resources.** The plan, dashboard and application status work. Suggested requirements (Phase 7) are built but stay off for students, because no approach has passed the quality bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
+**Next: the project owner's question reviews (5.6 and Remediation), then the rest of Phase 8, editable plans and starter resources.** The plan, dashboard and application status work. Suggested requirements (Phase 7) are built but stay off for students, because no approach has passed the quality bar. See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host and for the open items under "Before going public". See [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. Build order
 
@@ -116,22 +117,43 @@ Students enter requirements by hand first. The whole path from job to gap report
 - [x] Add the 12 drafted Python and FastAPI questions, with every answer confirmed by running code.
 - [x] Fix the answer pattern: B was correct in 36 of the first 52 multiple-choice questions. Options are now shuffled for each assessment.
 - [x] Add skills that job descriptions often ask for: DSA, Git, Docker, CI/CD, message queues.
-- [x] Give each skill enough questions to reach a proficiency band, including after a retake. There are now 150 questions, at least 6 for each of 24 skills.
-- [ ] **Project owner:** review the 93 questions added on 2026-12-16 in `backend/app/db/question_bank.py`. [QUESTION_AUDIT](QUESTION_AUDIT.md) shows the evidence for each answer: 48 run as code, 42 found in documentation, 3 not verified. No person has reviewed them yet.
+- [x] Give each skill enough questions to reach a proficiency band, and for one retake. There are 150 questions, at least 6 for each of 24 skills. *One retake is often too few to show improvement: see Remediation.*
+- [x] Check all 150 questions. *83 answers were confirmed by running code and 67 in documentation. An AI did the reading.*
+- [ ] **Project owner:** decide on the 48 questions listed first in [QUESTION_AUDIT](QUESTION_AUDIT.md). The other 102 raised no concern. No person has reviewed any of them yet.
 
 *Exit:* a student can save a job, enter its requirements, see a gap report with readiness and coverage, take a targeted assessment and watch the report update.
+
+### Remediation — after the audit of 2026-12-16
+
+Fixes to what already worked on paper. Phase 8 continues after this.
+
+- [x] Ask three new questions, one of each difficulty, about every skill in an assessment. *Before, an assessment asked one or two each, so most skills got no level. A retake could also be harder than the first attempt.*
+- [x] Say before starting which skills will get a level, and which have too few questions.
+- [x] Say how many new questions a skill has left, and when a level can no longer change.
+- [x] Advise applying only when every requirement Growwise can check is met.
+- [x] Add a private question file, so new questions and answers stay out of this public repository.
+- [x] End a login on the server when the student logs out.
+- [ ] **Project owner:** review the 72 drafted questions in `private-questions/batch-02.json`, three for each skill that has fewer than nine. *Until then, 22 of 24 skills allow only one retake.*
+- [ ] **Content:** reach 12 questions per skill, enough for three retakes. The reasons for 9 and 12 are in [DECISIONS](DECISIONS.md), entry 39.
 
 ### Phase 6 — First deployment
 
 A small public version of what already works. AI features stay off.
 
-- [ ] Add Dockerfiles and Docker Compose for the app and PostgreSQL. *Written, but not yet built: that happens in GitHub Actions on the next push.*
+- [x] Add Dockerfiles and Docker Compose for the app and PostgreSQL. *Built and tested by GitHub Actions on 2026-12-16. Not yet run on a real server.*
 - [ ] Deploy with HTTPS, managed secrets and environment-specific settings. Choose the host at this point. *Settings are ready. The host, domain and account are the project owner's choice.*
 - [x] Rate-limit login and registration, using the simplest method that works on one server.
 - [x] Review token storage and session expiry. Logins now use a cookie that scripts cannot read, extended while in use.
-- [ ] Run migrations as a deployment step, take automatic backups and test a restore. *The scripts are tested on PostgreSQL 19. The containers that run them are not.*
+- [ ] Run migrations as a deployment step, take automatic backups and test a restore. *Tested on PostgreSQL 19 and in the containers by GitHub Actions. Still to do on the real server.*
 - [ ] Add structured logs, error reporting and an uptime check. *Logs, error references and `/health/ready` are done. Uptime alerts need an outside account.*
 - [x] Add a browser test covering the Phase 5 exit workflow.
+
+**Before going public**
+
+- [ ] **Project owner:** decide how to handle the 150 questions whose answers are public in this repository. See [DEPLOYMENT](DEPLOYMENT.md).
+- [ ] Password reset and email verification. *Both need an email service.*
+- [ ] Let students change their password, sign out everywhere, download their data and delete their account.
+- [ ] Publish a privacy notice.
 
 *Exit:* a new user can complete the Phase 5 workflow on the deployed site, and a backup has been restored successfully.
 
@@ -226,7 +248,7 @@ Starts with one track, Python + FastAPI, and a small set of sources.
 ### Phase 12 — Unified dashboard and final hardening
 
 - [ ] Bring skills, opportunities, gaps, plans, learning, practice and interviews into one dashboard.
-- [ ] Track application status, separate from readiness and preparation.
+- [x] Track application status, separate from readiness and preparation. *Done in Phase 8.*
 - [ ] Show skill history and upcoming deadlines.
 - [ ] Review security across the whole application.
 - [ ] Load-test, fix measured bottlenecks and rehearse recovery.
@@ -263,8 +285,8 @@ If time runs short, cut from the end. Phases 5–8 already form a complete produ
 | Embedding model | Open; benchmark in Phase 10. FastEmbed is a candidate |
 | PDF parsing | Prefer `pypdf`. PyMuPDF is offered under AGPL or a commercial licence. Confirm both licences and compare results in Phase 9 |
 | Background work | FastAPI background tasks with job records in PostgreSQL |
-| Docker | Added in Phase 6 |
-| Playwright | Candidate for the Phase 6 browser test |
+| Docker | In use since Phase 6 |
+| Playwright | In use for the browser tests |
 | Recharts | Only when a screen needs charts that plain CSS cannot handle |
 | Redis, Celery, S3, Nginx, Langfuse, OpenTelemetry | **Not until a real requirement appears.** Record that requirement here before adding one |
 

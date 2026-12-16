@@ -79,6 +79,7 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 **Cost:** cookies are sent automatically, so changes need an extra header to prove they came from the app.
 
 ### 20. Sessions are not stored in the database
+**Replaced by entry 41 on 2026-12-16.**
 **Why:** it keeps every request simple, and the cookie's limits bound the risk.
 **Cost:** logging out cannot cancel a cookie that was already copied. Revisit this if accounts come to hold more sensitive data, such as resumes in Phase 9.
 
@@ -149,3 +150,23 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 37. Application status is separate from readiness
 **Why:** applying proves nothing about skills, and a skill gap does not stop anyone applying. Closed applications leave the dashboard but are never deleted.
 **Cost:** the student must update it themselves.
+
+### 38. Every assessed skill gets three new questions of mixed difficulty
+**Why:** a level needs three. The old choice spread 12 questions over 10 skills, so most got no level and still lost their questions. It also gave beginners an easier first test than second one, which hid their progress.
+**Cost:** 12 questions cover 4 skills instead of 10. All 10 need 30 questions, or several sittings. The experience level no longer changes the questions.
+
+### 39. The scoring rules stay, and the bank must grow: at least 9 questions per skill, 12 as the target
+**Why:** the rules were not the fault. After a first 0 of 3, perfect answers give 55.6%, then 73.8%, then 82.7%, and a skill is met from 70%. So 9 questions (a first test and two retakes) are the fewest with which everyone can recover. With 12, a student who now truly knows 90% is recognised about 91% of the time, against 47% after one retake and 78% after two. Loosening the rules would also pass students who have not improved. The percentages come from 40,000 simulated students with our real rules, not from real ones.
+**Cost:** most skills have 6 today, so one retake. New questions need writing and review.
+
+### 40. New questions live in a private file, approved by a person
+**Why:** this repository is public, so its answers are too. The import accepts only questions that name a reviewer, and it never rewrites a question that students were graded on.
+**Cost:** the file is not backed up by Git. The 150 public questions stay exposed until they are retired.
+
+### 41. Sessions are stored in the database
+**Why:** logging out must work even if someone copied the cookie. This replaces entry 20. Deleting one row ends one login, and the same table will allow "sign out everywhere".
+**Cost:** one more small query on each request, and everyone logs in once more after the update. Tokens for scripts still cannot be cancelled during their 30 minutes.
+
+### 42. Growwise advises applying only with proof
+**Why:** the dashboard said "apply" whenever it had nothing left to suggest, even for a job with no skill it knows. Having nothing to check is not the same as being ready.
+**Cost:** jobs with many uncovered requirements never reach "apply". The student gets a list to check instead.

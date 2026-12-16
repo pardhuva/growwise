@@ -11,7 +11,7 @@ FastAPI            (also serves the built website once deployed)
    |  routers -> services -> models
 PostgreSQL
 
-FastAPI --> Ollama on the same machine   (health check only, so far)
+FastAPI --> Ollama on the same machine   (suggested requirements, off by default)
 ```
 
 `app/main.py` is the API. `app/server.py` is what gets deployed: the same API under `/api`, plus the website's files. In development, Vite forwards `/api` instead, so the browser always sees one address.
@@ -102,6 +102,28 @@ Then, with required items weighing 2 and preferred items 1:
 
 Degrees and years of experience are kept as qualifications. They are shown, but not counted, because Growwise cannot test them.
 
+### What the dashboard may conclude
+
+A job has one state. The first rule that fits decides it, so missing evidence never looks like success.
+
+| State | When | Next step |
+|---|---|---|
+| No requirements | Nothing has been added | Add them |
+| Has gaps | Any requirement is a gap | Study, or assess first if something is unverified and can be assessed |
+| Not enough evidence | Something is not verified | Take an assessment, or check it yourself if no new questions are left |
+| Not fully covered | Something is not covered by the catalog, or only qualifications were added | Check those yourself |
+| Verified ready | Every requirement Growwise can judge is met | Apply, after checking any qualifications |
+
+## Choosing questions
+
+Both kinds of assessment ask **3 new questions per skill**: one beginner, one intermediate and one advanced, as far as they exist.
+
+- Three is the fewest that can show a level. Fewer would use up questions without telling the student anything.
+- The same mix every time makes a retake as hard as the first attempt, so a higher score means more skill.
+- A track assessment takes as many skills as fit its length, starting with those that have the fewest answers so far. Repeats are used only when nothing new is left.
+
+**What limits a student is the number of questions.** Older results count less (each step back multiplies by 0.8), but they still count. A student who starts with 0 of 3 and then gets everything right is at 55.6% after one retake and 73.8% after two, and "met" begins at 70%. That takes 9 questions. Skills without new questions are named on the screen, so nobody waits for a level that cannot change.
+
 ## Suggested requirements
 
 ```text
@@ -120,7 +142,7 @@ student asks -> a run is saved with a copy of the text -> background work
 
 1. Take the skills linked to the job's requirements.
 2. Put unverified skills first, then gaps, with required before preferred. Leave out skills already met, unless nothing else is left or the student asks for them.
-3. Give each skill 3 **new** questions, for at most 8 skills.
+3. Give each skill 3 **new** questions, for at most 8 skills. The preview says how many would be left for a retake.
 4. Grade and record them exactly like a track assessment.
 
 Repeated questions are never used here, because they could not change any result. The preview explains every skill that was left out.
@@ -128,13 +150,14 @@ Repeated questions are never used here, because they could not change any result
 ## Protecting data
 
 - **Ownership:** every query filters by the logged-in student. Someone else's job gives the same 404 as a missing one, so ids reveal nothing.
-- **Answer keys** are never sent before submission.
+- **Answer keys** are never sent before submission. The 150 questions in this repository are public all the same, answers included. New ones belong in a private file. See [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Snapshots:** an assessment copies its questions. Later edits to the bank never change old results.
 - **Deleting a job** removes its requirements. Assessments and evidence stay, with the job's name kept as `focus_label`.
 
 ### Login and web security
 
 - The login is a signed cookie that scripts cannot read. It ends after 8 hours without use, or 7 days in any case.
+- The cookie names a row in `login_sessions`. Logging out deletes the row, so a copied cookie stops working at once. Rows past their limit are removed at the student's next login.
 - Other websites cannot misuse it. The browser withholds it from most of their requests, and every change also needs a header they cannot send.
 - Ten wrong passwords for one account from one address cause a 15-minute wait. Other people are not affected.
 - An unknown email takes as long to reject as a wrong password, so timing does not reveal who has an account. Registration still says when an email is taken.
