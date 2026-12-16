@@ -151,6 +151,10 @@ class Lesson(Contract):
     sources: list[Source]
     # Written by the model. Never presented as Growwise material.
     explanation: str | None = None
+    # "notes" when the explanation stays close to a Growwise note about the question,
+    # "general" when it is the model's own knowledge, and "refused" when the question
+    # is not about the skill. None for lessons saved before this was recorded.
+    basis: Literal["notes", "general", "refused"] | None = None
 
 
 # --- Interview ---------------------------------------------------------------

@@ -88,12 +88,13 @@ const PLAN = {
   ],
 };
 
-const lesson = (question, explanation) => ({
+const lesson = (question, explanation, basis = null) => ({
   skill_id: 1,
   skill_name: "Docker",
   question,
   sources: [{ title: "About Docker", text: "Images and layers." }],
   explanation,
+  basis,
 });
 
 const QUESTION = {
@@ -308,6 +309,36 @@ describe("AI Preparation Workspace", () => {
     expect(tutor.getByText("You asked about Docker:")).toBeInTheDocument();
   });
 
+  it("says where an answer comes from, and when there is none", async () => {
+    const turn = (id, ...output) => step(id, "learning", "explain", lesson(...output));
+    workspace = runOf([
+      ...finishedSteps(),
+      turn(5, "Can images change?", "They are read-only.", "notes"),
+      turn(6, "What is BuildKit?", "It builds images.", "general"),
+      turn(7, "Who won the match?", null, "refused"),
+    ]);
+    renderPage();
+    const tutor = within(await card("Learn With Your Tutor"));
+    const [first, fromNotes, general, refused] = within(
+      tutor.getByRole("list", { name: "Explanations" })
+    ).getAllByRole("listitem");
+    expect(first).not.toHaveTextContent("general knowledge");
+    expect(fromNotes).toHaveTextContent("Uses a Growwise note");
+    expect(general).toHaveTextContent("It is general knowledge from the AI model");
+    expect(refused).toHaveTextContent("does not look like a question about Docker");
+    expect(refused).not.toHaveTextContent("Written by AI");
+  });
+
+  it("keeps asking until the run itself has ended", async () => {
+    // The last agent is done a moment before the server closes the run.
+    workspace = runOf(finishedSteps(), "running");
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Working..." })).toBeDisabled();
+    workspace = runOf(finishedSteps());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByRole("button", { name: "Run Again" })).toBeEnabled();
+  });
+
   it("judges an interview answer, and asks for another question", async () => {
     workspace = runOf(finishedSteps());
     const user = renderPage();
@@ -380,6 +411,24 @@ describe("AI Preparation Workspace", () => {
     expect(mock.getByRole("alert")).toHaveTextContent("Ask for a question again");
     expect(mock.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
     expect(mock.getByRole("button", { name: "Ask Me a Question" })).toBeEnabled();
+  });
+
+  it("shows an interrupted run, and lets the student start again", async () => {
+    const [analysis, plan, ...others] = finishedSteps();
+    const stopped = { status: "failed", error: "interrupted", model: null, output: null };
+    workspace = runOf(
+      [analysis, plan, ...others.map((item) => ({ ...item, ...stopped }))],
+      "partial"
+    );
+    renderPage();
+    const agents = within(await screen.findByRole("list", { name: "Agents" }));
+    expect(agents.getAllByText("Done")).toHaveLength(2);
+    expect(agents.getAllByText("Failed")).toHaveLength(2);
+    expect(
+      agents.getAllByText(/The server restarted before this was finished/)
+    ).toHaveLength(2);
+    expect(await card("Your Preparation Plan")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run Again" })).toBeEnabled();
   });
 
   it("explains why the agents could not start", async () => {

@@ -11,7 +11,11 @@ from typing import Annotated, TypeVar
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from app.services.llm_service import LLMService, StructuredGenerationResult
+from app.services.llm_service import (
+    LLMInvalidOutputError,
+    LLMService,
+    StructuredGenerationResult,
+)
 from app.services.ollama_client import (
     LLMConcurrencyError,
     LLMResponseError,
@@ -41,6 +45,9 @@ DATA_WARNING = (
 # up to `LLM_CONCURRENCY_TIMEOUT_SECONDS`.
 BUSY_ATTEMPTS = 6
 
+# How often a task is tried in total when its answer does not pass the checks.
+ATTEMPTS = 2
+
 
 class AgentError(Exception):
     """Raised when the model gave no usable answer. `code` says why.
@@ -58,7 +65,8 @@ class AgentError(Exception):
 class AgentModel:
     """A language model with a limited number of calls and limited time.
 
-    Each call can be repeated once by `LLMService`, when its output is invalid.
+    An answer that fails a check is asked for again, with the whole task and the
+    reason. The refused answer is left out: a small model that sees it copies it.
     """
 
     llm: LLMService
@@ -83,8 +91,40 @@ class AgentModel:
         answer: type[T],
         max_tokens: int,
         temperature: float = 0.2,
+        attempts: int = ATTEMPTS,
+        find_problem: Callable[[T], str | None] = lambda _answer: None,
     ) -> T:
-        """Return the validated answer, or raise `AgentError`."""
+        """Return an answer that passed every check, or raise `AgentError`.
+
+        `find_problem` checks what the schema cannot, and says what is wrong.
+        """
+        feedback = ""
+        for attempt in range(1, attempts + 1):
+            try:
+                result = self._call(
+                    prompt=prompt + feedback,
+                    response_model=answer,
+                    task_name=f"agent.{task}",
+                    prompt_version=version,
+                    system_prompt=f"{instructions}\n{DATA_WARNING}",
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    repair=False,
+                    is_repair=attempt > 1,
+                )
+                problem = find_problem(result.data)
+                if problem is None:
+                    self.model_name = result.model
+                    return result.data
+            except LLMInvalidOutputError as exc:
+                problem = exc.reason
+            feedback = (
+                f"\n\nYour earlier answer was refused. Reason: {problem}\n"
+                "Write a new answer without this problem."
+            )
+        raise AgentError("invalid_output")
+
+    def _call(self, **request) -> StructuredGenerationResult:
         if self._is_down:
             # It did not answer a moment ago, so later agents need not wait too.
             raise AgentError("unavailable")
@@ -93,20 +133,12 @@ class AgentModel:
             raise AgentError("timeout")
         self._calls += 1
         try:
-            result = self._generate(
-                prompt=prompt,
-                response_model=answer,
-                task_name=f"agent.{task}",
-                prompt_version=version,
-                system_prompt=f"{instructions}\n{DATA_WARNING}",
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
+            return self._generate(**request)
+        except LLMInvalidOutputError:
+            raise
         except tuple(_CODES) as exc:
             self._is_down = isinstance(exc, LLMUnavailableError)
             raise AgentError(_CODES[type(exc)]) from exc
-        self.model_name = result.model
-        return result.data
 
     def _generate(self, **request) -> StructuredGenerationResult:
         for attempt in range(1, BUSY_ATTEMPTS + 1):

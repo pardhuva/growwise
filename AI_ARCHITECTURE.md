@@ -62,23 +62,42 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 |---|---|---|
 | Opportunity Intelligence | Met, gap, unverified, unmapped | A summary, and why each skill matters |
 | Planning | Tasks, order, minutes, dates | Activities and advice for the first two skills |
-| Learning | Which Growwise notes are shown | The explanation and answers |
-| Interview | The rubric points | The question, its key points, and whether an answer says each one |
+| Learning | Which Growwise notes are shown, and whether an answer is close enough to one to say so | Whether a question is about the skill, then the answer |
+| Interview | The rubric points, and which key points repeat each other in the clear cases | The question, its key points, whether each is correct, and whether an answer says it |
 
-- **Limits:** one repair per call, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
+- **Limits:** two tries per task, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
+- **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it.
+- **Interview questions:** the model writes a question and four facts. Facts that fail a check or repeat another are dropped, and three must remain. After two tries with each of two angles, the student is told that it failed.
+- **Tutor:** a question about something else is refused, and later answers do not see it. Every answer says whether it comes from a Growwise note or from the model's general knowledge.
+- **Interrupted work:** a run ends after its last step, at the next start of the server, or after 15 minutes without progress. A run that has ended never changes.
 - **Failure:** the step says why it failed. Facts stay visible, and nothing is made up in place of the model's text.
-- **No RAG:** the Learning Agent gets the skill's description, and explanations of questions the student has already answered. They are chosen by shared words.
+- **No RAG:** the Learning Agent gets the skill's description, and explanations of questions the student has already answered. They are chosen by shared words, not by meaning.
 - **Practice only:** interview feedback never becomes evidence.
 
 ### Measured quality
 
-`python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository. **The quality of everything else the agents write has not been measured.** In trials the model sometimes wrote wrong facts, so the screen marks all of it as AI text that may be wrong.
+`python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository.
 
-Known problems, seen on 2026-12-16 with the real model:
+`python -m evaluation.agent_benchmark test`, prompts `interview-5` and `learning-3`, the same model and day, judged blindly by an AI model. Old is commit `e39ce34`. The cases, grades and report are not in this repository.
 
-- **Interview questions often fail.** 4 of 11 in the app were rejected, and the repair fixed none of them. In two repeated cases the key points were too similar, and the repair prompt does not contain the original task. The student has to ask again.
-- **The tutor does not stay on topic.** Told to help only with the skill, it still answered a question about football, with wrong facts.
-- **Key points can be wrong or overlap**, so one idea can earn two points.
+| | Old | New |
+|---|---|---|
+| Interview: no question after all tries | 1 of 48 | 9 of 48 |
+| Interview: usable questions | 13 of 48 | 10 of 48 |
+| Interview: wrong key points | 30 of 141 | 35 of 117 |
+| Interview: questions with repeated key points | 8 of 47 | 2 of 39 |
+| Tutor: refused what it should | 12 of 16 | 15 of 16 |
+| Tutor: refused a real question | 0 of 32 | 1 of 32 |
+| Tutor: correct answers | 15 of 32 | 17 of 32 |
+| Tutor: corrected a wrong belief | 5 of 8 | 4 of 8 |
+
+**The interview questions did not get better**, and they take four times as long. The summary, the plan advice and the interview feedback text have not been measured.
+
+Known problems:
+
+- **Most interview questions have a wrong key point.** The model checks its own facts, and misses many mistakes. Cases that start with a common mistake are the worst: none of 16 tries was usable.
+- **The tutor is wrong about half of the time**, more often without a note. It can agree with a wrong belief.
+- **The tutor sometimes refuses a real question.** It happened once in the 32 above, and once in a check of the app.
 
 ## Requirement extraction
 

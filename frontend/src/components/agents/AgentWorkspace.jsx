@@ -44,7 +44,7 @@ export default function AgentWorkspace({ opportunityId }) {
   }, [load]);
 
   const run = data?.run;
-  const isWorking = run?.steps.some(isUnfinished) ?? false;
+  const isWorking = run?.status === "running" || (run?.steps.some(isUnfinished) ?? false);
   useEffect(() => {
     if (!isWorking) return undefined;
     const timer = setInterval(load, POLL_MILLISECONDS);

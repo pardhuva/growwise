@@ -5,8 +5,28 @@ import SkillSelect from "./SkillSelect";
 
 const MIN_QUESTION_LENGTH = 3;
 
+/** Where an answer comes from. The server decides this by comparing words. */
+const BASIS_TEXTS = {
+  notes: "Uses a Growwise note, which you can read below.",
+  general:
+    "Growwise has no note that covers this. It is general knowledge from the AI model, so check it yourself.",
+};
+
 function Lesson({ step }) {
-  const { skill_name: skill, question, sources, explanation } = step.output;
+  const { skill_name: skill, question, sources, explanation, basis } = step.output;
+  if (basis === "refused") {
+    return (
+      <li className="agent-turn">
+        <p className="long-text">
+          <strong>You asked about {skill}:</strong> {question}
+        </p>
+        <p className="banner banner-warning">
+          This does not look like a question about {skill}, so the tutor did not answer
+          it. If it is one, ask again and name the part of {skill} that you mean.
+        </p>
+      </li>
+    );
+  }
   return (
     <li className="agent-turn">
       <p className="long-text">
@@ -15,6 +35,9 @@ function Lesson({ step }) {
       {explanation ? (
         <AiText model={step.model}>
           <p>{explanation}</p>
+          {question && BASIS_TEXTS[basis] && (
+            <p className="field-hint">{BASIS_TEXTS[basis]}</p>
+          )}
         </AiText>
       ) : (
         <p className="banner banner-warning">
@@ -55,8 +78,9 @@ export default function LearningChat({ steps, skills, firstSkillId, isBusy, onAs
       <p className="field-hint">
         Growwise has short notes on each skill, and explanations of questions you
         have already answered. The tutor gets the ones that share words with your
-        question. Everything else it says is general knowledge from the AI model,
-        which nobody has checked.
+        question, and each answer says whether it used one. Everything else is general
+        knowledge from the AI model, which nobody has checked. It only answers questions
+        about the chosen skill.
       </p>
       <ol className="agent-turns" aria-label="Explanations">
         {turns

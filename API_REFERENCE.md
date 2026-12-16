@@ -111,8 +111,9 @@ Four agents work on one job. Everything they produce is practice or advice, neve
 | `POST /opportunities/{opportunity_id}/agents/interview/questions` | Ask for a new interview question on `skill_id` |
 | `POST /opportunities/{opportunity_id}/agents/interview/answers` | Send `question_step_id` and `answer` to get feedback |
 
-- Each `POST` returns 202 and works in the background. Read the `GET` until no step is `pending` or `running`.
+- Each `POST` returns 202 and works in the background. Read the `GET` until the run is not `running` and no step is `pending` or `running`.
 - A `partial` step has the facts but not the model's text. `error` says why.
+- An explanation has a `basis`: `notes` (from a Growwise note), `general` (general knowledge of the model) or `refused` (not about the skill, so `explanation` is null). It is null in runs from before 2026-12-16.
 - 409 without requirements, while agents are working, or when a question already has feedback. 429 after 10 runs or 60 other requests in an hour.
 
 ## Suggested requirements

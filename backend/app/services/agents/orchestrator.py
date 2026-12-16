@@ -8,15 +8,19 @@ Each agent receives the checked output of the ones before it. Afterwards the
 student can ask the Learning Agent questions, and practise with the Interview
 Agent. Each of those is one more step, started only by the student.
 
+Every run ends in `_end_run`: after its last step, at the next start of the server, or
+when nothing happened for `STALE_AFTER`. An ended run or step never changes again.
+
 The model works without a database connection held open. A model that fails never
 hides the facts: the step is then "partial", and says why.
 """
 
 import logging
 from collections.abc import Callable
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.agent_run import AgentRun, AgentStep
@@ -35,7 +39,7 @@ from app.services.agents.contracts import (
     Plan,
     Skill,
 )
-from app.services.agents.model import AgentError, AgentModel
+from app.services.agents.model import ATTEMPTS, AgentError, AgentModel
 from app.services.llm_service import LLMService
 from app.services.opportunity_service import get_opportunity_for_user
 
@@ -49,11 +53,21 @@ PIPELINE = (
 )
 PIPELINE_SECONDS = 480.0
 STEP_SECONDS = 180.0
+# The most model calls that each could need, when every answer is tried again.
+PIPELINE_CALLS = (
+    ATTEMPTS * (1 + planning.MAX_DETAILED_STEPS)
+    + learning.CALLS
+    + interview.CALLS_TO_ASK
+)
+STEP_CALLS = max(learning.CALLS, interview.CALLS_TO_ASK, interview.CALLS_TO_EVALUATE)
 # How much of the conversation the Learning Agent remembers.
 MAX_EARLIER_TURNS = 2
 MAX_EARLIER_TEXT = 600
 
 UNFINISHED = ("pending", "running")
+# Longer than any step may take. Work that shows no sign of life for this long has
+# stopped without saying so, for example because the database was away.
+STALE_AFTER = timedelta(minutes=15)
 
 
 class AgentsBusyError(Exception):
@@ -117,6 +131,8 @@ def get_workspace(
     run = _latest_run(db, opportunity_id)
     if run is None:
         return {"run": None, "is_outdated": False}
+    if _end_if_stale(run):
+        db.commit()
     facts = _saved_facts(run)
     is_outdated = False
     if facts is not None and run.status != "running":
@@ -147,14 +163,13 @@ def _lock_and_check(db: Session, user_id: int, opportunity_id: int) -> None:
     # The weaker lock does not block requests that only refer to the student.
     db.query(User.id).filter(User.id == user_id).with_for_update(key_share=True).one()
     get_opportunity_for_user(db, user_id, opportunity_id, for_update=True)
-    is_busy = (
-        db.query(AgentStep.id)
-        .join(AgentStep.run)
+    open_runs = (
+        db.query(AgentRun)
         .join(Opportunity, Opportunity.id == AgentRun.opportunity_id)
-        .filter(Opportunity.user_id == user_id, AgentStep.status.in_(UNFINISHED))
-        .first()
+        .filter(Opportunity.user_id == user_id, _is_open())
+        .all()
     )
-    if is_busy:
+    if not all([_end_if_stale(run) for run in open_runs]):
         raise AgentsBusyError("Your agents are still working. Wait for them to finish.")
 
 
@@ -198,6 +213,8 @@ def _add_step(
         raise AgentRunNotFoundError("Start the agents for this job first.")
     step = build(run)
     count_attempt(str(user_id))
+    # Until the work begins, this is when the student asked for it.
+    step.started_at = datetime.now(timezone.utc)
     run.steps.append(step)
     db.flush()
     started = _serialize_step(step)
@@ -367,7 +384,7 @@ def perform_run(
             job = read_job_context(db, user_id, run.opportunity_id, today)
         model = AgentModel(
             llm,
-            max_calls=len(PIPELINE) - 1 + planning.MAX_DETAILED_STEPS,
+            max_calls=PIPELINE_CALLS,
             seconds=PIPELINE_SECONDS,
         )
         worker = _Worker(open_session, model)
@@ -425,25 +442,51 @@ def _close_run(open_session: Callable[[], Session], run_id: int, error: str) -> 
     """End a run, including any step that was never reached."""
     with open_session() as db:
         run = db.get(AgentRun, run_id)
-        if run is None:
-            return
-        _fail_unfinished(run, error)
-        first = run.steps[: len(PIPELINE)]
-        if all(step.status in ("completed", "skipped") for step in first):
-            run.status = "completed"
-        elif any(step.output_json for step in first):
-            run.status = "partial"
-        else:
-            run.status = "failed"
-        run.finished_at = datetime.now(timezone.utc)
-        db.commit()
+        if run is not None:
+            _end_run(run, error)
+            db.commit()
 
 
-def _fail_unfinished(run: AgentRun, error: str) -> None:
+def _end_run(run: AgentRun, error: str) -> None:
+    """Fail what is unfinished, and work out how the run ended from its steps."""
+    now = datetime.now(timezone.utc)
     for step in run.steps:
         if step.status in UNFINISHED:
-            step.status, step.error = "failed", error
-            step.finished_at = datetime.now(timezone.utc)
+            step.status, step.error, step.finished_at = "failed", error, now
+    if run.status != "running":
+        # It ended before. Only a later question of the student was still open.
+        return
+    first = run.steps[: len(PIPELINE)]
+    if all(step.status in ("completed", "skipped") for step in first):
+        run.status = "completed"
+    elif any(step.output_json for step in first):
+        run.status = "partial"
+    else:
+        run.status = "failed"
+    run.finished_at = now
+
+
+def _is_open():
+    """Select runs that did not end, or that have a step that did not."""
+    return or_(
+        AgentRun.status == "running",
+        AgentRun.steps.any(AgentStep.status.in_(UNFINISHED)),
+    )
+
+
+def _end_if_stale(run: AgentRun) -> bool:
+    """End a run whose work stopped without a trace. Returns whether it did."""
+    if run.status != "running" and not any(s.status in UNFINISHED for s in run.steps):
+        return False
+    moments = [run.created_at]
+    for step in run.steps:
+        moments += [m for m in (step.started_at, step.finished_at) if m]
+    # SQLite returns times without a zone. They are in UTC.
+    latest = max(m if m.tzinfo else m.replace(tzinfo=timezone.utc) for m in moments)
+    if datetime.now(timezone.utc) - latest < STALE_AFTER:
+        return False
+    _end_run(run, "interrupted")
+    return True
 
 
 def perform_step(
@@ -453,9 +496,7 @@ def perform_step(
     llm: LLMService,
 ) -> None:
     """Do one step that the student asked for after a run."""
-    model = AgentModel(
-        llm, max_calls=interview.CALLS_TO_EVALUATE, seconds=STEP_SECONDS
-    )
+    model = AgentModel(llm, max_calls=STEP_CALLS, seconds=STEP_SECONDS)
     worker = _Worker(open_session, model)
 
     def work() -> BaseModel:
@@ -522,15 +563,6 @@ def fail_interrupted(db: Session) -> None:
 
     Correct for one backend process, which is how Growwise runs.
     """
-    runs = (
-        db.query(AgentRun)
-        .filter(AgentRun.steps.any(AgentStep.status.in_(UNFINISHED)))
-        .all()
-    )
-    for run in runs:
-        _fail_unfinished(run, "interrupted")
-        if run.status == "running":
-            has_output = any(step.output_json for step in run.steps)
-            run.status = "partial" if has_output else "failed"
-            run.finished_at = datetime.now(timezone.utc)
+    for run in db.query(AgentRun).filter(_is_open()).all():
+        _end_run(run, "interrupted")
     db.commit()

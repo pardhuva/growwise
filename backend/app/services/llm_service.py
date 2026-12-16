@@ -56,6 +56,14 @@ class _CallContext:
     is_valid: Callable[[LLMGenerationResult], bool] = lambda _result: True
 
 
+class LLMInvalidOutputError(LLMResponseError):
+    """The output did not pass the checks. Says why, so the caller can try again."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("Structured output validation failed.")
+        self.reason = reason
+
+
 @dataclass(frozen=True)
 class StructuredGenerationResult(Generic[T]):
     """Validated Pydantic model output along with provider execution metadata."""
@@ -310,8 +318,16 @@ class LLMService:
         temperature: float | None = None,
         max_tokens: int | None = None,
         timeout_seconds: float | None = None,
+        repair: bool = True,
+        is_repair: bool = False,
     ) -> StructuredGenerationResult[T]:
-        """Generate and Pydantic-validate JSON output with at most one repair retry."""
+        """Generate and Pydantic-validate JSON output with at most one repair retry.
+
+        The repair sees only the output and the schema, so it can fix broken JSON but
+        not poor content. With `repair=False`, invalid output raises
+        `LLMInvalidOutputError` instead, and the caller repeats its whole task.
+        `is_repair` then marks that second try in the call log.
+        """
         if not isinstance(response_model, type) or not issubclass(
             response_model, BaseModel
         ):
@@ -342,7 +358,9 @@ class LLMService:
             return self._parse_and_validate(result, response_model, task_name)[1] is None
 
         first_result = self._chat_with_routing(
-            _CallContext(task_name, prompt_version, is_valid=is_valid),
+            _CallContext(
+                task_name, prompt_version, is_repair=is_repair, is_valid=is_valid
+            ),
             messages=initial_messages,
             temperature=temperature,
             max_tokens=max_tokens,
@@ -365,6 +383,9 @@ class LLMService:
                 done_reason=first_result.done_reason,
                 eval_count=first_result.eval_count,
             )
+
+        if not repair:
+            raise LLMInvalidOutputError(error_summary or "")
 
         # Single bounded repair attempt passing validation error + schema back.
         repair_prompt = (
