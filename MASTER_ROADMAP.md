@@ -133,7 +133,7 @@ Fixes to what already worked on paper. Phase 8 continues after this.
 - [x] Advise applying only when every requirement Growwise can check is met.
 - [x] Add a private question file, so new questions and answers stay out of this public repository.
 - [x] End a login on the server when the student logs out.
-- [ ] **Project owner:** review the 72 drafted questions in `private-questions/batch-02.json`, three for each skill that has fewer than nine. *Until then, 22 of 24 skills allow only one retake.*
+- [ ] **Project owner:** review the 72 drafted questions in `private-questions/batch-02.json`, three for each skill. *Until then, 22 of 24 skills allow only one retake.*
 - [ ] **Content:** reach 12 questions per skill, enough for three retakes. The reasons for 9 and 12 are in [DECISIONS](DECISIONS.md), entry 39.
 
 ### Phase 6 — First deployment
