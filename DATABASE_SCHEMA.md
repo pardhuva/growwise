@@ -67,6 +67,12 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `student_skill_states` | user_id, skill_id, proficiency_score?, proficiency_band, confidence_score, confidence_level, evidence_count, graded_questions_count, correct_questions_count, evidence_units?, last_assessed_at?, last_activity_at?, updated_at | One row per student and skill, for all jobs |
 | `skill_progress_history` | user_id, skill_id, source_type, source_id?, previous_score?, new_score, previous_band, new_band, confidence_after, summary_reason, recorded_at | |
 
+## AI
+
+| Table | Columns | Notes |
+|---|---|---|
+| `llm_calls` | task, prompt_version?, provider, model?, outcome, is_repair, is_fallback, duration_ms, prompt_tokens?, output_tokens?, created_at | One row per request to a model. Holds no prompt, answer or student |
+
 ## Indexes that enforce rules
 
 | Index | Rule |
@@ -90,5 +96,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `18985d5e862a` | Opportunities |
 | `ca0e7dd913cc` | Requirements, skill links, aliases |
 | `fb334a4b3b36` | Assessments for a job. Makes the track optional |
+| `54ee0b25b817` | Log of language model calls |
 
-The last two only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.
+The last three only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

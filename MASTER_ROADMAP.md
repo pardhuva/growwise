@@ -66,7 +66,7 @@ All six product areas are in scope:
 - [x] **Phase 4 — Student intelligence and progress:** evidence ledger, proficiency, confidence, freshness, progress history and dashboard.
 - [x] **Phase 5 — Opportunity Intelligence:** jobs, requirements, gap report, readiness and targeted assessments. Checked from start to finish in a browser. One content review is still open (5.6).
 
-**Next task: measurement for AI extraction (7.1).** Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
+**Next task: choose how extraction reaches its quality bar (7.1), then build the review screen (7.2).** See the results in [AI_ARCHITECTURE](AI_ARCHITECTURE.md). Phase 6 is prepared, and waits for the project owner to choose a host. See [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. Build order
 
@@ -139,11 +139,12 @@ A small public version of what already works. AI features stay off.
 
 **7.1 Measurement first**
 
-- [ ] Log every LLM call in PostgreSQL: task, model, prompt version, tokens, latency, retries, cost, outcome. Do not log private text.
-- [ ] Pass full JSON schemas to providers and set the context size explicitly.
-- [ ] Build a hand-labelled job description dataset and a one-command benchmark.
-- [ ] Benchmark the local model against at least one cloud model. Choose using precision, recall, valid output, latency and cost.
-- [ ] Set a minimum quality level, and add a regression check for prompt and model changes.
+- [x] Log every LLM call in PostgreSQL: task, model, prompt version, tokens, latency, retries, outcome. Do not log private text. *Cost will be added with the first paid model.*
+- [x] Pass full JSON schemas to providers and set the context size explicitly.
+- [x] Build a labelled job description dataset and a one-command benchmark. *23 made-up posts, written with AI help.*
+- [ ] **Project owner:** add real job posts and label them by hand.
+- [ ] Benchmark the local model against at least one cloud model. *Local is measured and just misses the bar. A cloud model needs an API key from the project owner.* Choose using precision, recall, valid output, latency and cost.
+- [x] Set a minimum quality level, and add a regression check for prompt and model changes.
 
 **7.2 Extraction and review**
 

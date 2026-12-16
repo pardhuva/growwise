@@ -167,7 +167,7 @@ def test_structured_generation_valid_json_and_markdown_fence_stripping():
         nonlocal calls
         calls += 1
         body = json.loads(request.content.decode("utf-8"))
-        assert body["format"] == "json"
+        assert body["format"] == SampleSkillSummary.model_json_schema()
         assert "properties" in body["messages"][0]["content"]
         return httpx.Response(
             200,

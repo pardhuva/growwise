@@ -1,0 +1,17 @@
+--|Remote Java Developer (Entry level)
+--|Role summary
+--|A remote position with a European insurance company.
+--|Day to day
+RR|* Add features to a Spring Boot application
+RR|* Join a daily call with the team in Lisbon
+--|Profile
+SR|* Core Java, collections and exceptions
+SR|* Spring Boot basics
+SR|* Written English good enough for daily messages
+QR|* 0 to 2 years in a similar role
+--|Pluses
+SP|* Hibernate
+SP|* Any message broker, for example Kafka or RabbitMQ
+--|Good to know
+--|* Laptop provided
+--|* 30 days of holiday

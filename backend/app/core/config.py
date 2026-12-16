@@ -43,6 +43,9 @@ class OllamaSettings(BaseSettings):
     OLLAMA_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0)
     OLLAMA_MAX_TOKENS: int = Field(default=400, ge=1, le=4096)
     OLLAMA_TEMPERATURE: float = Field(default=0.3, ge=0.0, le=2.0)
+    # Prompt and answer together. Ollama silently drops whatever does not fit, so
+    # requests that could reach this size are refused instead.
+    OLLAMA_CONTEXT_TOKENS: int = Field(default=8192, ge=1024)
     OLLAMA_MAX_CONTEXT_MESSAGES: int = Field(default=8, ge=1, le=50)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -59,6 +62,8 @@ class LLMSettings(BaseSettings):
     OPENAI_COMPAT_BASE_URL: str | None = None
     OPENAI_COMPAT_API_KEY: str | None = None
     OPENAI_COMPAT_MODEL: str | None = None
+    # Some services accept a JSON Schema, others only "answer in JSON".
+    OPENAI_COMPAT_SUPPORTS_JSON_SCHEMA: bool = False
     OPENAI_COMPAT_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

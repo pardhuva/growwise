@@ -93,3 +93,15 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 23. The browser test uses an installed browser
 **Why:** it needs no large download, on this computer or in GitHub Actions.
 **Cost:** it covers Chrome and Edge, not Firefox or Safari.
+
+### 24. The model labels lines instead of writing requirements
+**Why:** quotes are always exact, hidden instructions cannot add text, and short answers are quick on a CPU.
+**Cost:** one line gives one suggestion, so "Python, Docker and Git" stays together until the student splits it.
+
+### 25. Rules first, then the model
+**Why:** rules were right more often and the model found more. Together they were better than either, and faster than the model alone.
+**Cost:** two things to maintain. A post with clear headings never reaches the model.
+
+### 26. Extraction stays off until it passes a quality bar set in advance
+**Why:** the bar was fixed before seeing the test results, so it cannot be bent to fit them.
+**Cost:** a useful but imperfect feature waits.

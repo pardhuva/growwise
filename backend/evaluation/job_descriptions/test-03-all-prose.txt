@@ -1,0 +1,8 @@
+--|Python Backend Developer
+--|Lumen Tutors runs live classes for school students in 12 languages.
++--|Last year 80,000 students learned with us.
++RR|As a backend developer you will own the APIs behind our classroom.
++RR|You will also review code written by interns.
+SR|The ideal person writes readable Python every day and has shipped a Django or FastAPI project.
+--|The team sits in Jaipur and meets in person twice a week.
++SP|Some knowledge of Docker helps, but we can teach it.

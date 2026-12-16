@@ -119,6 +119,7 @@ Backend settings are read from the environment or `backend/.env`.
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | |
 | `OLLAMA_MAX_TOKENS` | `400` | Longest answer |
 | `OLLAMA_TEMPERATURE` | `0.3` | |
+| `OLLAMA_CONTEXT_TOKENS` | `8192` | Room for the question and answer together. More needs more memory |
 | `OLLAMA_MAX_CONTEXT_MESSAGES` | `8` | |
 | `LLM_PROVIDER` | `ollama` | Or `openai_compatible` |
 | `LLM_ALLOW_FALLBACK_TO_OLLAMA` | `false` | Use the local model when the external one is down |
@@ -128,6 +129,7 @@ Backend settings are read from the environment or `backend/.env`.
 | `OPENAI_COMPAT_API_KEY` | not set | |
 | `OPENAI_COMPAT_MODEL` | not set | |
 | `OPENAI_COMPAT_TIMEOUT_SECONDS` | `30` | |
+| `OPENAI_COMPAT_SUPPORTS_JSON_SCHEMA` | `false` | Turn on if the service accepts a JSON Schema |
 
 The frontend calls `/api` on its own address. In development, Vite passes those calls to `http://127.0.0.1:8000`. Set `GROWWISE_API_URL` before `npm run dev` to use another address.
 

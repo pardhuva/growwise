@@ -1,0 +1,4 @@
+--|Life at Copper Lane
+--|Our engineers deploy to production twenty times a day with Docker and Kubernetes.
+--|Every Friday we share what we learned over lunch.
+--|Follow our page to hear about future openings.

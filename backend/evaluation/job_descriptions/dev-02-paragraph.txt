@@ -1,0 +1,9 @@
+--|Junior Node.js Engineer
+--|Kite Cargo is a logistics company moving parcels across India.
++RR|You will build services that track deliveries in real time.
++SR|You must know JavaScript and Node.js well.
++SR|Working knowledge of Express is expected.
++SP|Exposure to MongoDB would be a plus.
++QR|We need at least 1 year of experience.
++--|Salary is 6 to 9 LPA.
++--|Apply before 30 January.

@@ -43,6 +43,7 @@ class OllamaChatResult:
     model: str
     done_reason: str | None = None
     eval_count: int | None = None
+    prompt_tokens: int | None = None
 
 
 class OllamaClient:
@@ -82,10 +83,20 @@ class OllamaClient:
         path: str,
         *,
         json_body: dict[str, Any] | None = None,
+        timeout_seconds: float | None = None,
     ) -> dict[str, Any]:
         client = self._get_http_client()
         try:
-            response = client.request(method, path, json=json_body)
+            response = client.request(
+                method,
+                path,
+                json=json_body,
+                timeout=(
+                    httpx.USE_CLIENT_DEFAULT
+                    if timeout_seconds is None
+                    else timeout_seconds
+                ),
+            )
         except httpx.TimeoutException as exc:
             raise LLMTimeoutError("Local LLM request timed out.") from exc
         except httpx.RequestError as exc:
@@ -137,8 +148,13 @@ class OllamaClient:
         temperature: float | None = None,
         max_tokens: int | None = None,
         response_format: str | dict[str, Any] | None = None,
+        timeout_seconds: float | None = None,
     ) -> OllamaChatResult:
-        """Send a non-streaming chat request to Ollama's `/api/chat` endpoint."""
+        """Send a non-streaming chat request to Ollama's `/api/chat` endpoint.
+
+        `response_format` may be a JSON Schema, which Ollama then enforces while
+        it generates.
+        """
         if not messages:
             raise ValueError("messages must contain at least one message.")
 
@@ -157,6 +173,7 @@ class OllamaClient:
             "messages": normalized_messages,
             "stream": False,
             "options": {
+                "num_ctx": self.settings.OLLAMA_CONTEXT_TOKENS,
                 "temperature": (
                     self.settings.OLLAMA_TEMPERATURE
                     if temperature is None
@@ -172,7 +189,9 @@ class OllamaClient:
         if response_format is not None:
             payload["format"] = response_format
 
-        data = self._request_json("POST", "/api/chat", json_body=payload)
+        data = self._request_json(
+            "POST", "/api/chat", json_body=payload, timeout_seconds=timeout_seconds
+        )
         message_obj = data.get("message")
         if not isinstance(message_obj, dict):
             raise LLMResponseError("Ollama response is missing the 'message' object.")
@@ -182,6 +201,10 @@ class OllamaClient:
             raise LLMResponseError("Ollama response returned empty message content.")
 
         eval_count = data.get("eval_count")
+        prompt_tokens = data.get("prompt_eval_count")
+        if isinstance(prompt_tokens, int) and isinstance(eval_count, int):
+            if prompt_tokens + eval_count >= self.settings.OLLAMA_CONTEXT_TOKENS:
+                raise LLMResponseError("The text is too long for the local model.")
         return OllamaChatResult(
             content=content,
             model=str(data.get("model") or self.settings.OLLAMA_MODEL),
@@ -191,6 +214,7 @@ class OllamaClient:
                 else None
             ),
             eval_count=int(eval_count) if isinstance(eval_count, int) else None,
+            prompt_tokens=prompt_tokens if isinstance(prompt_tokens, int) else None,
         )
 
 

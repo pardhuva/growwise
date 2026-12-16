@@ -36,6 +36,7 @@ class LLMGenerationResult:
     model: str
     done_reason: str | None = None
     eval_count: int | None = None
+    prompt_tokens: int | None = None
     fallback_used: bool = False
 
 
@@ -57,6 +58,8 @@ class LLMProvider(Protocol):
         temperature: float | None = None,
         max_tokens: int | None = None,
         json_mode: bool = False,
+        json_schema: dict[str, Any] | None = None,
+        timeout_seconds: float | None = None,
     ) -> LLMGenerationResult:
         """Execute a single non-streaming chat completion request."""
         ...
@@ -121,12 +124,15 @@ class OllamaProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
         json_mode: bool = False,
+        json_schema: dict[str, Any] | None = None,
+        timeout_seconds: float | None = None,
     ) -> LLMGenerationResult:
         result = self._client.chat(
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
-            response_format="json" if json_mode else None,
+            response_format=json_schema or ("json" if json_mode else None),
+            timeout_seconds=timeout_seconds,
         )
         return LLMGenerationResult(
             content=result.content,
@@ -134,6 +140,7 @@ class OllamaProvider:
             model=result.model,
             done_reason=result.done_reason,
             eval_count=result.eval_count,
+            prompt_tokens=result.prompt_tokens,
             fallback_used=False,
         )
 
@@ -201,6 +208,8 @@ class OpenAICompatibleProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
         json_mode: bool = False,
+        json_schema: dict[str, Any] | None = None,
+        timeout_seconds: float | None = None,
     ) -> LLMGenerationResult:
         _, api_key, model = self._require_configured()
         client = self._get_http_client()
@@ -210,7 +219,12 @@ class OpenAICompatibleProvider:
             "temperature": 0.3 if temperature is None else temperature,
             "max_tokens": 400 if max_tokens is None else max_tokens,
         }
-        if json_mode:
+        if json_schema and self.settings.OPENAI_COMPAT_SUPPORTS_JSON_SCHEMA:
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "answer", "schema": json_schema},
+            }
+        elif json_mode:
             payload["response_format"] = {"type": "json_object"}
 
         try:
@@ -218,6 +232,11 @@ class OpenAICompatibleProvider:
                 "/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}"},
                 json=payload,
+                timeout=(
+                    httpx.USE_CLIENT_DEFAULT
+                    if timeout_seconds is None
+                    else timeout_seconds
+                ),
             )
         except httpx.TimeoutException as exc:
             raise LLMTimeoutError("External AI provider timed out.") from exc
@@ -254,6 +273,7 @@ class OpenAICompatibleProvider:
 
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
         completion_tokens = usage.get("completion_tokens")
+        prompt_tokens = usage.get("prompt_tokens")
         return LLMGenerationResult(
             content=content,
             provider=self.provider_name,
@@ -268,5 +288,6 @@ class OpenAICompatibleProvider:
                 if isinstance(completion_tokens, int)
                 else None
             ),
+            prompt_tokens=prompt_tokens if isinstance(prompt_tokens, int) else None,
             fallback_used=False,
         )

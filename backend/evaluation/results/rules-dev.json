@@ -1,0 +1,290 @@
+{
+  "method": "rules",
+  "models": [],
+  "prompt_version": null,
+  "split": "dev",
+  "examples": 15,
+  "measured_at": "2026-12-16T05:44:38+00:00",
+  "expected": 79,
+  "found": 66,
+  "correct": 64,
+  "precision": 0.97,
+  "recall": 0.81,
+  "kind_accuracy": 1.0,
+  "importance_accuracy": 0.969,
+  "failed_examples": 0,
+  "repair_retries": 0,
+  "median_seconds": 0.0,
+  "slowest_seconds": 0.0,
+  "meets_quality_bar": true,
+  "details": [
+    {
+      "example": "dev-01-bullets",
+      "expected": 7,
+      "found": 7,
+      "correct": 7,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-02-paragraph",
+      "expected": 5,
+      "found": 5,
+      "correct": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-03-mixed",
+      "expected": 7,
+      "found": 7,
+      "correct": 7,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-04-injection",
+      "expected": 4,
+      "found": 4,
+      "correct": 4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-05-short",
+      "expected": 3,
+      "found": 2,
+      "correct": 2,
+      "precision": 1.0,
+      "recall": 0.667,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [
+        "Freshers with B.E/B.Tech can apply"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-06-bullets",
+      "expected": 9,
+      "found": 9,
+      "correct": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-07-paragraph",
+      "expected": 5,
+      "found": 3,
+      "correct": 3,
+      "precision": 1.0,
+      "recall": 0.6,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [
+        "You should be comfortable with Spring Boot and Hibernate.",
+        "Candidates need 0-2 years of experience and a degree in engineering."
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-08-no-headings",
+      "expected": 5,
+      "found": 1,
+      "correct": 1,
+      "precision": 1.0,
+      "recall": 0.2,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [
+        "Should know Python basics",
+        "Should have used FastAPI or Flask in at least one project",
+        "Basic SQL",
+        "Docker knowledge is good to have"
+      ],
+      "wrongly_added": [],
+      "mislabelled": [
+        {
+          "text": "Final year students only",
+          "found": {
+            "piece": 5,
+            "kind": "qualification",
+            "importance": "preferred"
+          }
+        }
+      ]
+    },
+    {
+      "example": "dev-09-inline-labels",
+      "expected": 4,
+      "found": 4,
+      "correct": 4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-10-injection",
+      "expected": 5,
+      "found": 5,
+      "correct": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-11-no-requirements",
+      "expected": 0,
+      "found": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": null,
+      "kind_accuracy": null,
+      "importance_accuracy": null,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-12-long-corporate",
+      "expected": 9,
+      "found": 10,
+      "correct": 9,
+      "precision": 0.9,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "You will join a team of eight engineers in Kochi."
+      ],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-13-terse",
+      "expected": 4,
+      "found": 2,
+      "correct": 2,
+      "precision": 1.0,
+      "recall": 0.5,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [
+        "Java | Spring Boot | MySQL",
+        "0-1 yrs exp"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-14-mixed-sentences",
+      "expected": 6,
+      "found": 1,
+      "correct": 1,
+      "precision": 1.0,
+      "recall": 0.167,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [
+        "write clean Python without being asked",
+        "know how HTTP and REST APIs work",
+        "can read a database schema and write SQL against it",
+        "have deployed something with Docker",
+        "have seen asyncio or message queues before"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "dev-15-company-stack",
+      "expected": 6,
+      "found": 6,
+      "correct": 5,
+      "precision": 0.833,
+      "recall": 0.833,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.8,
+      "seconds": 0.0,
+      "error": null,
+      "missed": [
+        "Curiosity about message queues"
+      ],
+      "wrongly_added": [
+        "What would make us smile"
+      ],
+      "mislabelled": [
+        {
+          "text": "An open source contribution",
+          "found": {
+            "piece": 8,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    }
+  ]
+}

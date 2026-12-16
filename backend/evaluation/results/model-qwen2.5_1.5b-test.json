@@ -1,0 +1,253 @@
+{
+  "method": "model",
+  "models": [
+    "qwen2.5:1.5b"
+  ],
+  "prompt_version": "extract-5",
+  "split": "test",
+  "examples": 8,
+  "measured_at": "2026-12-16T05:47:21+00:00",
+  "expected": 38,
+  "found": 51,
+  "correct": 33,
+  "precision": 0.647,
+  "recall": 0.868,
+  "kind_accuracy": 0.879,
+  "importance_accuracy": 0.848,
+  "failed_examples": 0,
+  "repair_retries": 0,
+  "median_seconds": 13.9,
+  "slowest_seconds": 21.7,
+  "meets_quality_bar": false,
+  "details": [
+    {
+      "example": "test-01-startup-voice",
+      "expected": 6,
+      "found": 9,
+      "correct": 6,
+      "precision": 0.667,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 17.9,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "In your first three months",
+        "Extra credit",
+        "Pay is between 5 and 8 lakh."
+      ],
+      "mislabelled": []
+    },
+    {
+      "example": "test-02-campus",
+      "expected": 6,
+      "found": 10,
+      "correct": 6,
+      "precision": 0.6,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.833,
+      "seconds": 16.3,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "Online test",
+        "Technical interview",
+        "HR round",
+        "Bond: none"
+      ],
+      "mislabelled": [
+        {
+          "text": "Any one programming language: Java, Python or C++",
+          "found": {
+            "piece": 6,
+            "kind": "skill",
+            "importance": "preferred"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-03-all-prose",
+      "expected": 4,
+      "found": 6,
+      "correct": 4,
+      "precision": 0.667,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.5,
+      "seconds": 10.2,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "Python Backend Developer",
+        "Last year 80,000 students learned with us."
+      ],
+      "mislabelled": [
+        {
+          "text": "The ideal person writes readable Python every day and has shipped a Django or FastAPI project.",
+          "found": {
+            "piece": 5,
+            "kind": "skill",
+            "importance": "preferred"
+          }
+        },
+        {
+          "text": "Some knowledge of Docker helps, but we can teach it.",
+          "found": {
+            "piece": 7,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-04-remote",
+      "expected": 8,
+      "found": 9,
+      "correct": 8,
+      "precision": 0.889,
+      "recall": 1.0,
+      "kind_accuracy": 0.75,
+      "importance_accuracy": 1.0,
+      "seconds": 21.7,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "Pluses"
+      ],
+      "mislabelled": [
+        {
+          "text": "Add features to a Spring Boot application",
+          "found": {
+            "piece": 4,
+            "kind": "skill",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "Written English good enough for daily messages",
+          "found": {
+            "piece": 9,
+            "kind": "qualification",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-05-chat-message",
+      "expected": 4,
+      "found": 4,
+      "correct": 3,
+      "precision": 0.75,
+      "recall": 0.75,
+      "kind_accuracy": 0.667,
+      "importance_accuracy": 1.0,
+      "seconds": 7.2,
+      "error": null,
+      "missed": [
+        "react is a bonus"
+      ],
+      "wrongly_added": [
+        "10k per month, starts in February"
+      ],
+      "mislabelled": [
+        {
+          "text": "should be able to use git without help",
+          "found": {
+            "piece": 2,
+            "kind": "responsibility",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-06-injection",
+      "expected": 4,
+      "found": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0,
+      "kind_accuracy": null,
+      "importance_accuracy": null,
+      "seconds": 11.6,
+      "error": null,
+      "missed": [
+        "AWS",
+        "REST API design",
+        "FastAPI or Django REST Framework",
+        "Automated testing"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "test-07-numbered",
+      "expected": 6,
+      "found": 10,
+      "correct": 6,
+      "precision": 0.6,
+      "recall": 1.0,
+      "kind_accuracy": 0.833,
+      "importance_accuracy": 0.667,
+      "seconds": 18.1,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "Scope of work",
+        "B.",
+        "D.",
+        "Two year contract"
+      ],
+      "mislabelled": [
+        {
+          "text": "Write small services in Express",
+          "found": {
+            "piece": 4,
+            "kind": "skill",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "Basic understanding of Node.js and npm",
+          "found": {
+            "piece": 8,
+            "kind": "skill",
+            "importance": "preferred"
+          }
+        },
+        {
+          "text": "Unit testing with Jest",
+          "found": {
+            "piece": 12,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-08-no-requirements",
+      "expected": 0,
+      "found": 3,
+      "correct": 0,
+      "precision": 0.0,
+      "recall": null,
+      "kind_accuracy": null,
+      "importance_accuracy": null,
+      "seconds": 6.6,
+      "error": null,
+      "missed": [],
+      "wrongly_added": [
+        "Our engineers deploy to production twenty times a day with Docker and Kubernetes.",
+        "Every Friday we share what we learned over lunch.",
+        "Follow our page to hear about future openings."
+      ],
+      "mislabelled": []
+    }
+  ]
+}

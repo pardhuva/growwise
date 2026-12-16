@@ -36,6 +36,7 @@ Two service files are pure functions with no database: `scoring.py` (proficiency
 | `intelligence_service` | Evidence ledger, skill states, history, revision advice |
 | `opportunity_service` | Save, list, edit and delete jobs |
 | `requirement_service` | A job's requirements, their skill links and the gap report |
+| `extraction` | Suggest requirements from a job description. Not connected to the website yet |
 | `skill_matching` | Find skill names and aliases in text. No AI |
 | `llm_service`, `llm_provider`, `ollama_client` | See [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) |
 

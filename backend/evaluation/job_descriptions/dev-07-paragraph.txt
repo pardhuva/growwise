@@ -1,0 +1,8 @@
+--|Associate Backend Engineer, Orbit Pay
+--|Orbit Pay processes payments for 2 million customers.
++RR|In this role you will design and run payment APIs.
++SR|Solid Java skills are essential.
++SR|You should be comfortable with Spring Boot and Hibernate.
++QR|Candidates need 0-2 years of experience and a degree in engineering.
++SP|Knowing Kafka is an advantage.
++--|We offer stock options and remote work.

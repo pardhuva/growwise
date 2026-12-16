@@ -1,0 +1,12 @@
+--|Backend Engineer I
+--|Tech we love: TypeScript, Node.js, PostgreSQL, Redis
+--|What we need from you
+SR|At least one substantial project in Node.js
+SR|Understanding of asynchronous programming
+SR|Familiarity with testing tools such as Jest
+QR|Graduation in 2025 or 2026
+--|What would make us smile
+SP|An open source contribution
+SP|Curiosity about message queues
+--|Hiring process
+--|A short call, a take-home task and a final discussion.

@@ -77,7 +77,11 @@ def test_ollama_chat_success_sends_system_and_user_messages_with_limits():
     assert captured["path"] == "/api/chat"
     assert captured["body"]["model"] == "qwen2.5:1.5b"
     assert captured["body"]["stream"] is False
-    assert captured["body"]["options"] == {"temperature": 0.2, "num_predict": 250}
+    assert captured["body"]["options"] == {
+        "temperature": 0.2,
+        "num_predict": 250,
+        "num_ctx": 8192,
+    }
     assert captured["body"]["messages"] == [
         {"role": "system", "content": "You are a patient backend tutor."},
         {"role": "user", "content": "Explain HTTP statelessness briefly."},

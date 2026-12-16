@@ -1,0 +1,8 @@
+--|Backend intern needed, 6 months, paid
+SR|Should know Python basics
+SR|Should have used FastAPI or Flask in at least one project
+SR|Basic SQL
+SP|Docker knowledge is good to have
+QR|Final year students only
+--|Stipend 25k per month
+--|DM to apply

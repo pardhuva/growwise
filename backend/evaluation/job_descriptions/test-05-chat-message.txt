@@ -1,0 +1,7 @@
+--|hi all, my team at Pixel Forge is looking for an intern
+SR|need someone who can write python and sql
+SR|should be able to use git without help
+SP|react is a bonus
+QR|open to 3rd and 4th year students
+--|10k per month, starts in February
+--|message me if interested
