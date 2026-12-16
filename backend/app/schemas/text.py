@@ -1,5 +1,6 @@
 """Shared clean-up for text typed or pasted by students."""
 
+import re
 from typing import Any
 
 
@@ -15,3 +16,8 @@ def storable_line(value: Any) -> Any:
     """Clean and trim a short, single-line value."""
     value = storable(value)
     return value.strip() if isinstance(value, str) else value
+
+
+def without_line_breaks(text: str) -> str:
+    """Put a sentence that was wrapped over several lines on one line."""
+    return re.sub(r"\s*[\r\n]\s*", " ", text)

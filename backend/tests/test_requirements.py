@@ -8,6 +8,7 @@ from app.db.seed_assessment_catalog import SKILL_ALIASES, seed_assessment_catalo
 from app.models.catalog import Skill
 from app.models.intelligence import StudentSkillState
 from app.models.requirement import OpportunityRequirement, RequirementSkill
+from app.schemas.requirement import RequirementWrite, names_something
 from app.services.readiness import compute_readiness, requirement_status, skill_status
 from app.services.skill_matching import find_skill_ids, match_skills
 
@@ -340,6 +341,86 @@ def test_invalid_requirements_are_rejected(
     response = client.post(f"{url}/requirements", headers=headers, json=body)
     assert response.status_code == 422
     assert db_session.query(OpportunityRequirement).count() == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["must.", "MUST", "Required", "is a plus.", "- preferred", "nice to have",
+     "Required skills:", "knowledge of", "!!!", "👍"],
+)  # fmt: skip
+def test_text_that_names_nothing_is_refused(
+    client: TestClient, db_session: Session, text: str
+):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    response = client.post(f"{url}/requirements", headers=headers, json={"text": text})
+    assert response.status_code == 422
+    (error,) = response.json()["detail"]
+    assert error["msg"].startswith("Say what the job asks for")
+    assert db_session.query(OpportunityRequirement).count() == 0
+
+
+def test_short_skills_are_accepted(db_session: Session, catalog: dict):
+    names = [skill.name for skill in db_session.query(Skill)]
+    names += [alias for aliases in SKILL_ALIASES.values() for alias in aliases]
+    names += ["C", "R", "Go", "C++", "C#", ".NET", "Git", "AI", "must know Git", "बैकएंड"]
+    assert len(names) > 100
+    for name in names:
+        assert RequirementWrite(text=name).text == name
+
+
+def test_a_requirement_saved_before_the_check_still_works(
+    client: TestClient, db_session: Session, catalog: dict
+):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    old = OpportunityRequirement(
+        opportunity_id=int(url.split("/")[-1]),
+        kind="skill", importance="required", text="must.",
+    )  # fmt: skip
+    db_session.add(old)
+    db_session.commit()
+    item_url = f"{url}/requirements/{old.id}"
+
+    assert not names_something(old.text)
+    assert client.get(f"{url}/requirements", headers=headers).json()[0]["text"] == "must."
+    report = client.get(f"{url}/gap-report", headers=headers).json()
+    assert report["items"][0]["text"] == "must."
+    assert client.put(item_url, headers=headers, json={"text": "must"}).status_code == 422
+    fixed = client.put(item_url, headers=headers, json={"text": "Git is a must"})
+    assert fixed.status_code == 200
+    assert client.delete(item_url, headers=headers).status_code == 204
+
+
+def test_linking_a_skill_never_changes_importance(client: TestClient, catalog: dict):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _add(client, headers, url, "Experience in DSA")
+    java = _add(client, headers, url, "C / C++ or Java", importance="preferred")
+    assert [skill["skill_id"] for skill in java["skills"]] == [catalog["java"]]
+
+    def importance() -> dict[str, str]:
+        items = client.get(f"{url}/gap-report", headers=headers).json()["items"]
+        return {item["text"]: item["importance"] for item in items}
+
+    expected = {"Experience in DSA": "required", "C / C++ or Java": "preferred"}
+    assert importance() == expected
+    client.put(
+        f"{url}/requirements/{java['id']}",
+        headers=headers,
+        json={
+            "text": java["text"],
+            "importance": "preferred",
+            "skill_ids": [catalog["java"], catalog["python"]],
+        },
+    )
+    assert importance() == expected
+    preview = client.get(f"{url}/assessments/preview", headers=headers).json()
+    assert {skill["skill_id"]: skill["importance"] for skill in preview["skills"]} == {
+        catalog["dsa"]: "required",
+        catalog["java"]: "preferred",
+        catalog["python"]: "preferred",
+    }
 
 
 def test_requirements_are_private(client: TestClient, catalog: dict):

@@ -96,6 +96,7 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 - `PUT` follows the same rule, so leaving `skill_ids` out matches the text again.
 - A `qualification` cannot have skills and does not count towards readiness.
 - 409 if the job already has the same text, ignoring case and spacing. 422 after 100 requirements.
+- 422 if the text names nothing, such as "must." or "is a plus". Length does not matter, so "C" and "Git" are fine. Requirements saved before this check can still be read and deleted.
 
 In the gap report, `readiness_percentage` is null until `coverage_percentage` reaches `minimum_coverage_for_readiness`. Neither is a chance of being selected. The rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -124,10 +125,10 @@ Off by default, see `REQUIREMENT_SUGGESTIONS` in [SETUP.md](SETUP.md). A suggest
 |---|---|
 | `GET /opportunities/{opportunity_id}/suggestions` | Whether the feature is on, and the latest search |
 | `POST /opportunities/{opportunity_id}/suggestions` | Start a search. Returns 202, then the work runs in the background |
-| `POST /opportunities/{opportunity_id}/suggestions/{suggestion_id}/accept` | Save a requirement, worded as the student confirmed it. The body is the same as for adding a requirement |
+| `POST /opportunities/{opportunity_id}/suggestions/{suggestion_id}/accept` | Save a requirement, worded as the student confirmed it. The body is the same as for adding a requirement, but `kind` and `importance` come from the suggestion when left out |
 | `POST /opportunities/{opportunity_id}/suggestions/{suggestion_id}/dismiss` | Set one aside. It can still be accepted later |
 
-- `quote` is always exactly `source_text[source_start:source_end]`. Positions count characters as Python does, so an emoji is one.
+- `quote` is always `source_text[source_start:source_end]`, with a sentence that was wrapped over several lines put on one line. Positions count characters as Python does, so an emoji is one.
 - `unchecked_lines` counts unclear lines that nothing judged, for example because the local model was down.
 - `is_outdated` is true when the job description changed after the search.
 - 403 when switched off. 409 while another search runs, or when a suggestion was already added. 429 after 10 searches in an hour.

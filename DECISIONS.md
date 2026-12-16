@@ -97,7 +97,7 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 
 ### 24. The model labels lines instead of writing requirements
 **Why:** quotes are always exact, hidden instructions cannot add text, and short answers are quick on a CPU.
-**Cost:** one line gives one suggestion, so "Python, Docker and Git" stays together until the student splits it.
+**Cost:** one line or wrapped sentence gives one suggestion, so "Python, Docker and Git" stays together until the student splits it.
 
 ### 25. Rules first, then the model
 **Why:** rules were right more often and the model found more. Together they were better than either, and faster than the model alone.

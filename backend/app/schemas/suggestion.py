@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict
+
+from app.schemas.text import without_line_breaks
 
 
 class SuggestionResponse(BaseModel):
@@ -10,8 +12,8 @@ class SuggestionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    # Copied exactly from `source_text[source_start:source_end]`.
-    quote: str
+    # Copied from `source_text[source_start:source_end]`, on a single line.
+    quote: Annotated[str, AfterValidator(without_line_breaks)]
     source_start: int
     source_end: int
     kind: str

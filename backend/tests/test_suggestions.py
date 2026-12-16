@@ -14,7 +14,7 @@ from app.models.suggestion import RequirementSuggestion, SuggestionRun
 from app.services import suggestion_service
 from app.services.llm_service import LLMService, build_local_llm_service
 from app.services.ollama_client import LLMUnavailableError
-from tests.test_extraction import FakeProvider, _answer
+from tests.test_extraction import LINUX, TEAM_PLAYER, FakeProvider, _answer
 from tests.test_requirements import _login
 
 # "Friendly people wanted" has no heading, so the rules cannot judge it.
@@ -201,6 +201,58 @@ def test_accepting_saves_what_the_student_confirmed(
         assert accepted.status_code == 201, accepted.text
 
 
+def test_a_wrapped_post_gives_whole_requirements_with_their_importance(
+    client: TestClient, db_session: Session, enable
+):
+    """From the job post to the gap report, with the text that went wrong."""
+    seed_assessment_catalog(db_session)
+    enable()
+    headers = _login(client)
+    url = _job(
+        client,
+        headers,
+        f"System Engineer\n{LINUX}• Knowledge of C++ or Java is a plus.\n{TEAM_PLAYER}",
+    )
+    run = _run(client, headers, url)
+    expected = [
+        ("Knowledge of Linux kernel is a plus.", "preferred"),
+        ("Knowledge of C++ or Java is a plus.", "preferred"),
+        (TEAM_PLAYER[2:].replace("\n", " "), "required"),
+    ]
+    assert [(s["quote"], s["importance"]) for s in run["suggestions"]] == expected
+    linux = run["suggestions"][0]
+    assert run["source_text"][linux["source_start"] : linux["source_end"]] == (
+        "Knowledge of Linux\n   kernel is a plus."
+    )
+
+    for item in run["suggestions"]:
+        # Only the text is sent, so the rest must come from the suggestion.
+        saved = client.post(
+            f"{url}/suggestions/{item['id']}/accept",
+            headers=headers,
+            json={"text": item["quote"]},
+        )
+        assert saved.status_code == 201
+    report = client.get(f"{url}/gap-report", headers=headers).json()
+    assert [(i["text"], i["importance"]) for i in report["items"]] == expected
+    assert [s["skill_name"] for s in report["items"][1]["skills"]] == ["Java"]
+    assert _run(client, headers, url)["suggestions"] == []
+
+
+def test_the_student_can_still_change_kind_and_importance(client: TestClient, enable):
+    enable()
+    headers = _login(client)
+    url = _job(client, headers)
+    java = _run(client, headers, url)["suggestions"][2]
+    saved = client.post(
+        f"{url}/suggestions/{java['id']}/accept",
+        headers=headers,
+        json={"text": "Java", "kind": "responsibility", "importance": "required"},
+    ).json()
+    assert java["importance"] == "preferred"
+    assert (saved["kind"], saved["importance"]) == ("responsibility", "required")
+
+
 def test_a_refused_requirement_leaves_the_suggestion_open(
     client: TestClient, db_session: Session, enable
 ):
@@ -212,6 +264,7 @@ def test_a_refused_requirement_leaves_the_suggestion_open(
     accept = f"{url}/suggestions/{suggestion['id']}/accept"
     assert client.post(accept, headers=headers, json={"text": "Docker"}).status_code == 409
     assert client.post(accept, headers=headers, json={"text": "x" * 301}).status_code == 422
+    assert client.post(accept, headers=headers, json={"text": "must."}).status_code == 422
     db_session.rollback()
     assert db_session.get(RequirementSuggestion, suggestion["id"]).decision == "pending"
 

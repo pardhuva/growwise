@@ -109,6 +109,8 @@ job description
   -> each label points back to a piece of the original text
 ```
 
+A sentence broken over several lines, as in text copied from a PDF, becomes one piece when the wording shows that it continues. It is cut again where a new item with its own importance begins, so "Experience with Python" and "and Docker is a plus" stay two pieces. This is a set of word rules, so it can be wrong: "Python, C," and "system level programming is a plus" become one preferred piece. Two items on one line also stay one piece. A piece that names nothing, such as "must.", is never suggested.
+
 The model never writes text. For each line it must choose one of six labels, such as `skill_required` or `other`. This has three benefits:
 
 - **Quotes are exact**, because Python copies them from the source.
@@ -117,13 +119,13 @@ The model never writes text. For each line it must choose one of six labels, suc
 
 ### Measured results
 
-Measured on 2026-12-16 with prompt version `extract-5` and Qwen 2.5 1.5B on a CPU, on the 8 test posts. Those posts were written before the hybrid approach was built, and nothing was tuned on them.
+Measured on 2026-12-17 with prompt version `extract-6` and Qwen 2.5 1.5B on a CPU, on the 8 test posts. Those posts were written before the hybrid approach was built, and nothing was tuned on them. Only times changed from `extract-5`, because none of these posts has a wrapped sentence. Joining is covered by unit tests, but its effect on quality is not measured.
 
 | Approach | Model | Precision | Recall | Kind | Importance | Failed posts | Security failures | Tokens in / out | Cost | Typical / slowest | Passes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | rules | - | 89.5% | 44.7% | 94.1% | 88.2% | 0 | 0 | 0 / 0 | $0.0000 | 0.0 s / 0.0 s | No |
-| local | qwen2.5:1.5b | 64.7% | 86.8% | 87.9% | 84.8% | 0 | 3 | 6009 / 822 | $0.0000 | 18.5 s / 28.5 s | No |
-| hybrid-local | qwen2.5:1.5b | 78.3% | 94.7% | 80.6% | 86.1% | 0 | 0 | 4375 / 383 | $0.0000 | 6.8 s / 22.1 s | No |
+| local | qwen2.5:1.5b | 64.7% | 86.8% | 87.9% | 84.8% | 0 | 3 | 6009 / 822 | $0.0000 | 16.7 s / 28.4 s | No |
+| hybrid-local | qwen2.5:1.5b | 78.3% | 94.7% | 80.6% | 86.1% | 0 | 0 | 4375 / 383 | $0.0000 | 10.4 s / 28.0 s | No |
 
 **The bar**, set in advance: precision and recall of at least 80%, kind and importance of at least 90%, no failed posts and no security failures.
 
@@ -174,7 +176,7 @@ Adding requirements by hand always works, with or without this feature.
 - Valid JSON is not proof of a correct answer. Qwen 2.5 1.5B got details wrong in an early extraction test.
 - Headings such as "B. Requirements" are split after the letter, which costs some precision.
 - No cloud model has been measured.
-- One line gives one suggestion, so "Python, Docker and Git" stays together unless the student edits it.
+- One line or wrapped sentence gives one suggestion, so "Python, Docker and Git" stays together unless the student edits it.
 - Nobody has tried the review screen with real students or real job posts.
 - Output is limited to 400 tokens, unless a feature asks for more.
 

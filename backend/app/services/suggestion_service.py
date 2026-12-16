@@ -293,12 +293,23 @@ def accept_suggestion(
     suggestion_id: int,
     data: RequirementWrite,
 ) -> dict:
-    """Save what the student confirmed, which may differ from the suggestion."""
+    """Save what the student confirmed, which may differ from the suggestion.
+
+    The suggestion's kind and importance are kept unless the student sent others.
+    Otherwise the defaults would make every preferred skill a required one.
+    """
     _require_enabled()
     # The lock makes sure two clicks cannot add the same suggestion twice.
     get_opportunity_for_user(db, user_id, opportunity_id, for_update=True)
     suggestion = _find_suggestion(db, opportunity_id, suggestion_id)
-    requirement = create_requirement(db, user_id, opportunity_id, data)
+    kept = {
+        name: getattr(suggestion, name)
+        for name in ("kind", "importance")
+        if name not in data.model_fields_set
+    }
+    requirement = create_requirement(
+        db, user_id, opportunity_id, data.model_copy(update=kept)
+    )
     suggestion.requirement_id = requirement["id"]
     _decide(suggestion, "added")
     db.commit()

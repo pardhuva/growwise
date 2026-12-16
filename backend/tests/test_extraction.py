@@ -89,6 +89,91 @@ def test_text_without_words_has_no_pieces(text: str):
     assert split_pieces(text) == []
 
 
+# The two sentences that a real job post broke across lines.
+LINUX = (
+    "• Good understanding of Operating System Fundamentals. Knowledge of Linux\n"
+    "   kernel is a plus.\n"
+)
+TEAM_PLAYER = (
+    "• Good communications skills and ability and desire to work as a team player are a\n"
+    "must."
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Knowledge of Linux\nkernel is a plus", ["Knowledge of Linux kernel is a plus"]),
+        (
+            LINUX,
+            [
+                "Good understanding of Operating System Fundamentals.",
+                "Knowledge of Linux kernel is a plus.",
+            ],
+        ),
+        (TEAM_PLAYER, [TEAM_PLAYER[2:].replace("\n", " ")]),
+        # The line above stops in the middle of a phrase.
+        ("Experience with Python and\r\nDjango", ["Experience with Python and Django"]),
+        ("- Good communication skills are a\n  must", ["Good communication skills are a must"]),
+        ("Hands-on experience in\nJava", ["Hands-on experience in Java"]),
+        ("C, C++,\nassembly and\nshell scripting", ["C, C++, assembly and shell scripting"]),
+        # The next line starts with a word that cannot begin a requirement.
+        ("Strong analytical skills\nand attention to detail", ["Strong analytical skills and attention to detail"]),
+        ("Ability\nto learn", ["Ability", "to learn"]),
+        # Only a short line can be a heading, whatever words are in it.
+        (
+            "Good understanding of processor architecture and the Linux\nkernel is a plus.",
+            ["Good understanding of processor architecture and the Linux kernel is a plus."],
+        ),
+        ("Desire and ability\nto learn", ["Desire and ability to learn"]),
+        # One importance covers the whole sentence, so nothing is lost.
+        ("Must have Python\nand Java", ["Must have Python and Java"]),
+        ("Candidates are required to know Python\nand SQL", ["Candidates are required to know Python and SQL"]),
+        ("Java is a must\nfor this role", ["Java is a must for this role"]),
+        ("Experience with Java\nor Python is preferred", ["Experience with Java or Python is preferred"]),
+        ("Experience in\nrust is optional", ["Experience in rust is optional"]),
+    ],
+)  # fmt: skip
+def test_a_wrapped_sentence_is_one_piece(text: str, expected: list[str]):
+    pieces = split_pieces(text)
+    assert [piece.text for piece in pieces] == expected
+    # Positions still mark the exact place, line break included.
+    for piece in pieces:
+        assert text[piece.start : piece.end].split() == piece.text.split()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "python\ndocker\ngit",
+        "- Python\n- docker is a plus\n* and Git",
+        "Knowledge of Python\ndocker is a plus.",
+        "Experience with Python\nknowledge of SQL is a plus.",
+        "Python and SQL\nFamiliar with Git",
+        "Knowledge of Linux\n\nkernel is a plus.",
+        "Knowledge of Linux\n  \nkernel is a plus.",
+        "Knowledge of Linux.\nkernel is a plus.",
+        "Core Skills:\nkernel programming is a must.",
+        "Nice to have\nkernel programming is a plus.",
+        "Skills to look for\nPython",
+        "What you will work on\nBuild APIs",
+        "Backend Intern\nwe are a small team.",
+        "Python, SQL,\ndocker,\ngit",
+        "Experience with Python\non-call support",
+        "Experience with Python\nat least 2 years in a team",
+        "Java is a must\nkernel work",
+    ],
+)
+def test_separate_lines_stay_separate(text: str):
+    lines = [line for line in text.split("\n") if line.strip()]
+    assert len(split_pieces(text)) == len(lines)
+
+
+def test_an_endless_sentence_is_not_joined_forever():
+    pieces = split_pieces("and more of the\n" * 3000)
+    assert max(len(piece.text) for piece in pieces) < 400
+
+
 # --- Rules -----------------------------------------------------------------
 
 
@@ -108,6 +193,118 @@ def test_headings_decide_what_follows():
         ("B.Tech", "qualification", "required"),
         ("Docker", "skill", "preferred"),
     ]
+
+
+def test_wrapped_sentences_keep_their_importance():
+    assert _rules(f"Job\n{LINUX}{TEAM_PLAYER}") == [
+        ("Knowledge of Linux kernel is a plus.", "skill", "preferred"),
+        (TEAM_PLAYER[2:].replace("\n", " "), "skill", "required"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "Knowledge of Java is a must\nand Docker is a plus",
+            [("Knowledge of Java is a must", "required"), ("Docker is a plus", "preferred")],
+        ),
+        (
+            "Experience with Python\nand Docker is a plus",
+            [("Experience with Python", "required"), ("Docker is a plus", "preferred")],
+        ),
+        (
+            "Experience with AWS\nrust is optional",
+            [("Experience with AWS", "required"), ("rust is optional", "preferred")],
+        ),
+        (
+            "Experience with Python, Django,\nterraform is a plus.",
+            [("Experience with Python, Django,", "required"), ("terraform is a plus.", "preferred")],
+        ),
+        # The line may break after the "and", or inside the second part.
+        (
+            "Experience with Python and\nDocker is a plus",
+            [("Experience with Python", "required"), ("Docker is a plus", "preferred")],
+        ),
+        (
+            "Experience with Python\nand Docker is a\nplus",
+            [("Experience with Python", "required"), ("Docker is a plus", "preferred")],
+        ),
+        (
+            "Experience with Python\nand knowledge of Docker\nis a plus",
+            [("Experience with Python", "required"), ("knowledge of Docker is a plus", "preferred")],
+        ),
+        # The first part can be the preferred one.
+        (
+            "Docker is a plus\nand Java is a must",
+            [("Docker is a plus", "preferred"), ("Java is a must", "required")],
+        ),
+        (
+            "Docker is a plus\nand knowledge of Java",
+            [("Docker is a plus", "preferred"), ("knowledge of Java", "required")],
+        ),
+        # These are one requirement, with one importance.
+        ("Knowledge of Linux\nkernel is a plus", [("Knowledge of Linux kernel is a plus", "preferred")]),
+        ("Experience with Python and\nDocker", [("Experience with Python and Docker", "required")]),
+    ],
+)  # fmt: skip
+def test_joining_lines_never_shares_the_importance_of_one_item(
+    text: str, expected: list[tuple[str, str]]
+):
+    assert [(quote, level) for quote, _, level in _rules(f"Job\n\n{text}")] == expected
+
+
+def test_a_wrapped_sentence_is_never_a_heading():
+    """It would disappear, and change the importance of every line below it."""
+    text = "Job\n\nMust have Python\nand Java\n\nRequirements\nUse of AWS\nrust is optional\nGit"
+    assert _rules(text) == [
+        ("Must have Python and Java", "skill", "required"),
+        ("Use of AWS", "skill", "required"),
+        ("rust is optional", "skill", "preferred"),
+        ("Git", "skill", "required"),
+    ]
+
+
+def test_a_split_item_stays_in_its_bullet_and_section():
+    text = "Job\nRequirements\n- Java skills\n  and Docker is a plus\n- SQL"
+    assert _rules(text) == [
+        ("Java skills", "skill", "required"),
+        ("Docker is a plus", "skill", "preferred"),
+        ("SQL", "skill", "required"),
+    ]
+    for piece in split_pieces(text):
+        assert text[piece.start : piece.end] == piece.text
+
+
+def test_required_and_preferred_lines_do_not_affect_each_other():
+    assert _rules(
+        "Job\nRequirements\n- Python\n- Docker is a plus\n- SQL\n"
+        "Nice to have\n- Knowledge of Java\n- Git\nMust have: React"
+    ) == [
+        ("Python", "skill", "required"),
+        ("Docker is a plus", "skill", "preferred"),
+        ("SQL", "skill", "required"),
+        ("Knowledge of Java", "skill", "preferred"),
+        ("Git", "skill", "preferred"),
+        ("Must have: React", "skill", "required"),
+    ]
+
+
+def test_a_line_without_content_is_never_a_requirement():
+    text = "Job\nRequirements\n- Git\n- must.\n- Required\n- is a plus."
+    assert _rules(text) == [("Git", "skill", "required")]
+    assert _rules("Job\n\nmust.") == []
+
+    llm, _ = _service(_answer("skill_required", "skill_required"))
+    labels, _ = label_with_model(split_pieces("must.\n\nGit"), llm)
+    assert labels == [Label(1, "skill", "required")]
+
+
+def test_a_heading_made_of_empty_words_still_ends_the_section():
+    text = "Job\nNice to have\n- Docker\nYou need\n- Python"
+    result = apply_rules(split_pieces(text))
+    assert result.labels == [Label(2, "skill", "preferred")]
+    assert result.undecided == [4]
 
 
 def test_ordinary_words_are_not_mistaken_for_a_degree():
