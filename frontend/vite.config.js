@@ -18,5 +18,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: "./src/test/setup.js",
+    // Longer than the wait in setup.js, so that a failure names what is missing.
+    testTimeout: 30_000,
   },
 });
