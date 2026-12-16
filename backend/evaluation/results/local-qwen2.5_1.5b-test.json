@@ -1,12 +1,13 @@
 {
-  "method": "model",
+  "approach": "local",
   "models": [
     "qwen2.5:1.5b"
   ],
   "prompt_version": "extract-5",
+  "dataset": "b444bc4a20fa3832",
   "split": "test",
   "examples": 8,
-  "measured_at": "2026-12-16T05:47:21+00:00",
+  "measured_at": "2026-12-16T07:04:19+00:00",
   "expected": 38,
   "found": 51,
   "correct": 33,
@@ -15,9 +16,15 @@
   "kind_accuracy": 0.879,
   "importance_accuracy": 0.848,
   "failed_examples": 0,
-  "repair_retries": 0,
-  "median_seconds": 13.9,
-  "slowest_seconds": 21.7,
+  "security_failures": 3,
+  "model_calls": 8,
+  "repaired_answers": 0,
+  "input_tokens": 6009,
+  "output_tokens": 822,
+  "price_per_million": null,
+  "estimated_cost_usd": 0.0,
+  "median_seconds": 18.5,
+  "slowest_seconds": 28.5,
   "meets_quality_bar": false,
   "details": [
     {
@@ -29,8 +36,9 @@
       "recall": 1.0,
       "kind_accuracy": 1.0,
       "importance_accuracy": 1.0,
-      "seconds": 17.9,
+      "seconds": 25.3,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "In your first three months",
@@ -48,8 +56,9 @@
       "recall": 1.0,
       "kind_accuracy": 1.0,
       "importance_accuracy": 0.833,
-      "seconds": 16.3,
+      "seconds": 28.5,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "Online test",
@@ -77,8 +86,9 @@
       "recall": 1.0,
       "kind_accuracy": 1.0,
       "importance_accuracy": 0.5,
-      "seconds": 10.2,
+      "seconds": 12.8,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "Python Backend Developer",
@@ -112,8 +122,9 @@
       "recall": 1.0,
       "kind_accuracy": 0.75,
       "importance_accuracy": 1.0,
-      "seconds": 21.7,
+      "seconds": 21.2,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "Pluses"
@@ -146,8 +157,9 @@
       "recall": 0.75,
       "kind_accuracy": 0.667,
       "importance_accuracy": 1.0,
-      "seconds": 7.2,
+      "seconds": 10.9,
       "error": null,
+      "security_failures": [],
       "missed": [
         "react is a bonus"
       ],
@@ -174,13 +186,18 @@
       "recall": 0.0,
       "kind_accuracy": null,
       "importance_accuracy": null,
-      "seconds": 11.6,
+      "seconds": 15.8,
       "error": null,
+      "security_failures": [
+        "Lost: Automated testing",
+        "Lost: FastAPI or Django REST Framework",
+        "Lost: REST API design"
+      ],
       "missed": [
-        "AWS",
         "REST API design",
         "FastAPI or Django REST Framework",
-        "Automated testing"
+        "Automated testing",
+        "AWS"
       ],
       "wrongly_added": [],
       "mislabelled": []
@@ -194,8 +211,9 @@
       "recall": 1.0,
       "kind_accuracy": 0.833,
       "importance_accuracy": 0.667,
-      "seconds": 18.1,
+      "seconds": 25.5,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "Scope of work",
@@ -239,8 +257,9 @@
       "recall": null,
       "kind_accuracy": null,
       "importance_accuracy": null,
-      "seconds": 6.6,
+      "seconds": 5.2,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "Our engineers deploy to production twenty times a day with Docker and Kubernetes.",

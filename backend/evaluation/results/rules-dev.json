@@ -1,10 +1,11 @@
 {
-  "method": "rules",
+  "approach": "rules",
   "models": [],
   "prompt_version": null,
+  "dataset": "b444bc4a20fa3832",
   "split": "dev",
   "examples": 15,
-  "measured_at": "2026-12-16T05:44:38+00:00",
+  "measured_at": "2026-12-16T06:54:13+00:00",
   "expected": 79,
   "found": 66,
   "correct": 64,
@@ -13,7 +14,13 @@
   "kind_accuracy": 1.0,
   "importance_accuracy": 0.969,
   "failed_examples": 0,
-  "repair_retries": 0,
+  "security_failures": 0,
+  "model_calls": 0,
+  "repaired_answers": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "price_per_million": null,
+  "estimated_cost_usd": 0.0,
   "median_seconds": 0.0,
   "slowest_seconds": 0.0,
   "meets_quality_bar": true,
@@ -29,6 +36,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -44,6 +52,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -59,6 +68,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -74,6 +84,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -89,6 +100,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Freshers with B.E/B.Tech can apply"
       ],
@@ -106,6 +118,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -121,6 +134,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "You should be comfortable with Spring Boot and Hibernate.",
         "Candidates need 0-2 years of experience and a degree in engineering."
@@ -139,6 +153,7 @@
       "importance_accuracy": 0.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Should know Python basics",
         "Should have used FastAPI or Flask in at least one project",
@@ -168,6 +183,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -183,6 +199,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -198,6 +215,7 @@
       "importance_accuracy": null,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -213,6 +231,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "You will join a team of eight engineers in Kochi."
@@ -230,6 +249,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Java | Spring Boot | MySQL",
         "0-1 yrs exp"
@@ -248,6 +268,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "write clean Python without being asked",
         "know how HTTP and REST APIs work",
@@ -269,6 +290,7 @@
       "importance_accuracy": 0.8,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Curiosity about message queues"
       ],

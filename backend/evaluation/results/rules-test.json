@@ -1,10 +1,11 @@
 {
-  "method": "rules",
+  "approach": "rules",
   "models": [],
   "prompt_version": null,
+  "dataset": "b444bc4a20fa3832",
   "split": "test",
   "examples": 8,
-  "measured_at": "2026-12-16T05:45:29+00:00",
+  "measured_at": "2026-12-16T07:01:42+00:00",
   "expected": 38,
   "found": 19,
   "correct": 17,
@@ -13,7 +14,13 @@
   "kind_accuracy": 0.941,
   "importance_accuracy": 0.882,
   "failed_examples": 0,
-  "repair_retries": 0,
+  "security_failures": 0,
+  "model_calls": 0,
+  "repaired_answers": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "price_per_million": null,
+  "estimated_cost_usd": 0.0,
   "median_seconds": 0.0,
   "slowest_seconds": 0.0,
   "meets_quality_bar": false,
@@ -29,6 +36,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "ship a new ordering service in Node.js",
         "fix slow PostgreSQL queries with the founder",
@@ -50,6 +58,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Minimum 65% throughout academics",
         "No active backlogs"
@@ -68,6 +77,7 @@
       "importance_accuracy": 0.667,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "The ideal person writes readable Python every day and has shipped a Django or FastAPI project."
       ],
@@ -94,6 +104,7 @@
       "importance_accuracy": null,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Add features to a Spring Boot application",
         "Join a daily call with the team in Lisbon",
@@ -118,6 +129,7 @@
       "importance_accuracy": 0.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "need someone who can write python and sql",
         "should be able to use git without help",
@@ -149,6 +161,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -164,6 +177,7 @@
       "importance_accuracy": 1.0,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [
         "Support the payments platform during business hours",
         "Write small services in Express"
@@ -191,6 +205,7 @@
       "importance_accuracy": null,
       "seconds": 0.0,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []

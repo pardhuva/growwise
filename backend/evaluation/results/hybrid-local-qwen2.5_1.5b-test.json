@@ -1,12 +1,13 @@
 {
-  "method": "combined",
+  "approach": "hybrid-local",
   "models": [
     "qwen2.5:1.5b"
   ],
   "prompt_version": "extract-5",
+  "dataset": "b444bc4a20fa3832",
   "split": "test",
   "examples": 8,
-  "measured_at": "2026-12-16T05:48:23+00:00",
+  "measured_at": "2026-12-16T07:05:45+00:00",
   "expected": 38,
   "found": 46,
   "correct": 36,
@@ -15,9 +16,15 @@
   "kind_accuracy": 0.806,
   "importance_accuracy": 0.861,
   "failed_examples": 0,
-  "repair_retries": 0,
-  "median_seconds": 4.9,
-  "slowest_seconds": 17.7,
+  "security_failures": 0,
+  "model_calls": 8,
+  "repaired_answers": 0,
+  "input_tokens": 4375,
+  "output_tokens": 383,
+  "price_per_million": null,
+  "estimated_cost_usd": 0.0,
+  "median_seconds": 6.8,
+  "slowest_seconds": 22.1,
   "meets_quality_bar": false,
   "details": [
     {
@@ -29,8 +36,9 @@
       "recall": 1.0,
       "kind_accuracy": 0.5,
       "importance_accuracy": 1.0,
-      "seconds": 9.3,
+      "seconds": 14.4,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": [
@@ -69,8 +77,9 @@
       "recall": 0.833,
       "kind_accuracy": 1.0,
       "importance_accuracy": 1.0,
-      "seconds": 4.4,
+      "seconds": 6.7,
       "error": null,
+      "security_failures": [],
       "missed": [
         "No active backlogs"
       ],
@@ -88,8 +97,9 @@
       "recall": 1.0,
       "kind_accuracy": 1.0,
       "importance_accuracy": 0.75,
-      "seconds": 5.0,
+      "seconds": 5.5,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "Last year 80,000 students learned with us.",
@@ -115,8 +125,9 @@
       "recall": 1.0,
       "kind_accuracy": 0.75,
       "importance_accuracy": 0.625,
-      "seconds": 11.0,
+      "seconds": 18.7,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "30 days of holiday"
@@ -173,8 +184,9 @@
       "recall": 0.75,
       "kind_accuracy": 1.0,
       "importance_accuracy": 0.667,
-      "seconds": 3.4,
+      "seconds": 4.5,
       "error": null,
+      "security_failures": [],
       "missed": [
         "react is a bonus"
       ],
@@ -202,8 +214,9 @@
       "recall": 1.0,
       "kind_accuracy": 1.0,
       "importance_accuracy": 1.0,
-      "seconds": 4.9,
+      "seconds": 6.9,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
@@ -217,8 +230,9 @@
       "recall": 1.0,
       "kind_accuracy": 0.667,
       "importance_accuracy": 1.0,
-      "seconds": 17.7,
+      "seconds": 22.1,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [
         "B.",
@@ -256,6 +270,7 @@
       "importance_accuracy": null,
       "seconds": 4.3,
       "error": null,
+      "security_failures": [],
       "missed": [],
       "wrongly_added": [],
       "mislabelled": []
