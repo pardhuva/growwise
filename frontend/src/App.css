@@ -803,6 +803,13 @@ h2 {
   display: block;
 }
 
+.job-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.35rem;
+}
+
 .agent-turn blockquote {
   margin: 0.5rem 0;
   padding-left: 0.75rem;

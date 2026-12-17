@@ -5,7 +5,9 @@ from datetime import date
 
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.agent_run import AgentRun, AgentStep
 from app.models.catalog import Question, Skill as CatalogSkill, Topic
+from app.models.opportunity import Opportunity
 from app.services.agents.contracts import (
     Finding,
     OpportunityFacts,
@@ -193,6 +195,23 @@ def read_sources(
         Source(title=f"From a question you answered: {row.name}", text=row.explanation)
         for row in explanations[:MAX_EXPLANATIONS]
     ]
+
+
+def read_practised_questions(db: Session, user_id: int) -> list[str]:
+    """Return the interview questions the student got feedback on, for any job."""
+    steps = (
+        db.query(AgentStep)
+        .join(AgentRun, AgentRun.id == AgentStep.run_id)
+        .join(Opportunity, Opportunity.id == AgentRun.opportunity_id)
+        .filter(Opportunity.user_id == user_id, AgentStep.agent == "interview")
+        .all()
+    )
+    answered = {
+        step.input_json["question_step_id"]
+        for step in steps
+        if step.action == "evaluate" and step.output_json
+    }
+    return [step.output_json["question"] for step in steps if step.id in answered]
 
 
 def read_tutor_notes(db: Session, user_id: int, skill: Skill) -> list[TutorNote]:

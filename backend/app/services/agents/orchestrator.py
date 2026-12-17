@@ -31,6 +31,7 @@ from app.services.agents.context import (
     NoRequirementsError,
     describe_skill,
     read_job_context,
+    read_practised_questions,
     read_sources,
     read_tutor_notes,
 )
@@ -409,6 +410,7 @@ def perform_run(
             return
         with open_session() as db:
             sources = read_sources(db, user_id, skill)
+            practised = read_practised_questions(db, user_id)
         title = job.opportunity.title
         worker.run(
             explain_id,
@@ -418,9 +420,13 @@ def perform_run(
         )
         worker.run(
             ask_id,
-            lambda: interview.ask(
+            lambda: interview.next_question(
                 InterviewRequest(
-                    job_title=title, skill=skill, topic=skill.topics[0], notes=sources
+                    job_title=title,
+                    skill=skill,
+                    topic=skill.topics[0],
+                    notes=sources,
+                    practised=practised,
                 ),
                 model,
             ),
@@ -543,9 +549,10 @@ def _prepare(
             # Goes through the topics in turn.
             topic=skill.topics[len(same_skill) % len(skill.topics)],
             notes=read_sources(db, user_id, skill),
-            asked=[output["question"] for output in same_skill][-5:],
+            asked=[output["question"] for output in same_skill],
+            practised=read_practised_questions(db, user_id),
         )
-        return lambda model: interview.ask(ask, model)
+        return lambda model: interview.next_question(ask, model)
 
     explain = LearningRequest(
         skill=skill,

@@ -7,8 +7,9 @@ import SkillSelect from "./SkillSelect";
 const MEASURED_QUALITY =
   "In our small test the AI judged 29 of 36 key ideas correctly, and most of its mistakes were too generous.";
 
-function Feedback({ step }) {
+function Feedback({ step, asked }) {
   const { points, rubric, strengths, missing_concepts: missing, advice } = step.output;
+  const source = asked.output.source;
   return (
     <>
       <h4>Your Answer</h4>
@@ -72,7 +73,18 @@ function Feedback({ step }) {
         </p>
       )}
       <p className="field-hint">
-        The key ideas were also written by AI, so check them. {MEASURED_QUALITY}
+        {source ? (
+          <>
+            The key ideas were checked against{" "}
+            <a href={source} target="_blank" rel="noreferrer">
+              this source
+            </a>
+            .
+          </>
+        ) : (
+          "The key ideas were also written by AI, so check them."
+        )}{" "}
+        {MEASURED_QUALITY}
       </p>
     </>
   );
@@ -90,11 +102,13 @@ function Question({ asked, evaluation, isBusy, onAnswer }) {
       <div className="question-meta">
         <span className="badge">{asked.output.skill_name}</span>
         <span className="badge badge-muted">{asked.output.topic}</span>
-        <span className="badge badge-muted">Asked by AI ({asked.model})</span>
+        <span className="badge badge-muted">
+          {asked.output.source ? "Checked question" : `Asked by AI (${asked.model})`}
+        </span>
       </div>
       <h3 className="question-prompt long-text">{asked.output.question}</h3>
       {evaluation?.output ? (
-        <Feedback step={evaluation} />
+        <Feedback step={evaluation} asked={asked} />
       ) : (
         <form className="stack-form" onSubmit={submit}>
           <div className="form-field">
@@ -201,7 +215,7 @@ export default function InterviewPractice({
           {earlier.map((asked) => (
             <div key={asked.id} className="agent-turn">
               <h3 className="long-text">{asked.output.question}</h3>
-              <Feedback step={evaluations.get(asked.id)} />
+              <Feedback step={evaluations.get(asked.id)} asked={asked} />
             </div>
           ))}
         </details>

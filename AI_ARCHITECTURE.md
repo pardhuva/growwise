@@ -66,8 +66,9 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 | Interview | The rubric points, and that no key point repeats another almost word for word | The question, its key points, and whether an answer says each one |
 
 - **Limits:** two tries per task, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
-- **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it. Interview questions are the exception, see the next point.
-- **Interview questions:** one call writes the question and three key points. Invalid output is repaired once, from that output and the schema alone. If that fails too, the student is told so. Nobody checks whether the key points are true.
+- **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it. Interview questions that the model writes are the exception, see below.
+- **Checked interview questions:** 24 questions in `interview_questions.py`, 3 for each of 8 common skills, come first. An AI model wrote them and compared their key points with the linked source. No person has reviewed them yet. One that the student has answered before comes after the new ones. The model still judges the answers.
+- **Other interview questions:** when no checked question is left, one call writes the question and three key points. Invalid output is repaired once, from that output and the schema alone. If that fails too, the student is told so. Nobody checks whether the key points are true.
 - **Tutor:** one model call writes the answer. Plain rules refuse orders to the tutor and accept messages with software words or a fitting note. Only for the rest does the model get a second, short call to decide. A refused question is not seen by later answers.
 - **Tutor notes:** a note is a question the student already answered, with its right answer and explanation. Notes are ranked by shared words, and a word that few notes have counts more. A follow-up is searched together with the question before it. The model gets the best three, and the page shows the best one above the AI text if it fits well enough.
 - **Exact details:** numbers, commands and settings that are in no note, the question or the conversation are listed under the answer, with the advice to check them. The rules cannot tell which are wrong.
@@ -79,6 +80,8 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 ### Measured quality
 
 `python -m evaluation.interview_benchmark`, prompt `interview-check-2`, Qwen 2.5 1.5B, 2026-12-16: 29 of 36 key points judged correctly. It missed 2 that were said, and credited 5 that were not. The answers are few, made up by the author and not in this repository.
+
+On the 24 checked questions, the same prompt and model, 2026-12-17, with one good and one wrong answer each: it found 68 of the 72 ideas in the good answers, and credited 7 of 72 in the wrong ones. It is fooled most when an answer swaps two things, such as path and query parameters. It can miss an idea that is said in quite different words. One question was replaced afterwards and measured separately, which these numbers include. An AI model wrote these answers too, so students' own words may do worse.
 
 `python -m evaluation.agent_benchmark test`, prompts `interview-5` and `learning-3`, the same model and day, judged blindly by an AI model. Old is commit `e39ce34`, new is `4f74fcf`. The cases, grades and report are not in this repository.
 
@@ -99,7 +102,7 @@ The tutor has changed since (`learning-4`, 2026-12-17). It was tested on 60 ques
 
 Known problems:
 
-- **Only about a quarter of the interview questions are good.** Of 47, 21 had a wrong key point, 8 repeated one, and 10 had one that did not answer the question. Questions about a common mistake are the worst: 1 of 16 tries was usable.
+- **Only about a quarter of the interview questions that the model writes are good.** Of 47, 21 had a wrong key point, 8 repeated one, and 10 had one that did not answer the question. Questions about a common mistake are the worst: 1 of 16 tries was usable.
 - **The tutor is wrong about half of the time**, more often without a note. It can agree with a wrong belief.
 - **The tutor sometimes refuses a real question.** It happened once in the 32 above, and once in a check of the app.
 

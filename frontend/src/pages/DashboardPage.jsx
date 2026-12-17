@@ -143,6 +143,16 @@ function Job({ job }) {
         </Link>
         <div>{job.company_name}</div>
         <div className="field-hint">{describeJob(job)}</div>
+        {job.state !== "no_requirements" && (
+          <div className="job-links">
+            <Link to={`/workspace/${job.id}`} aria-label={`AI Workspace for ${job.title}`}>
+              AI Workspace
+            </Link>
+            <Link to={`/resume/${job.id}`} aria-label={`Resume Check for ${job.title}`}>
+              Resume Check
+            </Link>
+          </div>
+        )}
       </div>
       <div className="question-meta">
         <span className="badge">

@@ -59,10 +59,9 @@ test("four agents prepare a student for a job", async ({ page }) => {
   await expect(page).toHaveURL(/\/results$/);
 
   // Choose the job, and start all four agents.
-  await page.getByRole("link", { name: "AI Workspace" }).click();
-  await page.getByLabel("Job", { exact: true }).selectOption({
-    label: "Backend Intern at Example Labs",
-  });
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("link", { name: "AI Workspace for Backend Intern" }).click();
+  await expect(page.getByLabel("Job", { exact: true })).toHaveValue(/\d+/);
   await page.getByRole("button", { name: "Start the Agents" }).click();
   const agents = page.getByRole("list", { name: "Agents" }).getByRole("listitem");
   await expect(agents).toHaveCount(4);
@@ -96,6 +95,7 @@ test("four agents prepare a student for a job", async ({ page }) => {
   const interview = page.getByRole("region", { name: "Mock Interview" });
   const question = await interview.getByRole("heading", { level: 3 }).innerText();
   expect(question).toMatch(/\?$/);
+  await expect(interview.getByText("Checked question")).toBeVisible();
   await interview
     .getByLabel("Your Answer")
     .fill(
@@ -115,5 +115,27 @@ test("four agents prepare a student for a job", async ({ page }) => {
   await expect(interview.getByRole("heading", { name: "Missing Ideas" })).toBeVisible();
   await expect(lessons.getByText(/Written by AI/)).toHaveCount(2);
   await shoot("3-feedback");
+
+  // The next question is another one.
+  await interview.getByRole("button", { name: "Ask Me Another Question" }).click();
+  await expect(interview.getByText("Earlier questions (1)")).toBeVisible({
+    timeout: 4 * MINUTE,
+  });
+  const next = interview.getByRole("heading", { level: 3 }).first();
+  await expect(next).not.toHaveText(question);
+  note(`next question: ${await next.innerText()}`);
+
+  // A new run does not start with the question that was answered.
+  await page.getByRole("button", { name: "Run Again" }).click();
+  await expect(agents.first().getByText("Working...")).toBeVisible();
+  await expect(agents.nth(3).getByText("Done", { exact: true })).toBeVisible({
+    timeout: 8 * MINUTE,
+  });
+  await expect(next).toHaveText(/\?$/);
+  await expect(next).not.toHaveText(question);
+  note(`new run starts with: ${await next.innerText()}`);
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("heading", { name: /log in to growwise/i })).toBeVisible();
   expect(problems).toEqual([]);
 });

@@ -15,6 +15,7 @@ import OpportunityListPage from "./pages/OpportunityListPage";
 import ProfilePage from "./pages/ProfilePage";
 import ProgressPage from "./pages/ProgressPage";
 import RegisterPage from "./pages/RegisterPage";
+import ResumePage from "./pages/ResumePage";
 import WorkspacePage from "./pages/WorkspacePage";
 import "./App.css";
 
@@ -38,6 +39,7 @@ export function AppRoutes() {
           <Route path="/opportunities/:id" element={<OpportunityDetailPage />} />
           <Route path="/opportunities/:id/edit" element={<OpportunityEditPage />} />
           <Route path="/workspace/:id?" element={<WorkspacePage />} />
+          <Route path="/resume/:id?" element={<ResumePage />} />
           <Route path="/assessments/new" element={<AssessmentStartPage />} />
           <Route path="/assessments/:id" element={<AssessmentTakePage />} />
           <Route

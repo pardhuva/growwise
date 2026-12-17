@@ -1,10 +1,11 @@
 """Interview Agent: asks one question, then checks the answer against a rubric.
 
-The model writes the question with three key points, and later judges one point at
-a time. Points are added up by `_rubric`, never by the model. A small model is
-easily convinced, so it only sees the sentence closest to the point, and that
-sentence must share some of the point's words. This is practice: nothing here
-reaches the skill profile.
+Questions with checked key points come first. When none is left, the model writes
+the question with three key points. It later judges one point of an answer at a time.
+Points are added up by `_rubric`, never by the model. A small model is easily
+convinced, so it only sees the sentence closest to the point, and that sentence must
+share some of the point's words. This is practice: nothing here reaches the skill
+profile.
 
 `ask` is the version that was measured as "old" in `evaluation/results`. A later one
 checked each key point, and gave fewer usable questions in four times the time.
@@ -24,6 +25,7 @@ from app.services.agents.contracts import (
     InterviewRequest,
     RubricResult,
 )
+from app.services.agents.interview_questions import CHECKED_QUESTIONS
 from app.services.agents.model import (
     ATTEMPTS,
     AdviceText,
@@ -39,6 +41,8 @@ CHECK_VERSION = "interview-check-2"
 ADVICE_VERSION = "interview-advice-2"
 
 KEY_POINTS = 3
+# A generated question must differ from this many of the latest ones.
+MAX_ASKED = 5
 # Taken in turn, so that questions differ. The earlier questions are not given to
 # the model, because a small one then repeats them. They are compared afterwards.
 ANGLES = (
@@ -115,6 +119,31 @@ class _Advice(BaseModel):
 
 class _Comparison(BaseModel):
     relation: Literal["same_fact", "different_facts"]
+
+
+def next_question(request: InterviewRequest, model: AgentModel) -> InterviewQuestion:
+    """Return the next checked question on the skill, or let the model write one.
+
+    A checked question that was answered in an earlier run comes after the new ones,
+    but still before one from the model, which is often wrong.
+    """
+    left = [
+        checked
+        for checked in CHECKED_QUESTIONS
+        if checked.skill == request.skill.name and checked.question not in request.asked
+    ]
+    if left:
+        checked = min(left, key=lambda item: item.question in request.practised)
+        return InterviewQuestion(
+            skill_id=request.skill.skill_id,
+            skill_name=request.skill.name,
+            topic=checked.topic,
+            question=checked.question,
+            key_points=list(checked.key_points),
+            source=checked.source,
+        )
+    latest = request.asked[-MAX_ASKED:]
+    return ask(request.model_copy(update={"asked": latest}), model)
 
 
 def ask(request: InterviewRequest, model: AgentModel) -> InterviewQuestion:

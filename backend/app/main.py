@@ -17,6 +17,7 @@ from app.routers.journey import router as journey_router
 from app.routers.opportunities import router as opportunities_router
 from app.routers.profiles import router as profiles_router
 from app.routers.requirements import router as requirements_router
+from app.routers.resume import router as resume_router
 from app.routers.suggestions import router as suggestions_router
 from app.routers.targeted_assessments import (
     router as targeted_assessments_router,
@@ -72,6 +73,7 @@ app.include_router(requirements_router)
 app.include_router(suggestions_router)
 app.include_router(targeted_assessments_router)
 app.include_router(journey_router)
+app.include_router(resume_router)
 app.include_router(agents_router)
 app.include_router(teaching_router)
 

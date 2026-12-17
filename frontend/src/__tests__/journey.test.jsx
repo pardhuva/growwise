@@ -148,6 +148,15 @@ describe("Dashboard", () => {
     expect(first).not.toHaveTextContent("Readiness");
     expect(first).toHaveTextContent("Online Assessment");
     expect(second).toHaveTextContent("Readiness 50% of the 20% verified");
+    const links = within(first);
+    expect(links.getByRole("link", { name: /^AI Workspace for/ })).toHaveAttribute(
+      "href",
+      "/workspace/7"
+    );
+    expect(links.getByRole("link", { name: /^Resume Check for/ })).toHaveAttribute(
+      "href",
+      "/resume/7"
+    );
     expect(screen.getByRole("link", { name: "See 5 more" })).toBeInTheDocument();
     expect(screen.getByText(/you are up to date/i)).toBeInTheDocument();
   });

@@ -2,9 +2,9 @@
 
 **This is the only implementation roadmap.** It sets the build order, phase numbers and current status. Product direction comes from [GROWWISE_CONTEXT.md](GROWWISE_CONTEXT.md); if the two disagree on direction, the context document wins.
 
-Status last updated: 2026-12-16.
+Status last updated: 2026-12-17.
 
-Other documents: [SETUP](SETUP.md), [DEPLOYMENT](DEPLOYMENT.md), [ARCHITECTURE](ARCHITECTURE.md), [DATABASE_SCHEMA](DATABASE_SCHEMA.md), [API_REFERENCE](API_REFERENCE.md), [AI_ARCHITECTURE](AI_ARCHITECTURE.md), [DECISIONS](DECISIONS.md).
+Other documents: [README](README.md), [DEMO](DEMO.md), [SETUP](SETUP.md), [DEPLOYMENT](DEPLOYMENT.md), [ARCHITECTURE](ARCHITECTURE.md), [DATABASE_SCHEMA](DATABASE_SCHEMA.md), [API_REFERENCE](API_REFERENCE.md), [AI_ARCHITECTURE](AI_ARCHITECTURE.md), [DECISIONS](DECISIONS.md).
 
 **Replaced phase lists.** Do not plan from these:
 
@@ -28,8 +28,8 @@ All six product areas are in scope:
 | Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | Working with manual entry. Suggested requirements are built, but off: no approach passed the quality bar | Phases 5, 7 |
 | Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working | Phases 3–5, extended in 9 |
 | Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | First version working: plan, next steps, application status. Not editable yet | Phase 8 |
-| Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | First version: explains and answers follow-ups. No document search | Phase 10 |
-| Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | First version: one question at a time, with feedback | Phase 11 |
+| Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | First version: explains, answers follow-ups and shows a checked note. About half of its answers are right, below its pass mark. No document search | Phase 10 |
+| Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | First version: one question at a time, with feedback. 24 checked questions come before the ones AI writes, which are often poor | Phase 11 |
 | Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress and readiness for each job working | Phases 4, 5, 8, 12 |
 
 ## 2. Rules every phase follows
@@ -206,8 +206,10 @@ A small public version of what already works. AI features stay off.
 - [ ] Obtain separate consent before sending a resume to an external model.
 - [ ] Let students review and correct claims.
 - [ ] Map claims to catalog skills, keeping unsupported, ambiguous and unmapped ones visible.
-- [ ] Compare claims with an opportunity and suggest what to assess next.
+- [x] Compare claims with an opportunity and suggest what to assess next. *By skill names only.*
 - [ ] Build a labelled set of made-up or consented resumes and benchmark extraction.
+
+First step, 2026-12-17: the student pastes text, and rules compare the skills it names with the job and the evidence. No file, no AI, and nothing is saved.
 
 *Exit:* a student can review their claims against a job, and no claim changes proficiency.
 
@@ -252,7 +254,7 @@ Starts with one track, Python + FastAPI, and a small set of sources.
 - [ ] Show skill history and upcoming deadlines.
 - [ ] Review security across the whole application.
 - [ ] Load-test, fix measured bottlenecks and rehearse recovery.
-- [ ] Prepare the product demo and project documentation.
+- [x] Prepare the product demo and project documentation. *[DEMO](DEMO.md), on one computer.*
 
 *Exit:* a new user can complete the whole journey on the deployed application, within agreed speed and reliability targets.
 

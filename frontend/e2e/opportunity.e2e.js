@@ -94,9 +94,18 @@ test("a new student goes from a job to a readiness report", async ({ page, conte
   // The status is kept, and the dashboard shows the job with it.
   await page.getByLabel("Application Status").selectOption("Preparing");
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Dashboard" }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByText(/of 2 requirements met/)).toBeVisible();
   await expect(page.getByText("Preparing", { exact: true })).toBeVisible();
+
+  // The resume check names what the job needs, and keeps nothing.
+  await page.getByRole("link", { name: "Resume Check for Backend Intern" }).click();
+  await page.getByLabel("Resume Text").fill("Deployed two projects with Docker and Java.");
+  await page.getByRole("button", { name: "Check Resume" }).click();
+  await expect(page.getByText("Your resume names 1 of 2.")).toBeVisible();
+  await expect(page.getByText("Other Skills on Your Resume")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Resume Text")).toHaveValue("");
   await openJob(page);
 
   // The session survives a reload, and ends at logout.

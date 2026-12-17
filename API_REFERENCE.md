@@ -62,9 +62,10 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 |---|---|
 | `GET /dashboard` | Up to five open jobs by deadline, skill counts, and up to three next steps, most useful first |
 | `GET /opportunities/{opportunity_id}/plan` | What to study for this job, in order, with dates |
+| `POST /opportunities/{opportunity_id}/resume-check` | Send `text` to compare a resume with the job's skills. Rules only, and the text is not saved |
 
-- Both accept `today` (such as `2026-12-16`), the student's own date. Without it, the server uses the UTC date.
-- Both are worked out on every read, with rules and no AI.
+- The two `GET` routes accept `today` (such as `2026-12-16`), the student's own date. Without it, the server uses the UTC date.
+- All three are worked out on every request, with rules and no AI.
 - Each job on the dashboard has a `state`: `no_requirements`, `has_gaps`, `not_enough_evidence`, `not_fully_covered` or `verified_ready`. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - A next step of kind `apply` appears only for `verified_ready`. Its `detail` names qualifications to check. `check_yourself` names what Growwise cannot confirm.
 - `can_measure_again` is false when no new questions are left for a skill, so its level cannot change.

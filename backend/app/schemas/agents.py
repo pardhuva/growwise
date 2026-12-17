@@ -61,6 +61,8 @@ class AskedQuestion(Contract):
     skill_name: str
     topic: str
     question: str
+    # Where the key points can be read. None when AI wrote the question.
+    source: str | None = None
 
 
 class AgentStepResponse(BaseModel):

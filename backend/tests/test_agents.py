@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import rate_limit
+from app.db.seed_assessment_catalog import SKILLS, TOPICS
 from app.db.session import get_session_factory
 from app.main import app
 from app.models.agent_run import AgentRun, AgentStep
@@ -33,7 +34,12 @@ from app.services.agents.contracts import (
     Source,
     TutorNote,
 )
-from app.services.agents.context import read_sources, read_tutor_notes
+from app.services.agents.context import (
+    read_practised_questions,
+    read_sources,
+    read_tutor_notes,
+)
+from app.services.agents.interview_questions import CHECKED_QUESTIONS
 from app.services.agents.model import AgentError, AgentModel
 from app.services.agents.words import shared_words
 from app.services.llm_provider import OllamaProvider
@@ -678,6 +684,104 @@ IMAGE_QUESTION = {
     ],
 }
 REPEATED = {**IMAGE_QUESTION, "key_points": ["An image is a template"] * 3}
+
+
+def test_checked_questions_come_first_and_none_repeats():
+    agent_model, provider = _agent_model(IMAGE_QUESTION)
+    request = _interview_request()
+    checked = [q for q in CHECKED_QUESTIONS if q.skill == request.skill.name]
+    asked = []
+    for expected in checked:
+        given = interview.next_question(_interview_request(asked), agent_model)
+        assert (given.question, given.topic) == (expected.question, expected.topic)
+        assert given.key_points == list(expected.key_points)
+        assert given.source == expected.source
+        asked.append(given.question)
+    assert len(set(asked)) == len(checked) == 3
+    assert provider.prompts == []
+
+    # Only then does the model write one, and it does not claim to be checked.
+    written = interview.next_question(_interview_request(asked), agent_model)
+    assert (written.question, written.source) == (DOCKER, None)
+    assert len(provider.prompts) == 1
+
+
+def test_a_checked_question_needs_no_model_and_changes_no_points(
+    client, db_session, model, job, catalog
+):
+    db_session.get(Skill, catalog["alpha"]).name = "Docker"
+    db_session.commit()
+    model(LLMUnavailableError("down"))
+    headers, url = job
+    run = _run(client, headers, url)
+    assert _outcomes(run)[3] == ("interview", "completed", None)
+    question = run["steps"][3]
+    assert question["model"] is None
+    assert "key_points" not in question["output"]
+    assert question["output"]["source"].startswith("https://docs.docker.com/")
+
+    # An answer with no key idea gets no points for them, as with any question.
+    model(ADVICE)
+    step = _step(
+        client, headers, url, "interview/answers",
+        question_step_id=question["id"], answer="I like apples.",
+    )
+    assert [r["points"] for r in step["output"]["rubric"]] == [0, 0, 0]
+
+
+def test_an_answered_question_comes_last_in_the_next_run(
+    client, db_session, model, job, catalog
+):
+    db_session.get(Skill, catalog["alpha"]).name = "Docker"
+    db_session.commit()
+    headers, url = job
+    first, second, third = (
+        q.question for q in CHECKED_QUESTIONS if q.skill == "Docker"
+    )
+
+    def asked_in_a_new_run() -> dict:
+        model(LLMUnavailableError("down"))
+        return _run(client, headers, url)["steps"][3]
+
+    question = asked_in_a_new_run()
+    assert question["output"]["question"] == first
+    # It was not answered, so it is still the next one.
+    question = asked_in_a_new_run()
+    assert question["output"]["question"] == first
+    model(ADVICE)
+    _step(
+        client, headers, url, "interview/answers",
+        question_step_id=question["id"], answer="I like apples.",
+    )
+    assert asked_in_a_new_run()["output"]["question"] == second
+
+    # The answered one comes after the new ones, and before one from the model.
+    provider = model()
+    for expected in (third, first):
+        step = _step(
+            client, headers, url, "interview/questions", skill_id=catalog["alpha"]
+        )
+        assert step["output"]["question"] == expected
+    assert provider.prompts == []
+
+    # It counts for this student only.
+    assert read_practised_questions(db_session, 1) == [first]
+    assert read_practised_questions(db_session, 2) == []
+
+
+def test_checked_questions_are_well_formed():
+    names = {skill["slug"]: skill["name"] for skill in SKILLS}
+    topics = {(names[slug], name) for slug, _, name in TOPICS}
+    assert len({q.question for q in CHECKED_QUESTIONS}) == len(CHECKED_QUESTIONS)
+    for checked in CHECKED_QUESTIONS:
+        assert (checked.skill, checked.topic) in topics
+        assert checked.question.endswith("?")
+        assert checked.source.startswith("https://")
+        for point in checked.key_points:
+            assert 4 <= len(point.split()) <= 16, point
+            others = [p for p in checked.key_points if p != point]
+            assert len(others) == 2
+            assert all(shared_words(point, p) <= interview.MAX_SAME_TEXT for p in others)
 
 
 def test_a_question_takes_one_call_and_its_facts_are_not_judged():

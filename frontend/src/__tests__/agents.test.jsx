@@ -407,6 +407,39 @@ describe("AI Preparation Workspace", () => {
     expect(interview.getByText("Earlier questions (1)")).toBeInTheDocument();
   });
 
+  it("shows two activities that the model worded the same", async () => {
+    const errors = vi.spyOn(console, "error");
+    const steps = finishedSteps();
+    const [assess, study] = PLAN.tasks;
+    const twice = { ...study, activities: [...study.activities, ...study.activities] };
+    steps[1] = step(2, "planning", "plan", { ...PLAN, tasks: [assess, twice] });
+    workspace = runOf(steps);
+    renderPage();
+    expect(await screen.findAllByText("Build a small image.")).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("says when a question and its key ideas were checked", async () => {
+    const source = "https://docs.docker.com/compose/";
+    workspace = runOf([
+      ...finishedSteps().slice(0, 3),
+      step(4, "interview", "ask", { ...QUESTION, source }, { model: null }),
+    ]);
+    const user = renderPage();
+    const interview = within(await card("Mock Interview"));
+    expect(interview.getByText("Checked question")).toBeInTheDocument();
+    expect(interview.queryByText(/Asked by AI/)).not.toBeInTheDocument();
+    await user.type(interview.getByLabelText("Your Answer"), "A template.");
+    await user.click(interview.getByRole("button", { name: "Get Feedback" }));
+    await finishLast({ output: FEEDBACK });
+    expect(interview.getByRole("link", { name: "this source" })).toHaveAttribute(
+      "href",
+      source
+    );
+    expect(interview.queryByText(/also written by AI/)).not.toBeInTheDocument();
+  });
+
   it("keeps the answer when it could not be judged", async () => {
     workspace = runOf(finishedSteps());
     const user = renderPage();

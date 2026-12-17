@@ -184,6 +184,8 @@ class InterviewRequest(Contract):
     notes: list[Source]
     # So that the same question is not asked twice.
     asked: list[str] = []
+    # Answered in any run before. These can come again, but after new ones.
+    practised: list[str] = []
 
 
 class InterviewQuestion(Contract):
@@ -193,6 +195,8 @@ class InterviewQuestion(Contract):
     question: str
     # Hidden from the student until they have answered.
     key_points: list[str] = Field(min_length=3, max_length=3)
+    # Where the key points of a checked question can be read. None when AI wrote it.
+    source: str | None = None
 
 
 class AnswerToCheck(Contract):

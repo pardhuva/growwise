@@ -80,3 +80,11 @@ export async function getGapReport(id) {
   );
   return response.data;
 }
+
+export async function checkResume(id, text) {
+  const response = await api.post(
+    `/opportunities/${encodeURIComponent(id)}/resume-check`,
+    { text }
+  );
+  return response.data;
+}

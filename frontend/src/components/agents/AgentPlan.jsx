@@ -44,8 +44,8 @@ function Task({ task, model, opportunityId, hasTime }) {
       {task.activities.length > 0 && (
         <AiText model={model}>
           <ul>
-            {task.activities.map((activity) => (
-              <li key={activity.text}>
+            {task.activities.map((activity, index) => (
+              <li key={index}>
                 <strong>
                   {ACTIVITY_LABELS[activity.kind]} ({activity.topic}):
                 </strong>{" "}
