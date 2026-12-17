@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.catalog import Question, Skill as CatalogSkill, Topic
 from app.services.agents.contracts import (
@@ -13,6 +13,7 @@ from app.services.agents.contracts import (
     Skill,
     Source,
     StudyStep,
+    TutorNote,
 )
 from app.services.agents.words import shared_words
 from app.services.intelligence_service import (
@@ -155,6 +156,14 @@ def _skills(
     ]
 
 
+def describe_skill(skill: Skill) -> Source:
+    covers = f"Topics: {', '.join(skill.topics)}."
+    return Source(
+        title=f"About {skill.name}",
+        text=f"{skill.about} {covers}" if skill.about else covers,
+    )
+
+
 def read_sources(
     db: Session, user_id: int, skill: Skill, question: str | None = None
 ) -> list[Source]:
@@ -164,13 +173,7 @@ def read_sources(
     seen. Others would give away future assessments. They are chosen by the words
     they share with the question: there is no semantic search.
     """
-    covers = f"Topics: {', '.join(skill.topics)}."
-    sources = [
-        Source(
-            title=f"About {skill.name}",
-            text=f"{skill.about} {covers}" if skill.about else covers,
-        )
-    ]
+    sources = [describe_skill(skill)]
     questions = (
         db.query(Question.id, Question.explanation, Topic.name)
         .join(Topic, Topic.id == Question.topic_id)
@@ -190,3 +193,38 @@ def read_sources(
         Source(title=f"From a question you answered: {row.name}", text=row.explanation)
         for row in explanations[:MAX_EXPLANATIONS]
     ]
+
+
+def read_tutor_notes(db: Session, user_id: int, skill: Skill) -> list[TutorNote]:
+    """Return every question on a skill whose answer the student has already seen.
+
+    The same rule as in `read_sources`: others would give away future assessments.
+    """
+    questions = (
+        db.query(Question)
+        .options(joinedload(Question.topic))
+        .filter(Question.skill_id == skill.skill_id, Question.explanation.is_not(None))
+        .order_by(Question.id)
+        .all()
+    )
+    seen = revealed_question_ids(
+        db, user_id=user_id, question_ids=[question.id for question in questions]
+    )
+    return [
+        TutorNote(
+            title=question.topic.name,
+            question=question.prompt,
+            answer=_write_out(question),
+            text=question.explanation,
+        )
+        for question in questions
+        if question.id in seen
+    ]
+
+
+def _write_out(question: Question) -> str:
+    """The right answer in words. Questions with options only save its letter."""
+    return next(
+        (o["text"] for o in question.options or [] if o["key"] == question.correct_answer),
+        question.correct_answer,
+    )

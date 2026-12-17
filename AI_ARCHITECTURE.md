@@ -62,16 +62,18 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 |---|---|---|
 | Opportunity Intelligence | Met, gap, unverified, unmapped | A summary, and why each skill matters |
 | Planning | Tasks, order, minutes, dates | Activities and advice for the first two skills |
-| Learning | Which Growwise notes are shown, and whether an answer is close enough to one to say so | Whether a question is about the skill, then the answer |
+| Learning | Which Growwise notes fit, whether a clear message is about the skill, and which exact details no note confirms | The answer, and whether an unclear message is about the skill |
 | Interview | The rubric points, and that no key point repeats another almost word for word | The question, its key points, and whether an answer says each one |
 
 - **Limits:** two tries per task, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
 - **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it. Interview questions are the exception, see the next point.
 - **Interview questions:** one call writes the question and three key points. Invalid output is repaired once, from that output and the schema alone. If that fails too, the student is told so. Nobody checks whether the key points are true.
-- **Tutor:** a question about something else is refused, and later answers do not see it. Every answer says whether it comes from a Growwise note or from the model's general knowledge.
+- **Tutor:** one model call writes the answer. Plain rules refuse orders to the tutor and accept messages with software words or a fitting note. Only for the rest does the model get a second, short call to decide. A refused question is not seen by later answers.
+- **Tutor notes:** a note is a question the student already answered, with its right answer and explanation. Notes are ranked by shared words, and a word that few notes have counts more. A follow-up is searched together with the question before it. The model gets the best three, and the page shows the best one above the AI text if it fits well enough.
+- **Exact details:** numbers, commands and settings that are in no note, the question or the conversation are listed under the answer, with the advice to check them. The rules cannot tell which are wrong.
 - **Interrupted work:** a run ends after its last step, at the next start of the server, or after 15 minutes without progress. A run that has ended never changes.
 - **Failure:** the step says why it failed. Facts stay visible, and nothing is made up in place of the model's text.
-- **No RAG:** the Learning Agent gets the skill's description, and explanations of questions the student has already answered. They are chosen by shared words, not by meaning.
+- **No RAG:** the Learning Agent gets notes from questions the student has already answered, and never from others, because those could be in a future assessment. They are chosen by shared words, not by meaning.
 - **Practice only:** interview feedback never becomes evidence.
 
 ### Measured quality
@@ -91,7 +93,9 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 | Tutor: correct answers | 15 of 32 | 17 of 32 |
 | Tutor: corrected a wrong belief | 5 of 8 | 4 of 8 |
 
-**In use now: the old interview questions and the new tutor.** The new interview questions were worse and took four times as long, so they were taken back. Their check for repeated key points found 13 of 16 pairs, and the old rule none. It is not used either, because the repair tends to repeat the same text, so most of what it finds would probably become a failed question. `interview.is_same_point` stays only for the benchmark, which now measures the old questions. The summary, the plan advice and the interview feedback text have not been measured.
+The tutor has changed since (`learning-4`, 2026-12-17). It was tested on 60 questions that were fixed beforehand. It got 17 of 30 right where a note covers the question. The old one got 7, and 23 were needed, so it did not pass. It refused 0 of 40 real questions and all 16 that it should. An AI model graded this, and no person has confirmed it. The questions, grades and reports are not in this repository, so that they can be used again. The table above is about `learning-3`.
+
+**In use then: the old interview questions and the new tutor.** The new interview questions were worse and took four times as long, so they were taken back. Their check for repeated key points found 13 of 16 pairs, and the old rule none. It is not used either, because the repair tends to repeat the same text, so most of what it finds would probably become a failed question. `interview.is_same_point` stays only for the benchmark, which now measures the old questions. The summary, the plan advice and the interview feedback text have not been measured.
 
 Known problems:
 

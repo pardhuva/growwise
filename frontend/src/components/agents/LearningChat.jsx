@@ -7,13 +7,36 @@ const MIN_QUESTION_LENGTH = 3;
 
 /** Where an answer comes from. The server decides this by comparing words. */
 const BASIS_TEXTS = {
-  notes: "Uses a Growwise note, which you can read below.",
+  notes: "Stays close to the Growwise note above. If they disagree, trust the note.",
   general:
     "Growwise has no note that covers this. It is general knowledge from the AI model, so check it yourself.",
 };
 
+/** A question the student already answered. Growwise wrote it, not the AI model. */
+function SupportingNote({ note }) {
+  return (
+    <section className="tutor-note" aria-label="Growwise note">
+      <span className="badge">Checked Growwise note</span>
+      <p className="long-text">{note.question}</p>
+      <p className="long-text">
+        <strong>{note.answer}</strong>
+      </p>
+      <p className="long-text">{note.text}</p>
+    </section>
+  );
+}
+
 function Lesson({ step }) {
   const { skill_name: skill, question, sources, explanation, basis } = step.output;
+  // Both are missing in answers from before 2026-12-17.
+  const { note = null, to_check: toCheck = [] } = step.output;
+  // The old answers that used a note only have it in the list below.
+  const basisText =
+    basis === "notes" && !note
+      ? "Uses a Growwise note, which you can read below."
+      : basis === "general" && note
+        ? "The AI model added its own knowledge here. Trust the Growwise note above."
+        : BASIS_TEXTS[basis];
   if (basis === "refused") {
     return (
       <li className="agent-turn">
@@ -32,11 +55,17 @@ function Lesson({ step }) {
       <p className="long-text">
         <strong>{question ? `You asked about ${skill}:` : skill}</strong> {question}
       </p>
+      {note && <SupportingNote note={note} />}
       {explanation ? (
         <AiText model={step.model}>
           <p>{explanation}</p>
-          {question && BASIS_TEXTS[basis] && (
-            <p className="field-hint">{BASIS_TEXTS[basis]}</p>
+          {question && basisText && <p className="field-hint">{basisText}</p>}
+          {toCheck.length > 0 && (
+            <p className="field-hint">
+              <strong>Check before you use it:</strong> {toCheck.join(", ")}. No Growwise
+              note confirms {toCheck.length === 1 ? "this detail" : "these details"}, so
+              look in the official documentation.
+            </p>
           )}
         </AiText>
       ) : (
@@ -77,10 +106,9 @@ export default function LearningChat({ steps, skills, firstSkillId, isBusy, onAs
       <h2 id="learning-heading">Learn With Your Tutor</h2>
       <p className="field-hint">
         Growwise has short notes on each skill, and explanations of questions you
-        have already answered. The tutor gets the ones that share words with your
-        question, and each answer says whether it used one. Everything else is general
-        knowledge from the AI model, which nobody has checked. It only answers questions
-        about the chosen skill.
+        have already answered. The note that fits your question best is shown above the
+        answer. The answer itself is written by an AI model and can be wrong, even next
+        to a note. It only answers questions about the chosen skill.
       </p>
       <ol className="agent-turns" aria-label="Explanations">
         {turns

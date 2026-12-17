@@ -27,7 +27,13 @@ from app.models.agent_run import AgentRun, AgentStep
 from app.models.opportunity import Opportunity
 from app.models.user import User
 from app.services.agents import interview, learning, opportunity, planning
-from app.services.agents.context import NoRequirementsError, read_job_context, read_sources
+from app.services.agents.context import (
+    NoRequirementsError,
+    describe_skill,
+    read_job_context,
+    read_sources,
+    read_tutor_notes,
+)
 from app.services.agents.contracts import (
     AnswerToCheck,
     InterviewQuestion,
@@ -544,7 +550,12 @@ def _prepare(
     explain = LearningRequest(
         skill=skill,
         job_title=title,
-        sources=read_sources(db, user_id, skill, request["question"]),
+        sources=(
+            [describe_skill(skill)]
+            if request["question"]
+            else read_sources(db, user_id, skill)
+        ),
+        notes=read_tutor_notes(db, user_id, skill),
         question=request["question"],
         earlier=[
             LearningTurn(

@@ -130,6 +130,16 @@ class Source(Contract):
     text: str
 
 
+class TutorNote(Contract):
+    """A question the student already answered, which helps with a new one."""
+
+    title: str
+    question: str
+    answer: str
+    # The explanation that Growwise showed with the answer.
+    text: str
+
+
 class LearningTurn(Contract):
     question: str
     answer: str
@@ -139,6 +149,8 @@ class LearningRequest(Contract):
     skill: Skill
     job_title: str
     sources: list[Source] = Field(min_length=1)
+    # Every question on the skill that the student has seen answered.
+    notes: list[TutorNote] = []
     # None for the first explanation.
     question: str | None = None
     earlier: list[LearningTurn] = []
@@ -155,6 +167,11 @@ class Lesson(Contract):
     # "general" when it is the model's own knowledge, and "refused" when the question
     # is not about the skill. None for lessons saved before this was recorded.
     basis: Literal["notes", "general", "refused"] | None = None
+    # The Growwise note about the question. Shown apart from what the model wrote, so
+    # the student sees the checked text even when the model gets it wrong.
+    note: TutorNote | None = None
+    # Exact details of the explanation that no note confirms, such as a port.
+    to_check: list[str] = []
 
 
 # --- Interview ---------------------------------------------------------------

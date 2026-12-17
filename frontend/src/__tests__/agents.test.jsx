@@ -329,6 +329,42 @@ describe("AI Preparation Workspace", () => {
     expect(refused).not.toHaveTextContent("Written by AI");
   });
 
+  it("shows the checked note apart from the AI text, and what to look up", async () => {
+    const note = {
+      title: "Images",
+      question: "Can an image change?",
+      answer: "No",
+      text: "Images are read-only.",
+    };
+    const answer = (id, extra) =>
+      step(id, "learning", "explain", {
+        ...lesson("Can images change?", "Yes, with docker amend.", "general"),
+        ...extra,
+      });
+    workspace = runOf([
+      ...finishedSteps(),
+      answer(5, { note, to_check: ["docker amend"] }),
+      // The note stays when the model has no answer.
+      { ...answer(6, { note, explanation: null }), status: "partial", error: "timeout" },
+      answer(7, { basis: "notes", note, to_check: [] }),
+    ]);
+    renderPage();
+    const tutor = within(await card("Learn With Your Tutor"));
+    const [, wrong, failed, close] = within(
+      tutor.getByRole("list", { name: "Explanations" })
+    ).getAllByRole("listitem");
+    const shown = within(wrong).getByRole("region", { name: "Growwise note" });
+    expect(shown).toHaveTextContent("Checked Growwise note");
+    expect(shown).toHaveTextContent("Images are read-only.");
+    expect(shown).not.toHaveTextContent("docker amend");
+    expect(wrong).toHaveTextContent("Trust the Growwise note above.");
+    expect(wrong).toHaveTextContent("Check before you use it: docker amend.");
+    expect(failed).toHaveTextContent("Images are read-only.");
+    expect(failed).not.toHaveTextContent("Written by AI");
+    expect(close).toHaveTextContent("If they disagree, trust the note.");
+    expect(close).not.toHaveTextContent("Check before you use it");
+  });
+
   it("keeps asking until the run itself has ended", async () => {
     // The last agent is done a moment before the server closes the run.
     workspace = runOf(finishedSteps(), "running");

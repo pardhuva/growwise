@@ -31,6 +31,7 @@ from app.services.agents.contracts import (  # noqa: E402
     LearningTurn,
     Skill,
     Source,
+    TutorNote,
 )
 from app.services.agents.model import AgentError, AgentModel  # noqa: E402
 from app.services.llm_provider import OllamaProvider  # noqa: E402
@@ -122,6 +123,19 @@ def read_notes(skill: Skill, explanations: list[str]) -> list[Source]:
     ]
 
 
+def read_tutor_notes(skill: Skill, explanations: list[str]) -> list[TutorNote]:
+    """The notes as the tutor gets them. These made-up ones have no question."""
+    return [
+        TutorNote(
+            title="Note",
+            question=f"What should I know about {skill.name}?",
+            answer=text.rstrip("."),
+            text="",
+        )
+        for text in explanations
+    ]
+
+
 def rate(part: int, whole: int) -> str:
     return f"{part} of {whole}" + (f" ({part / whole:.0%})" if whole else "")
 
@@ -207,7 +221,8 @@ def measure_tutor(cases: list[dict]) -> tuple[dict, list[dict]]:
         request = LearningRequest(
             skill=skill,
             job_title=JOB,
-            sources=read_notes(skill, case["notes"]),
+            sources=read_notes(skill, []),
+            notes=read_tutor_notes(skill, case["notes"]),
             question=case["question"],
             earlier=[LearningTurn(**turn) for turn in case.get("earlier", [])],
         )

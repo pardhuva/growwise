@@ -809,6 +809,24 @@ h2 {
   border-left: 3px solid #94a3b8;
 }
 
+/* What Growwise itself knows, next to what a model wrote. */
+.tutor-note {
+  padding: 0.65rem 0.85rem;
+  margin: 0.5rem 0;
+  background-color: #f0fdf4;
+  border-left: 3px solid #15803d;
+  border-radius: 0 6px 6px 0;
+}
+
+.tutor-note p {
+  margin: 0.35rem 0 0;
+}
+
+.tutor-note .badge {
+  background-color: #dcfce7;
+  color: #14532d;
+}
+
 /* Sets what a model wrote apart from what Growwise itself knows. */
 .ai-text {
   padding: 0.65rem 0.85rem;
