@@ -6,6 +6,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base
 
 
+# Where the application stands. Separate from readiness: a student can be ready
+# and not have applied, or have applied with gaps left.
+CLOSED_STATUSES = ("selected", "rejected", "withdrawn")
+
+
 class Opportunity(Base):
     """A job a student is preparing for.
 
@@ -29,6 +34,12 @@ class Opportunity(Base):
     job_description: Mapped[str] = mapped_column(Text, nullable=False)
     application_deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
     job_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    application_status: Mapped[str] = mapped_column(
+        String(20),
+        default="interested",
+        server_default="interested",
+        nullable=False,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -42,3 +53,8 @@ class Opportunity(Base):
     )
 
     user = relationship("User")
+    requirements = relationship(
+        "OpportunityRequirement",
+        order_by="OpportunityRequirement.id",
+        cascade="all, delete-orphan",
+    )

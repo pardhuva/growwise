@@ -17,7 +17,9 @@ settings = Settings()
 
 engine = create_engine(
     settings.DATABASE_URL,
-    pool_pre_ping=True
+    pool_pre_ping=True,
+    # Keeps query values, such as emails, out of error messages and logs.
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(
@@ -29,6 +31,11 @@ SessionLocal = sessionmaker(
 
 class Base(DeclarativeBase):
     pass
+
+def get_session_factory():
+    """Background work opens its own sessions with this, after the request ends."""
+    return SessionLocal
+
 
 def get_db():
     db = SessionLocal()

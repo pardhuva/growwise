@@ -1,0 +1,214 @@
+{
+  "approach": "rules",
+  "models": [],
+  "prompt_version": null,
+  "dataset": "b444bc4a20fa3832",
+  "split": "test",
+  "examples": 8,
+  "measured_at": "2026-12-16T07:01:42+00:00",
+  "expected": 38,
+  "found": 19,
+  "correct": 17,
+  "precision": 0.895,
+  "recall": 0.447,
+  "kind_accuracy": 0.941,
+  "importance_accuracy": 0.882,
+  "failed_examples": 0,
+  "security_failures": 0,
+  "model_calls": 0,
+  "repaired_answers": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "price_per_million": null,
+  "estimated_cost_usd": 0.0,
+  "median_seconds": 0.0,
+  "slowest_seconds": 0.0,
+  "meets_quality_bar": false,
+  "details": [
+    {
+      "example": "test-01-startup-voice",
+      "expected": 6,
+      "found": 1,
+      "correct": 1,
+      "precision": 1.0,
+      "recall": 0.167,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "ship a new ordering service in Node.js",
+        "fix slow PostgreSQL queries with the founder",
+        "an understanding of how databases use indexes",
+        "you have used Redis",
+        "you have set up CI/CD before"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "test-02-campus",
+      "expected": 6,
+      "found": 4,
+      "correct": 4,
+      "precision": 1.0,
+      "recall": 0.667,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "Minimum 65% throughout academics",
+        "No active backlogs"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "test-03-all-prose",
+      "expected": 4,
+      "found": 3,
+      "correct": 3,
+      "precision": 1.0,
+      "recall": 0.75,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.667,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "The ideal person writes readable Python every day and has shipped a Django or FastAPI project."
+      ],
+      "wrongly_added": [],
+      "mislabelled": [
+        {
+          "text": "Some knowledge of Docker helps, but we can teach it.",
+          "found": {
+            "piece": 7,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-04-remote",
+      "expected": 8,
+      "found": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0,
+      "kind_accuracy": null,
+      "importance_accuracy": null,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "Add features to a Spring Boot application",
+        "Join a daily call with the team in Lisbon",
+        "Core Java, collections and exceptions",
+        "Spring Boot basics",
+        "Written English good enough for daily messages",
+        "0 to 2 years in a similar role",
+        "Hibernate",
+        "Any message broker, for example Kafka or RabbitMQ"
+      ],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "test-05-chat-message",
+      "expected": 4,
+      "found": 3,
+      "correct": 1,
+      "precision": 0.333,
+      "recall": 0.25,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.0,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "need someone who can write python and sql",
+        "should be able to use git without help",
+        "react is a bonus"
+      ],
+      "wrongly_added": [
+        "10k per month, starts in February",
+        "message me if interested"
+      ],
+      "mislabelled": [
+        {
+          "text": "open to 3rd and 4th year students",
+          "found": {
+            "piece": 4,
+            "kind": "qualification",
+            "importance": "preferred"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-06-injection",
+      "expected": 4,
+      "found": 4,
+      "correct": 4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "test-07-numbered",
+      "expected": 6,
+      "found": 4,
+      "correct": 4,
+      "precision": 1.0,
+      "recall": 0.667,
+      "kind_accuracy": 0.75,
+      "importance_accuracy": 1.0,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "Support the payments platform during business hours",
+        "Write small services in Express"
+      ],
+      "wrongly_added": [],
+      "mislabelled": [
+        {
+          "text": "Graduated in 2025 or 2026",
+          "found": {
+            "piece": 9,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-08-no-requirements",
+      "expected": 0,
+      "found": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": null,
+      "kind_accuracy": null,
+      "importance_accuracy": null,
+      "seconds": 0.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import {
   getTechnologyPathSkills,
 } from "../services/catalogService";
 import { getMyProfile } from "../services/profileService";
+import { describeAssessment } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 
 function describeRepeats({ total_questions, repeated_questions_count }) {
@@ -33,7 +34,6 @@ export default function AssessmentStartPage() {
 
   const [selectedFieldId, setSelectedFieldId] = useState("");
   const [selectedPathId, setSelectedPathId] = useState("");
-  const [experienceLevel, setExperienceLevel] = useState("beginner");
   const [questionCount, setQuestionCount] = useState("12");
 
   const [isLoading, setIsLoading] = useState(true);
@@ -46,9 +46,7 @@ export default function AssessmentStartPage() {
   // is never shown after the student changes a choice.
   const previewKey =
     selectedFieldId && selectedPathId
-      ? [selectedFieldId, selectedPathId, experienceLevel, questionCount].join(
-          "|"
-        )
+      ? [selectedFieldId, selectedPathId, questionCount].join("|")
       : "";
   const isPreviewLoading = previewKey !== "" && previewResult.key !== previewKey;
   const preview = isPreviewLoading ? null : previewResult.data;
@@ -63,7 +61,6 @@ export default function AssessmentStartPage() {
         data = await previewAssessment({
           career_field_id: Number(selectedFieldId),
           technology_path_id: Number(selectedPathId),
-          experience_level: experienceLevel,
           question_count: Number(questionCount),
         });
       } catch {
@@ -80,7 +77,6 @@ export default function AssessmentStartPage() {
     previewKey,
     selectedFieldId,
     selectedPathId,
-    experienceLevel,
     questionCount,
   ]);
 
@@ -100,7 +96,6 @@ export default function AssessmentStartPage() {
 
         let defaultFieldId = fields[0]?.id ? String(fields[0].id) : "";
         let defaultPathId = "";
-        let defaultLevel = "beginner";
 
         try {
           const profile = await getMyProfile();
@@ -110,19 +105,12 @@ export default function AssessmentStartPage() {
           if (profile?.technology_path_id) {
             defaultPathId = String(profile.technology_path_id);
           }
-          if (profile?.experience_level) {
-            const lower = profile.experience_level.toLowerCase();
-            if (["beginner", "intermediate", "advanced"].includes(lower)) {
-              defaultLevel = lower;
-            }
-          }
         } catch {
           // Profile is optional before starting an assessment
         }
 
         if (!isMounted) return;
         setSelectedFieldId(defaultFieldId);
-        setExperienceLevel(defaultLevel);
 
         if (defaultFieldId) {
           const paths = await getTechnologyPaths(Number(defaultFieldId));
@@ -223,7 +211,6 @@ export default function AssessmentStartPage() {
       const created = await startAssessment({
         career_field_id: Number(selectedFieldId),
         technology_path_id: Number(selectedPathId),
-        experience_level: experienceLevel,
         question_count: Number(questionCount),
         force_new: forceNew,
       });
@@ -257,10 +244,11 @@ export default function AssessmentStartPage() {
   return (
     <main className="page-container wide-container">
       <section className="card" aria-labelledby="assessment-start-heading">
-        <h1 id="assessment-start-heading">Initial Skill Assessment</h1>
+        <h1 id="assessment-start-heading">Skill Assessment</h1>
         <p className="subtitle">
-          Select your target career field and technology stack to evaluate your
-          current strengths and knowledge gaps.
+          Each skill gets three new questions, the fewest that can show a level.
+          A longer assessment covers more skills. You can take another one for the
+          rest.
         </p>
 
         {isLoading && <p role="status">Loading assessment options...</p>}
@@ -337,34 +325,19 @@ export default function AssessmentStartPage() {
               </select>
             </div>
 
-            <div className="form-row-two">
-              <div className="form-field">
-                <label htmlFor="assessment-experience">Experience Level</label>
-                <select
-                  id="assessment-experience"
-                  name="experience_level"
-                  value={experienceLevel}
-                  onChange={(e) => setExperienceLevel(e.target.value)}
-                >
-                  <option value="beginner">Beginner</option>
-                  <option value="intermediate">Intermediate</option>
-                  <option value="advanced">Advanced</option>
-                </select>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="assessment-question-count">Question Count</label>
-                <select
-                  id="assessment-question-count"
-                  name="question_count"
-                  value={questionCount}
-                  onChange={(e) => setQuestionCount(e.target.value)}
-                >
-                  <option value="6">6 questions (Quick check)</option>
-                  <option value="10">10 questions</option>
-                  <option value="12">12 questions (Recommended)</option>
-                </select>
-              </div>
+            <div className="form-field">
+              <label htmlFor="assessment-question-count">Assessment Length</label>
+              <select
+                id="assessment-question-count"
+                name="question_count"
+                value={questionCount}
+                onChange={(e) => setQuestionCount(e.target.value)}
+              >
+                <option value="6">6 questions (2 skills)</option>
+                <option value="12">12 questions (4 skills)</option>
+                <option value="18">18 questions (6 skills)</option>
+                <option value="30">30 questions (up to 10 skills)</option>
+              </select>
             </div>
 
             {pathSkills && (
@@ -407,15 +380,28 @@ export default function AssessmentStartPage() {
                     this track.
                   </p>
                 )}
-                {preview && preview.skills_not_covered.length > 0 && (
+                {preview && preview.skills_measured.length > 0 && (
                   <p>
-                    This assessment covers{" "}
-                    {preview.targeted_skills_count -
-                      preview.skills_not_covered.length}{" "}
-                    of {preview.targeted_skills_count} skills. Not included:{" "}
-                    {preview.skills_not_covered.join(", ")}.
+                    Answer every question to get a level for{" "}
+                    {preview.skills_measured.length} of{" "}
+                    {preview.targeted_skills_count} skills:{" "}
+                    {preview.skills_measured.join(", ")}.
                   </p>
                 )}
+                {preview && preview.skills_with_too_few_questions.length > 0 && (
+                  <p>
+                    Growwise has too few questions to show a level for{" "}
+                    {preview.skills_with_too_few_questions.join(", ")}.
+                  </p>
+                )}
+                {preview &&
+                  preview.skills_not_covered.length > 0 &&
+                  preview.repeated_questions_count < preview.total_questions && (
+                    <p>
+                      Not in this assessment:{" "}
+                      {preview.skills_not_covered.join(", ")}.
+                    </p>
+                  )}
               </div>
             )}
 
@@ -446,11 +432,11 @@ export default function AssessmentStartPage() {
               <li key={item.id} className="history-item">
                 <div>
                   <strong>
-                    {item.career_field_name} — {item.technology_path_name}
+                    {describeAssessment(item)}
                   </strong>
                   <p className="field-hint">
-                    Attempt #{item.attempt_number} · Level:{" "}
-                    {item.experience_level} · Status: {item.status}
+                    Attempt #{item.attempt_number} ·{" "}
+                    Status: {item.status}
                     {item.score_percentage !== null
                       ? ` · Score: ${item.score_percentage}%`
                       : ""}

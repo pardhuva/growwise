@@ -1,0 +1,12 @@
+--|Graduate Software Engineer (Java)
+--|What you'll do:
+RR|* Design microservices using Spring Boot
+RR|* Fix bugs reported by customers
+--|What we're looking for:
+SR|* Strong core Java and OOP concepts
+SR|* Understanding of data structures and algorithms
+QR|* Minimum 7 CGPA
+SP|* Knowledge of AWS preferred
+SR|* Good communication skills
+--|Our stack includes Java, Kafka and PostgreSQL.
+--|We are an equal opportunity employer.

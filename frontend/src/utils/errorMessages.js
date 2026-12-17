@@ -15,7 +15,7 @@ export function getApiErrorMessage(error, fallbackMessage = "Something went wron
   }
 
   if (!error?.response && error?.message) {
-    return "Unable to reach the server. Make sure the backend is running.";
+    return "Unable to reach the server. Check your connection and try again.";
   }
 
   return fallbackMessage;

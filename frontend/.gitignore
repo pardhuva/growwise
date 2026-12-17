@@ -32,3 +32,5 @@ huggingface_cache/
 # IDE
 .vscode/
 .idea/
+# Browser test output
+test-results/

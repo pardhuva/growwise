@@ -1,0 +1,5 @@
+--|Hiring!! Full stack dev
+SR|Must have: React, Node
+SP|Bonus: TypeScript
+QR|Freshers with B.E/B.Tech can apply
+--|Location: Pune (onsite)

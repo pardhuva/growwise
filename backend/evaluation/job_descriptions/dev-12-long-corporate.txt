@@ -1,0 +1,30 @@
+--|Junior Software Developer - Platform Engineering
+--|Reference: PE-2291
+--|
+--|The company
+--|Harbour Systems provides shipping software to ports around the world.
++--|Founded in 1998, we employ 900 people.
++--|We value trust, curiosity and kindness.
+--|
+--|The position
+--|You will join a team of eight engineers in Kochi.
++RR|You will maintain internal tools written in Java.
++RR|You will also automate builds and deployments.
+--|
+--|Essential criteria
+SR|- Experience writing Java or Kotlin
+SR|- Knowledge of relational databases such as PostgreSQL or MySQL
+SR|- Ability to explain technical ideas clearly
+QR|- Degree in computing, or equivalent practical experience
+--|
+--|Desirable criteria
+SP|- CI/CD pipelines
+SP|- Containers (Docker, Kubernetes)
+QP|- A cloud certification
+--|
+--|What we offer
+--|- 24 days of leave
+--|- Pension and medical cover
+--|- Training in Docker and Kubernetes
+--|
+--|Harbour Systems welcomes applicants from every background.

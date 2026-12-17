@@ -1,15 +1,18 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 import json
 import re
 from threading import Lock
+from time import perf_counter
 from typing import Generic, TypeVar
 
 import anyio
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import LLMSettings, llm_settings
+from app.models.llm_call import LLMCall
+from app.services.llm_call_log import save_llm_call
 from app.services.llm_provider import (
     LLMGenerationResult,
     LLMHealthStatus,
@@ -19,6 +22,7 @@ from app.services.llm_provider import (
     OpenAICompatibleProvider,
 )
 from app.services.ollama_client import (
+    LLMConcurrencyError,
     LLMResponseError,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -33,6 +37,31 @@ _FENCE_RE = re.compile(
     r"```(?:json)?\s*\n?(.*?)\n?```",
     flags=re.IGNORECASE | re.DOTALL,
 )
+
+
+_OUTCOMES: dict[type[Exception], str] = {
+    LLMTimeoutError: "timeout",
+    LLMUnavailableError: "unavailable",
+    LLMConcurrencyError: "busy",
+}
+
+
+@dataclass(frozen=True)
+class _CallContext:
+    """What the log needs to know about a call besides its result."""
+
+    task: str
+    prompt_version: str | None = None
+    is_repair: bool = False
+    is_valid: Callable[[LLMGenerationResult], bool] = lambda _result: True
+
+
+class LLMInvalidOutputError(LLMResponseError):
+    """The output did not pass the checks. Says why, so the caller can try again."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("Structured output validation failed.")
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -82,7 +111,9 @@ class LLMService:
         primary_provider: LLMProvider | None = None,
         fallback_provider: LLMProvider | None = None,
         local_limiter: LocalConcurrencyLimiter | None = None,
+        on_call: Callable[[LLMCall], None] | None = None,
     ) -> None:
+        self._on_call = on_call
         self.settings = settings or llm_settings
         self._local_limiter = local_limiter or LocalConcurrencyLimiter(
             max_concurrent=self.settings.LLM_MAX_CONCURRENT_LOCAL_REQUESTS,
@@ -121,6 +152,8 @@ class LLMService:
         temperature: float | None,
         max_tokens: int | None,
         json_mode: bool,
+        json_schema: dict | None,
+        timeout_seconds: float | None,
     ) -> LLMGenerationResult:
         if provider.is_local:
             with self._local_limiter.acquire():
@@ -129,41 +162,85 @@ class LLMService:
                     temperature=temperature,
                     max_tokens=max_tokens,
                     json_mode=json_mode,
+                    json_schema=json_schema,
+                    timeout_seconds=timeout_seconds,
                 )
         return provider.chat(
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
             json_mode=json_mode,
+            json_schema=json_schema,
+            timeout_seconds=timeout_seconds,
         )
+
+    def _logged_invoke(
+        self, provider: LLMProvider, context: _CallContext, **request
+    ) -> LLMGenerationResult:
+        """Call a provider and report how it went, whether or not it worked."""
+        started = perf_counter()
+        result = None
+        outcome = "error"
+        try:
+            result = self._invoke_provider(provider, **request)
+            outcome = "ok" if context.is_valid(result) else "invalid_output"
+            return result
+        except Exception as exc:
+            outcome = _OUTCOMES.get(type(exc), "error")
+            raise
+        finally:
+            if self._on_call is not None:
+                self._on_call(
+                    LLMCall(
+                        task=context.task,
+                        prompt_version=context.prompt_version,
+                        provider=provider.provider_name,
+                        model=result.model if result else None,
+                        outcome=outcome,
+                        is_repair=context.is_repair,
+                        is_fallback=provider is self.fallback_provider,
+                        duration_ms=round((perf_counter() - started) * 1000),
+                        prompt_tokens=result.prompt_tokens if result else None,
+                        output_tokens=result.eval_count if result else None,
+                    )
+                )
 
     def _chat_with_routing(
         self,
+        context: _CallContext,
         *,
         messages: Sequence[dict[str, str]],
         temperature: float | None = None,
         max_tokens: int | None = None,
         json_mode: bool = False,
+        json_schema: dict | None = None,
+        timeout_seconds: float | None = None,
     ) -> LLMGenerationResult:
         try:
-            return self._invoke_provider(
+            return self._logged_invoke(
                 self.primary_provider,
+                context,
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
                 json_mode=json_mode,
+                json_schema=json_schema,
+                timeout_seconds=timeout_seconds,
             )
         except (LLMUnavailableError, LLMTimeoutError):
             if (
                 self.fallback_provider is not None
                 and self.settings.LLM_ALLOW_FALLBACK_TO_OLLAMA
             ):
-                fallback_result = self._invoke_provider(
+                fallback_result = self._logged_invoke(
                     self.fallback_provider,
+                    context,
                     messages=messages,
                     temperature=temperature,
                     max_tokens=max_tokens,
                     json_mode=json_mode,
+                    json_schema=json_schema,
+                    timeout_seconds=timeout_seconds,
                 )
                 return LLMGenerationResult(
                     content=fallback_result.content,
@@ -171,6 +248,7 @@ class LLMService:
                     model=fallback_result.model,
                     done_reason=fallback_result.done_reason,
                     eval_count=fallback_result.eval_count,
+                    prompt_tokens=fallback_result.prompt_tokens,
                     fallback_used=True,
                 )
             raise
@@ -180,6 +258,7 @@ class LLMService:
         *,
         prompt: str,
         task_name: str,
+        prompt_version: str | None = None,
         system_prompt: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
@@ -196,6 +275,7 @@ class LLMService:
         messages.append({"role": "user", "content": prompt.strip()})
 
         return self._chat_with_routing(
+            _CallContext(task_name, prompt_version),
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
@@ -233,11 +313,21 @@ class LLMService:
         prompt: str,
         response_model: type[T],
         task_name: str,
+        prompt_version: str | None = None,
         system_prompt: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
+        repair: bool = True,
+        is_repair: bool = False,
     ) -> StructuredGenerationResult[T]:
-        """Generate and Pydantic-validate JSON output with at most one repair retry."""
+        """Generate and Pydantic-validate JSON output with at most one repair retry.
+
+        The repair sees only the output and the schema, so it can fix broken JSON but
+        not poor content. With `repair=False`, invalid output raises
+        `LLMInvalidOutputError` instead, and the caller repeats its whole task.
+        `is_repair` then marks that second try in the call log.
+        """
         if not isinstance(response_model, type) or not issubclass(
             response_model, BaseModel
         ):
@@ -247,7 +337,8 @@ class LLMService:
         if not prompt or not prompt.strip():
             raise ValueError("prompt must be a non-empty string.")
 
-        schema_json = json.dumps(response_model.model_json_schema(), ensure_ascii=True)
+        schema = response_model.model_json_schema()
+        schema_json = json.dumps(schema, ensure_ascii=True)
         base_system = (
             system_prompt.strip()
             if system_prompt and system_prompt.strip()
@@ -263,11 +354,19 @@ class LLMService:
             {"role": "system", "content": system_content},
             {"role": "user", "content": prompt.strip()},
         ]
+        def is_valid(result: LLMGenerationResult) -> bool:
+            return self._parse_and_validate(result, response_model, task_name)[1] is None
+
         first_result = self._chat_with_routing(
+            _CallContext(
+                task_name, prompt_version, is_repair=is_repair, is_valid=is_valid
+            ),
             messages=initial_messages,
             temperature=temperature,
             max_tokens=max_tokens,
             json_mode=True,
+            json_schema=schema,
+            timeout_seconds=timeout_seconds,
         )
 
         validated, error_summary = self._parse_and_validate(
@@ -285,6 +384,9 @@ class LLMService:
                 eval_count=first_result.eval_count,
             )
 
+        if not repair:
+            raise LLMInvalidOutputError(error_summary or "")
+
         # Single bounded repair attempt passing validation error + schema back.
         repair_prompt = (
             f"Your previous response for task '{task_name}' was invalid or incomplete.\n"
@@ -295,6 +397,7 @@ class LLMService:
         )
         repair_temp = 0.0 if temperature is None else min(temperature, 0.1)
         repair_result = self._chat_with_routing(
+            _CallContext(task_name, prompt_version, is_repair=True, is_valid=is_valid),
             messages=[
                 {
                     "role": "system",
@@ -305,6 +408,8 @@ class LLMService:
             temperature=repair_temp,
             max_tokens=max_tokens,
             json_mode=True,
+            json_schema=schema,
+            timeout_seconds=timeout_seconds,
         )
 
         repaired_data, repair_error = self._parse_and_validate(
@@ -337,6 +442,7 @@ class LLMService:
         *,
         prompt: str,
         task_name: str,
+        prompt_version: str | None = None,
         system_prompt: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
@@ -347,6 +453,7 @@ class LLMService:
                 self.generate_text,
                 prompt=prompt,
                 task_name=task_name,
+                prompt_version=prompt_version,
                 system_prompt=system_prompt,
                 temperature=temperature,
                 max_tokens=max_tokens,
@@ -359,9 +466,11 @@ class LLMService:
         prompt: str,
         response_model: type[T],
         task_name: str,
+        prompt_version: str | None = None,
         system_prompt: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> StructuredGenerationResult[T]:
         """Async wrapper running structured generation off the asyncio event loop."""
         return await anyio.to_thread.run_sync(
@@ -370,9 +479,11 @@ class LLMService:
                 prompt=prompt,
                 response_model=response_model,
                 task_name=task_name,
+                prompt_version=prompt_version,
                 system_prompt=system_prompt,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                timeout_seconds=timeout_seconds,
             )
         )
 
@@ -405,22 +516,36 @@ def _get_shared_openai_provider() -> OpenAICompatibleProvider:
 
 def build_llm_service(ollama_client: OllamaClient | None = None) -> LLMService:
     """Build an `LLMService` sharing the app-wide limiter and pooled HTTP clients."""
-    limiter = _get_shared_local_limiter()
-    ollama_provider = OllamaProvider(client=ollama_client or get_ollama_client())
     if llm_settings.LLM_PROVIDER == "openai_compatible":
         return LLMService(
             settings=llm_settings,
             primary_provider=_get_shared_openai_provider(),
             fallback_provider=(
-                ollama_provider if llm_settings.LLM_ALLOW_FALLBACK_TO_OLLAMA else None
+                OllamaProvider(client=ollama_client or get_ollama_client())
+                if llm_settings.LLM_ALLOW_FALLBACK_TO_OLLAMA
+                else None
             ),
-            local_limiter=limiter,
+            local_limiter=_get_shared_local_limiter(),
+            on_call=save_llm_call,
         )
+    return _local_llm_service(ollama_client or get_ollama_client())
+
+
+def build_local_llm_service() -> LLMService:
+    """Build a service that uses Ollama only, whatever LLM_PROVIDER says.
+
+    For private text, such as job descriptions, that must not leave this machine.
+    """
+    return _local_llm_service(get_ollama_client())
+
+
+def _local_llm_service(ollama_client: OllamaClient) -> LLMService:
     return LLMService(
         settings=llm_settings,
-        primary_provider=ollama_provider,
+        primary_provider=OllamaProvider(client=ollama_client),
         fallback_provider=None,
-        local_limiter=limiter,
+        local_limiter=_get_shared_local_limiter(),
+        on_call=save_llm_call,
     )
 
 

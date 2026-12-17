@@ -1,12 +1,22 @@
 from concurrent.futures import ThreadPoolExecutor
 import threading
 import uuid
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 
-from app.db.session import SessionLocal, engine
-from app.models.assessment import Assessment, SkillAssessmentResult, StudentAnswer
-from app.models.catalog import CareerField, TechnologyPath
+from app.core.config import app_settings
+from app.db.seed_assessment_catalog import seed_assessment_catalog
+from app.db.session import SessionLocal
+from app.models.assessment import (
+    Assessment,
+    AssessmentQuestion,
+    SkillAssessmentResult,
+    StudentAnswer,
+)
+from app.models.catalog import CareerField, Skill, TechnologyPath
 from app.models.intelligence import (
     LearningEvidence,
     LearningEvidenceQuestion,
@@ -14,17 +24,22 @@ from app.models.intelligence import (
     StudentSkillState,
 )
 from app.models.opportunity import Opportunity
+from app.models.requirement import OpportunityRequirement
+from app.models.suggestion import RequirementSuggestion, SuggestionRun
 from app.models.user import User
 from app.schemas.assessment import (
     AnswerSubmissionItem,
     AssessmentCreateRequest,
     AssessmentSubmitRequest,
+    DraftAnswersRequest,
 )
 from app.schemas.opportunity import OpportunityWrite
+from app.schemas.requirement import RequirementWrite
 from app.services.assessment_service import (
     AssessmentAlreadySubmittedError,
     AssessmentInProgressError,
     create_assessment_for_user,
+    save_draft_answers,
     submit_assessment_answers,
 )
 from app.services.opportunity_service import (
@@ -33,8 +48,34 @@ from app.services.opportunity_service import (
     delete_opportunity_for_user,
     update_opportunity_for_user,
 )
+from app.services.requirement_service import (
+    DuplicateRequirementError,
+    add_requirement,
+)
+from app.services.suggestion_service import (
+    SuggestionAlreadyAddedError,
+    SuggestionRunInProgressError,
+    accept_suggestion,
+    perform_run,
+    start_run,
+)
+from app.services.targeted_assessment_service import create_targeted_assessment
+from tests.database_guard import postgres_is_approved
 
-IS_POSTGRES = engine.dialect.name == "postgresql"
+# These tests write to the database, so they need one that the guard approved.
+IS_POSTGRES = postgres_is_approved()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def migrated_database() -> None:
+    """Bring the test database up to date. Not run when these tests are skipped."""
+    # Without alembic.ini, so Alembic does not change the logging of other tests.
+    config = Config()
+    folder = Path(__file__).resolve().parents[1] / "alembic"
+    config.set_main_option("script_location", str(folder))
+    command.upgrade(config, "head")
+    with SessionLocal() as db:
+        seed_assessment_catalog(db)
 
 
 @pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
@@ -160,7 +201,8 @@ def test_postgresql_concurrent_assessment_creation_and_submission():
             assert submitted_assessment.status == "submitted"
             assert submitted_assessment.score_percentage == 100.0
             assert answer_count == 6
-            assert skill_result_count == 6
+            # Six questions are three each for two skills.
+            assert skill_result_count == 2
         finally:
             check_db.close()
     finally:
@@ -334,3 +376,274 @@ def test_postgresql_editing_while_deleting_an_opportunity_never_crashes():
         setup_db.query(User).filter_by(id=user_id).delete()
         setup_db.commit()
         setup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_simultaneous_changes_to_one_job_stay_consistent():
+    """Double clicks create one requirement and one assessment, never two.
+
+    Deleting the job at the same moment either wins or leaves the assessment
+    without a job. It never crashes or deadlocks.
+    """
+    data = OpportunityWrite(title="T", company_name="C", job_description="D")
+    setup_db = SessionLocal()
+    user = User(
+        name="PG Target User",
+        email=f"pg_target_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    setup_db.add(user)
+    setup_db.commit()
+    user_id = user.id
+    skill_id = setup_db.query(Skill.id).filter_by(slug="python").scalar()
+    requirement = RequirementWrite(text="Python", skill_ids=[skill_id])
+
+    def race(*actions) -> list[str]:
+        barrier = threading.Barrier(len(actions))
+
+        def run(action):
+            db = SessionLocal()
+            try:
+                barrier.wait(timeout=10)
+                action(db)
+                return "ok"
+            except (DuplicateRequirementError, AssessmentInProgressError):
+                return "duplicate"
+            except OpportunityNotFoundError:
+                return "missing"
+            finally:
+                db.close()
+
+        with ThreadPoolExecutor(max_workers=len(actions)) as pool:
+            return [f.result(timeout=20) for f in [pool.submit(run, a) for a in actions]]
+
+    try:
+        for _ in range(20):
+            target = create_opportunity_for_user(setup_db, user_id, data).id
+
+            def add(db, target=target):
+                add_requirement(db, user_id, target, requirement)
+
+            def start(db, target=target):
+                create_targeted_assessment(db, user_id, target)
+
+            def delete(db, target=target):
+                delete_opportunity_for_user(db, user_id, target)
+
+            assert sorted(race(add, add)) == ["duplicate", "ok"]
+            assert sorted(race(start, start)) == ["duplicate", "ok"]
+            setup_db.rollback()
+            assert (
+                setup_db.query(OpportunityRequirement)
+                .filter_by(opportunity_id=target)
+                .count()
+                == 1
+            )
+            assert (
+                setup_db.query(Assessment).filter_by(opportunity_id=target).count() == 1
+            )
+            setup_db.rollback()
+
+            outcome = race(
+                lambda db, target=target: create_targeted_assessment(
+                    db, user_id, target, force_new=True
+                ),
+                delete,
+            )
+            assert outcome in (["ok", "ok"], ["missing", "ok"])
+        setup_db.rollback()
+        assert setup_db.query(Assessment).filter_by(user_id=user_id).count() >= 20
+    finally:
+        setup_db.rollback()
+        for assessment in setup_db.query(Assessment).filter_by(user_id=user_id):
+            setup_db.delete(assessment)
+        for opportunity in setup_db.query(Opportunity).filter_by(user_id=user_id):
+            setup_db.delete(opportunity)
+        setup_db.flush()
+        setup_db.query(User).filter_by(id=user_id).delete()
+        setup_db.commit()
+        setup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_simultaneous_suggestion_requests_stay_consistent(monkeypatch):
+    """One search at a time, one requirement per suggestion, and no deadlocks."""
+    monkeypatch.setattr(app_settings, "REQUIREMENT_SUGGESTIONS", "rules")
+    setup_db = SessionLocal()
+    user = User(
+        name="PG Suggestions User",
+        email=f"pg_suggest_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    setup_db.add(user)
+    setup_db.commit()
+    user_id = user.id
+    data = OpportunityWrite(
+        title="Engineer",
+        company_name="Acme",
+        job_description="Requirements:\n- Java",
+    )
+
+    def race(*actions) -> list[str]:
+        barrier = threading.Barrier(len(actions))
+
+        def attempt(action) -> str:
+            with SessionLocal() as db:
+                barrier.wait()
+                try:
+                    action(db)
+                    return "ok"
+                except (SuggestionRunInProgressError, SuggestionAlreadyAddedError):
+                    return "refused"
+                except OpportunityNotFoundError:
+                    return "missing"
+
+        with ThreadPoolExecutor(max_workers=len(actions)) as pool:
+            futures = [pool.submit(attempt, action) for action in actions]
+            return [future.result(timeout=20) for future in futures]
+
+    try:
+        for _ in range(15):
+            jobs = [create_opportunity_for_user(setup_db, user_id, data).id for _ in "ab"]
+            runs = []
+
+            def start(job):
+                def action(db):
+                    runs.append(start_run(db, user_id, job, lambda _key: None)["id"])
+
+                return action
+
+            # Two jobs, so only the lock on the student can prevent this.
+            assert sorted(race(*map(start, jobs))) == ["ok", "refused"]
+            setup_db.rollback()
+            job = setup_db.get(SuggestionRun, runs[0]).opportunity_id
+            setup_db.rollback()
+            perform_run(runs[0], SessionLocal, llm=None)
+            (suggestion,) = setup_db.query(RequirementSuggestion).filter_by(
+                run_id=runs[0]
+            )
+            suggestion_id = suggestion.id
+            setup_db.rollback()
+
+            def accept(db, job=job, suggestion_id=suggestion_id):
+                accept_suggestion(
+                    db, user_id, job, suggestion_id, RequirementWrite(text="Java")
+                )
+
+            def assess(db, job=job):
+                create_targeted_assessment(db, user_id, job, force_new=True)
+
+            def delete(db, job=job):
+                delete_opportunity_for_user(db, user_id, job)
+
+            assert sorted(race(accept, accept)) == ["ok", "refused"]
+            assert race(start(job), assess) == ["ok", "ok"]
+            # The job is deleted while its search is finishing.
+            assert race(delete, lambda _db, r=runs[-1]: perform_run(r, SessionLocal, None)) == [
+                "ok",
+                "ok",
+            ]
+            setup_db.rollback()
+            assert setup_db.query(SuggestionRun).filter_by(opportunity_id=job).count() == 0
+            setup_db.rollback()
+    finally:
+        setup_db.rollback()
+        for job_id in [
+            row.id for row in setup_db.query(Opportunity.id).filter_by(user_id=user_id)
+        ]:
+            delete_opportunity_for_user(setup_db, user_id, job_id)
+        for assessment in setup_db.query(Assessment).filter_by(user_id=user_id):
+            setup_db.delete(assessment)
+        setup_db.flush()
+        setup_db.query(User).filter_by(id=user_id).delete()
+        setup_db.commit()
+        setup_db.close()
+
+
+@pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")
+def test_postgresql_saving_answers_while_submitting_takes_turns():
+    """A save is kept before submission or refused after it, never left behind."""
+    db = SessionLocal()
+    user = User(
+        name="PG Draft User",
+        email=f"pg_draft_{uuid.uuid4().hex[:12]}@example.com",
+        password_hash="not-used-in-service-test",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    user_id = user.id
+    selection = AssessmentCreateRequest(
+        career_field_id=db.query(CareerField.id)
+        .filter_by(slug="backend-engineering")
+        .scalar(),
+        technology_path_id=db.query(TechnologyPath.id)
+        .filter_by(slug="python-fastapi")
+        .scalar(),
+        question_count=6,
+    )
+
+    try:
+        for _ in range(10):
+            assessment = create_assessment_for_user(db, user_id, selection)
+            assessment_id = assessment.id
+            answers = [
+                AnswerSubmissionItem(
+                    assessment_question_id=question.id, submitted_answer="A"
+                )
+                for question in assessment.questions
+            ]
+            db.commit()
+            barrier = threading.Barrier(3)
+
+            def run(
+                action,
+                payload,
+                barrier=barrier,
+                assessment_id=assessment_id,
+            ) -> str:
+                session = SessionLocal()
+                try:
+                    barrier.wait(timeout=10)
+                    action(session, user_id, assessment_id, payload)
+                    return "ok"
+                except AssessmentAlreadySubmittedError:
+                    return "closed"
+                finally:
+                    session.close()
+
+            draft = DraftAnswersRequest(answers=answers)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                saves = [pool.submit(run, save_draft_answers, draft) for _ in range(2)]
+                submission = pool.submit(
+                    run, submit_assessment_answers, AssessmentSubmitRequest(answers=answers)
+                )
+                assert submission.result(timeout=20) == "ok"
+                for save in saves:
+                    assert save.result(timeout=20) in ("ok", "closed")
+
+            leftovers = (
+                db.query(AssessmentQuestion)
+                .filter_by(assessment_id=assessment_id)
+                .filter(AssessmentQuestion.draft_answer.isnot(None))
+                .count()
+            )
+            assert leftovers == 0
+            db.commit()
+    finally:
+        db.rollback()
+        for model in (
+            LearningEvidenceQuestion,
+            LearningEvidence,
+            SkillProgressHistory,
+            StudentSkillState,
+        ):
+            db.query(model).filter_by(user_id=user_id).delete()
+        for assessment in db.query(Assessment).filter_by(user_id=user_id):
+            db.delete(assessment)
+        db.flush()
+        db.query(User).filter_by(id=user_id).delete()
+        db.commit()
+        db.close()

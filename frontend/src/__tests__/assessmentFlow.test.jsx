@@ -22,7 +22,6 @@ describe("Growwise Phase 3 Assessment Flow", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     api.defaults.adapter = originalAdapter;
-    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -39,7 +38,6 @@ describe("Growwise Phase 3 Assessment Flow", () => {
 
   it("allows selecting a track, starting an assessment, answering questions, and viewing the skill gap report", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     const sampleAssessment = {
       id: 42,
@@ -138,7 +136,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
         insufficient_evidence_skills: ["FastAPI", "HTTP and REST APIs"],
         untested_skills: [],
         recommended_next_steps: [
-          "Answer more new questions to verify: FastAPI, HTTP and REST APIs.",
+          "Not enough new answers to show a level for: FastAPI, HTTP and REST APIs.",
         ],
       },
       question_reviews: [
@@ -178,7 +176,6 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     let submitted = false;
 
     api.defaults.adapter = async (config) => {
-      expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
 
       if (config.url === "/auth/me" && config.method === "get") {
         return {
@@ -282,6 +279,8 @@ describe("Growwise Phase 3 Assessment Flow", () => {
             total_questions: 2,
             repeated_questions_count: 1,
             targeted_skills_count: 2,
+            skills_measured: [],
+            skills_with_too_few_questions: [],
             skills_not_covered: [],
           },
           status: 200,
@@ -310,6 +309,9 @@ describe("Growwise Phase 3 Assessment Flow", () => {
           headers: {},
           config,
         };
+      }
+      if (config.url === "/assessments/42/draft-answers") {
+        return { data: "", status: 204, statusText: "", headers: {}, config };
       }
       if (config.url === "/assessments/42/submit" && config.method === "post") {
         submitted = true;
@@ -355,12 +357,14 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText(/1 of 2 questions are repeats, marked below/i)
+      screen.getByText(/1 of 2 questions are repeats, marked "Repeat"/i)
     ).toBeInTheDocument();
     expect(screen.getAllByText("Repeat")).toHaveLength(1);
 
     await user.click(screen.getByLabelText(/201 Created/i));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText(/your answer/i), "Inject");
+    await user.click(screen.getByRole("button", { name: "Review Answers" }));
     await user.click(
       screen.getByRole("button", { name: /submit assessment/i })
     );
@@ -373,10 +377,12 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     expect(screen.getByText("50%")).toBeInTheDocument();
     expect(screen.getAllByText("Repeat")).toHaveLength(1);
     // One answer per skill shows a count, never a percentage, band or gap claim.
+    // Letters alone mean nothing once options are shuffled.
+    expect(screen.getAllByText("B. 201 Created")).toHaveLength(2);
     expect(
       screen.getByText("0 of 1 correct — insufficient evidence")
     ).toBeInTheDocument();
-    expect(screen.getByText(/not enough new answers/i)).toBeInTheDocument();
+    expect(screen.getByText(/not enough new answers to confirm/i)).toBeInTheDocument();
     expect(screen.queryByText(/no critical skill gaps/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/priority gaps/i)).not.toBeInTheDocument();
     // Only the skill with a blank or repeated question explains itself.
@@ -385,7 +391,7 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(/counted as new evidence/i)).toHaveLength(1);
     expect(
-      screen.getByText(/answer more new questions to verify: fastapi/i)
+      screen.getByText(/to show a level for: fastapi/i)
     ).toBeInTheDocument();
   });
 });

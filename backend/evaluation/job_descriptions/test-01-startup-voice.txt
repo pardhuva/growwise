@@ -1,0 +1,13 @@
+--|We're hiring our third backend engineer
+--|Tiffin Loop connects home cooks with office workers.
++--|We raised our seed round last year.
+--|In your first three months
+RR|- ship a new ordering service in Node.js
+RR|- fix slow PostgreSQL queries with the founder
+--|You bring
+SR|- working experience with JavaScript
+SR|- an understanding of how databases use indexes
+--|Extra credit
+SP|- you have used Redis
+SP|- you have set up CI/CD before
+--|Pay is between 5 and 8 lakh.

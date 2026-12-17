@@ -91,7 +91,8 @@ h2 {
 }
 
 .form-field input,
-.form-field select {
+.form-field select,
+.form-field textarea {
   font: inherit;
   font-size: max(1rem, 1em);
   padding: 0.65rem 0.75rem;
@@ -117,7 +118,8 @@ h2 {
 }
 
 .btn-primary,
-.btn-secondary {
+.btn-secondary,
+.btn-danger {
   font: inherit;
   font-weight: 600;
   padding: 0.65rem 1.1rem;
@@ -136,8 +138,18 @@ h2 {
   background-color: #1e40af;
 }
 
+.btn-danger {
+  background-color: #b91c1c;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #991b1b;
+}
+
 .btn-primary:disabled,
-.btn-secondary:disabled {
+.btn-secondary:disabled,
+.btn-danger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -195,6 +207,12 @@ h2 {
   background-color: #eff6ff;
   color: #1e40af;
   border-color: #bfdbfe;
+}
+
+.banner-warning {
+  background-color: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
 }
 
 .form-footer {
@@ -298,6 +316,147 @@ h2 {
   padding: 1.15rem;
   margin: 0;
   background-color: #ffffff;
+}
+
+.question-card:focus {
+  outline: none;
+}
+
+.answer-progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #1d4ed8;
+}
+
+.save-status {
+  margin: 0.35rem 0 1rem;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.question-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.question-map button {
+  font: inherit;
+  font-weight: 600;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.question-map button:hover {
+  background-color: #f1f5f9;
+}
+
+.question-map button.is-answered {
+  background-color: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1e40af;
+}
+
+.question-map button[aria-current] {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a;
+}
+
+.question-nav {
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.next-steps {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.next-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
+.next-steps li > div {
+  flex: 1 1 260px;
+}
+
+.next-steps li:first-child {
+  background-color: #eff6ff;
+  border-color: #1d4ed8;
+}
+
+.next-steps p {
+  margin: 0.15rem 0 0;
+  color: #334155;
+}
+
+.application-status {
+  max-width: 260px;
+  margin-bottom: 1rem;
+}
+
+.plan-list {
+  padding-left: 1.25rem;
+}
+
+.plan-step {
+  margin-bottom: 1.1rem;
+}
+
+.plan-step ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.review-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.review-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.review-list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-list .review-prompt {
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+.review-blank {
+  font-weight: 600;
+  color: #92400e;
 }
 
 .question-legend {
@@ -407,4 +566,303 @@ h2 {
 
 .review-incorrect {
   border-left: 4px solid #dc2626;
+}
+
+.button-link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.form-field [aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.field-error {
+  font-size: 0.875rem;
+  color: #991b1b;
+}
+
+.page-heading-row,
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pagination {
+  margin-top: 1.25rem;
+}
+
+.opportunity-summary {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.long-text {
+  overflow-wrap: anywhere;
+}
+
+.job-description {
+  white-space: pre-wrap;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.job-description {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.requirement-list,
+.chip-list {
+  list-style: none;
+  padding: 0;
+}
+
+.requirement-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.requirement-item > div:first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.suggestion-review {
+  padding: 1rem;
+  margin: 1rem 0;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+}
+
+.suggestion-review h3 {
+  margin-top: 0;
+}
+
+.suggestion-item {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.suggestion-item blockquote {
+  margin: 0 0 0.5rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid #94a3b8;
+}
+
+/* Positioned, so the quote's place is measured from the top of this box. */
+.source-text {
+  position: relative;
+  max-height: 14rem;
+  margin: 0.75rem 0;
+}
+
+.source-text mark {
+  background-color: #fde68a;
+  color: inherit;
+}
+
+.requirement-form {
+  padding: 1rem;
+  margin: 1rem 0;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.chip-remove {
+  padding: 0 0.3rem;
+  font-size: 1rem;
+  line-height: 1;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.targeted-assessment {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.gap-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1.5rem;
+}
+
+.gap-table caption {
+  caption-side: bottom;
+  padding-top: 0.5rem;
+  text-align: left;
+}
+
+.gap-table th,
+.gap-table td {
+  padding: 0.4rem;
+  font-size: 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.status-met {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.status-gap {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.status-unverified {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.status-unmapped {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+.page-container > .card + .card {
+  margin-top: 1rem;
+}
+
+.agent-list,
+.agent-turns {
+  list-style: none;
+  padding: 0;
+}
+
+.agent-item {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  column-gap: 0.75rem;
+  align-items: center;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.agent-item .badge {
+  justify-self: start;
+}
+
+.agent-item .field-hint,
+.agent-error {
+  grid-column: 2;
+  margin: 0;
+}
+
+.agent-error {
+  color: #92400e;
+  font-size: 0.9rem;
+}
+
+.agent-finding,
+.agent-turn {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.agent-finding .badge {
+  margin-right: 0.5rem;
+}
+
+.agent-finding .field-hint {
+  display: block;
+}
+
+.job-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.35rem;
+}
+
+.agent-turn blockquote {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid #94a3b8;
+}
+
+/* What Growwise itself knows, next to what a model wrote. */
+.tutor-note {
+  padding: 0.65rem 0.85rem;
+  margin: 0.5rem 0;
+  background-color: #f0fdf4;
+  border-left: 3px solid #15803d;
+  border-radius: 0 6px 6px 0;
+}
+
+.tutor-note p {
+  margin: 0.35rem 0 0;
+}
+
+.tutor-note .badge {
+  background-color: #dcfce7;
+  color: #14532d;
+}
+
+/* Sets what a model wrote apart from what Growwise itself knows. */
+.ai-text {
+  padding: 0.65rem 0.85rem;
+  margin: 0.5rem 0;
+  background-color: #f5f3ff;
+  border-left: 3px solid #7c3aed;
+  border-radius: 0 6px 6px 0;
+}
+
+.ai-text p:last-child,
+.ai-text ul:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 480px) {
+  .agent-item {
+    grid-template-columns: 1fr;
+    row-gap: 0.25rem;
+  }
+
+  .agent-item .field-hint,
+  .agent-error {
+    grid-column: 1;
+  }
+}
+
+code {
+  padding: 0.1rem 0.3rem;
+  font-size: 0.92em;
+  background-color: #eef2f7;
+  border-radius: 4px;
 }

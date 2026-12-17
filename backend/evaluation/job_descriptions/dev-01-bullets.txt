@@ -1,0 +1,22 @@
+--|Backend Developer Intern
+--|Bright Ledger Pvt Ltd, Bengaluru
+--|
+--|About us
+--|We build accounting software for small shops.
+--|
+--|Responsibilities
+RR|- Build and maintain REST APIs with FastAPI
+RR|- Write unit tests for your code
+--|
+--|Requirements
+SR|- Good knowledge of Python
+SR|- Comfortable with SQL and PostgreSQL
+QR|- B.Tech or MCA, 2026 or 2027 batch
+--|
+--|Nice to have
+SP|- Docker
+SP|- Experience with Redis or Kafka
+--|
+--|Perks
+--|- Free lunch and flexible hours
+--|- Certificate on completion

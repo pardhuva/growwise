@@ -1,0 +1,13 @@
+--|Trainee Engineer, Backend
+--|A. Scope of work
+RR|1. Support the payments platform during business hours
+RR|2. Write small services in Express
+--|B. Candidate requirements
+SR|1. JavaScript fundamentals
+SR|2. Basic understanding of Node.js and npm
+QR|3. Graduated in 2025 or 2026
+--|C. Desirable
+SP|1. Unit testing with Jest
+--|D. Terms
+--|1. Two year contract
+--|2. Office in Indore

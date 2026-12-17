@@ -1,8 +1,11 @@
+from collections import Counter
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.seed_assessment_catalog import seed_assessment_catalog
-from app.models.assessment import AssessmentQuestion
+from app.models.assessment import AssessmentQuestion, StudentAnswer
 from app.models.catalog import (
     CareerField,
     CareerFieldSkill,
@@ -12,6 +15,7 @@ from app.models.catalog import (
     TechnologyPathSkill,
     Topic,
 )
+from app.models.intelligence import LearningEvidence
 from app.services.scoring import classify_proficiency_band
 
 
@@ -171,11 +175,11 @@ def test_submit_assessment_grades_deterministically_and_builds_gap_report(
     assert result_data["assessment"]["correct_count"] == expected_correct
     assert result_data["skill_gap_report"]["common_skills_score"] == 100.0
     assert result_data["skill_gap_report"]["path_specific_skills_score"] == 0.0
-    # One question per skill is too little evidence to call anything a gap
-    assert result_data["skill_gap_report"]["gap_skills"] == []
-    assert len(result_data["skill_gap_report"]["insufficient_evidence_skills"]) == 10
-    assert all(r["score_percentage"] is None for r in result_data["skill_results"])
-    assert not any(r["is_gap"] for r in result_data["skill_results"])
+    # Three questions for each of three skills, and the extra one on the first.
+    assert result_data["skill_gap_report"]["gap_skills"] == ["Python"]
+    assert len(result_data["skill_gap_report"]["moderate_skills"]) == 2
+    assert result_data["skill_gap_report"]["insufficient_evidence_skills"] == []
+    assert len(result_data["skill_gap_report"]["untested_skills"]) == 7
     assert len(result_data["skill_gap_report"]["recommended_next_steps"]) >= 1
     assert len(result_data["question_reviews"]) == 10
 
@@ -369,52 +373,45 @@ def test_six_question_assessment_interleaves_common_and_path_specific_skills(
     assert len(common_qs) == 3
     assert len(path_qs) == 3
 
-    # Every selected question covers a distinct skill before repeating any skill
-    skill_ids = [q["skill_id"] for q in questions]
-    assert len(set(skill_ids)) == 6
+    # Two skills with enough questions for a level, not six with too few.
+    assert sorted(Counter(q["skill_id"] for q in questions).values()) == [3, 3]
 
 
-def test_difficulty_spread_across_common_and_path_specific_skills(
+@pytest.mark.parametrize("level", ["beginner", "intermediate", "advanced"])
+def test_every_skill_gets_the_same_mix_of_difficulties(
     client: TestClient,
     db_session: Session,
+    level: str,
 ):
+    """A harder mix would lower the score of an equally skilled student."""
     seed_assessment_catalog(db_session)
-    headers = _register_and_login(client, name="Spread", email="spread@example.com")
+    headers = _register_and_login(client, name="Mix", email="mix@example.com")
     field_id, path_id = _get_backend_fastapi_ids(db_session)
 
-    beginner_res = client.post(
+    questions = client.post(
         "/assessments",
         headers=headers,
         json={
             "career_field_id": field_id,
             "technology_path_id": path_id,
-            "experience_level": "beginner",
-            "question_count": 10,
+            "experience_level": level,
+            "question_count": 30,
         },
-    )
-    assert beginner_res.status_code == 201
-    beginner_qs = beginner_res.json()["questions"]
-    path_diffs = [q["difficulty"] for q in beginner_qs if q["skill_scope"] == "path_specific"]
-    common_diffs = [q["difficulty"] for q in beginner_qs if q["skill_scope"] == "common"]
-    assert "beginner" in path_diffs
-    assert "beginner" in common_diffs
+    ).json()["questions"]
 
-    # Advanced assessment for another user prioritizes advanced & intermediate
-    headers_adv = _register_and_login(client, name="Adv", email="adv@example.com")
-    adv_res = client.post(
-        "/assessments",
-        headers=headers_adv,
-        json={
-            "career_field_id": field_id,
-            "technology_path_id": path_id,
-            "experience_level": "advanced",
-            "question_count": 10,
-        },
+    by_skill: dict[int, list[str]] = {}
+    for question in questions:
+        by_skill.setdefault(question["skill_id"], []).append(question["difficulty"])
+    assert len(by_skill) == 10
+    assert all(
+        sorted(mix) == ["advanced", "beginner", "intermediate"]
+        for mix in by_skill.values()
     )
-    assert adv_res.status_code == 201
-    adv_qs = adv_res.json()["questions"]
-    assert sum(1 for q in adv_qs if q["difficulty"] == "advanced") == 5
-    assert sum(1 for q in adv_qs if q["difficulty"] == "intermediate") == 4
+
+
+def _option_key(question: dict, text: str) -> str:
+    """Options are shuffled, so find the letter that shows this text."""
+    return next(o["key"] for o in question["options"] if o["text"] == text)
 
 
 def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
@@ -498,7 +495,7 @@ def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
         answers_1.append(
             {
                 "assessment_question_id": q["id"],
-                "submitted_answer": "A" if correct else "B",
+                "submitted_answer": _option_key(q, "Opt A" if correct else "Opt B"),
             }
         )
 
@@ -563,7 +560,7 @@ def test_proficiency_bands_exact_boundaries_and_mutual_exclusivity(
         answers_2.append(
             {
                 "assessment_question_id": q["id"],
-                "submitted_answer": "A" if correct else "B",
+                "submitted_answer": _option_key(q, "Opt A" if correct else "Opt B"),
             }
         )
 
@@ -745,7 +742,7 @@ def test_insufficient_questions_graceful_cap_and_untested_skills(
         .first()
     )
 
-    # Request 6 questions out of 9 mapped skills -> 3 skills are reported as untested
+    # 6 questions judge 2 of the 9 mapped skills. The other 7 are untested.
     res = client.post(
         "/assessments",
         headers=headers,
@@ -771,4 +768,106 @@ def test_insufficient_questions_graceful_cap_and_untested_skills(
         },
     )
     assert submit_res.status_code == 200
-    assert len(submit_res.json()["skill_gap_report"]["untested_skills"]) == 3
+    assert len(submit_res.json()["skill_gap_report"]["untested_skills"]) == 7
+
+
+def _start_assessment(
+    client: TestClient, db_session: Session, headers: dict[str, str]
+) -> dict:
+    field_id, path_id = _get_backend_fastapi_ids(db_session)
+    response = client.post(
+        "/assessments",
+        json={
+            "career_field_id": field_id,
+            "technology_path_id": path_id,
+            "question_count": 6,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+def _drafts(client: TestClient, assessment_id: int, headers: dict[str, str]) -> list:
+    detail = client.get(f"/assessments/{assessment_id}", headers=headers).json()
+    return [question["draft_answer"] for question in detail["questions"]]
+
+
+def test_answers_are_kept_until_submission_and_never_graded(
+    client: TestClient, db_session: Session
+):
+    seed_assessment_catalog(db_session)
+    headers = _register_and_login(client, name="Draft", email="draft@example.com")
+    assessment = _start_assessment(client, db_session, headers)
+    url = f"/assessments/{assessment['id']}"
+    ids = [question["id"] for question in assessment["questions"]]
+    assert _drafts(client, assessment["id"], headers) == [None] * 6
+
+    def save(*answers: tuple[int, str | None]) -> int:
+        return client.put(
+            f"{url}/draft-answers",
+            json={
+                "answers": [
+                    {"assessment_question_id": qid, "submitted_answer": text}
+                    for qid, text in answers
+                ]
+            },
+            headers=headers,
+        ).status_code
+
+    assert save((ids[0], "A"), (ids[1], "B")) == 204
+    # A later save changes only the questions it names, and can clear one.
+    assert save((ids[0], "C"), (ids[1], "")) == 204
+    assert save((ids[2], "D")) == 204
+    assert _drafts(client, assessment["id"], headers) == ["C", None, "D", None, None, None]
+
+    # Saving is not answering: nothing is graded and no evidence exists.
+    assert db_session.query(StudentAnswer).count() == 0
+    assert db_session.query(LearningEvidence).count() == 0
+
+    # Submitting grades exactly what was sent, not what was saved earlier.
+    submitted = client.post(
+        f"{url}/submit",
+        json={"answers": [{"assessment_question_id": ids[0], "submitted_answer": "B"}]},
+        headers=headers,
+    )
+    assert submitted.status_code == 200
+    reviews = submitted.json()["question_reviews"]
+    assert [review["submitted_answer"] for review in reviews] == ["B"] + [None] * 5
+    assert _drafts(client, assessment["id"], headers) == [None] * 6
+
+    # A save that arrives after submission is refused.
+    assert save((ids[0], "A")) == 409
+    assert _drafts(client, assessment["id"], headers) == [None] * 6
+
+
+def test_saving_answers_is_limited_to_the_students_own_questions(
+    client: TestClient, db_session: Session
+):
+    seed_assessment_catalog(db_session)
+    owner = _register_and_login(client, name="Owner", email="owner.d@example.com")
+    other = _register_and_login(client, name="Other", email="other.d@example.com")
+    assessment = _start_assessment(client, db_session, owner)
+    foreign = _start_assessment(client, db_session, other)
+    url = f"/assessments/{assessment['id']}/draft-answers"
+    own_id = assessment["questions"][0]["id"]
+
+    def body(*answers: tuple[int, str]) -> dict:
+        return {
+            "answers": [
+                {"assessment_question_id": qid, "submitted_answer": text}
+                for qid, text in answers
+            ]
+        }
+
+    client.cookies.clear()
+    assert client.put(url, json=body((own_id, "A"))).status_code == 401
+    assert client.put(url, json=body((own_id, "A")), headers=other).status_code == 404
+    # One wrong question refuses the whole request.
+    mixed = body((own_id, "A"), (foreign["questions"][0]["id"], "A"))
+    assert client.put(url, json=mixed, headers=owner).status_code == 422
+    too_long = body((own_id, "x" * 256))
+    assert client.put(url, json=too_long, headers=owner).status_code == 422
+    repeated = body((own_id, "A"), (own_id, "B"))
+    assert client.put(url, json=repeated, headers=owner).status_code == 422
+    assert _drafts(client, assessment["id"], owner) == [None] * 6

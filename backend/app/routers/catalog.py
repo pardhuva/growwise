@@ -6,6 +6,7 @@ from app.dependencies.auth import get_current_user
 from app.models.user import User
 from app.schemas.catalog import (
     CareerFieldResponse,
+    SkillResponse,
     TechnologyPathResponse,
     TechnologyPathSkillsResponse,
 )
@@ -14,6 +15,7 @@ from app.services.catalog_service import (
     TechnologyPathNotFoundError,
     get_resolved_skills_for_path,
     list_career_fields,
+    list_skills,
     list_technology_paths_for_field,
 )
 
@@ -27,6 +29,15 @@ def get_career_fields(
 ):
     """List all active career fields."""
     return list_career_fields(db)
+
+
+@router.get("/skills", response_model=list[SkillResponse])
+def get_skills(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List every active catalog skill."""
+    return list_skills(db)
 
 
 @router.get(

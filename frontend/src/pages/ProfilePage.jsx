@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import {
   getCareerFields,
@@ -10,6 +11,9 @@ import {
   updateMyProfile,
 } from "../services/profileService";
 import { getApiErrorMessage } from "../utils/errorMessages";
+import { formatStudyTime } from "../utils/opportunities";
+
+const STUDY_TIMES = [30, 60, 90, 120, 180, 240, 300, 360];
 
 const EMPTY_FORM = {
   college: "",
@@ -20,6 +24,7 @@ const EMPTY_FORM = {
   experience_level: "",
   career_field_id: "",
   technology_path_id: "",
+  daily_study_minutes: "",
 };
 
 function profileToFormState(profile) {
@@ -42,6 +47,7 @@ function profileToFormState(profile) {
       profile?.technology_path_id !== undefined
         ? String(profile.technology_path_id)
         : "",
+    daily_study_minutes: String(profile?.daily_study_minutes ?? ""),
   };
 }
 
@@ -197,6 +203,9 @@ export default function ProfilePage() {
         technology_path_id: formData.technology_path_id
           ? Number(formData.technology_path_id)
           : null,
+        daily_study_minutes: formData.daily_study_minutes
+          ? Number(formData.daily_study_minutes)
+          : null,
       },
     };
   };
@@ -266,7 +275,8 @@ export default function ProfilePage() {
 
         {!isLoading && !loadError && successMessage && (
           <p className="banner banner-success" role="status">
-            {successMessage}
+            {successMessage}{" "}
+            <Link to="/dashboard">See what to do next</Link>
           </p>
         )}
 
@@ -303,6 +313,14 @@ export default function ProfilePage() {
               <div>
                 <dt>Experience Level</dt>
                 <dd>{profile.experience_level || "Not provided"}</dd>
+              </div>
+              <div>
+                <dt>Daily Study Time</dt>
+                <dd>
+                  {profile.daily_study_minutes
+                    ? formatStudyTime(profile.daily_study_minutes)
+                    : "Not provided"}
+                </dd>
               </div>
               {careerFields.length > 0 && (
                 <>
@@ -466,6 +484,23 @@ export default function ProfilePage() {
                 <option value="Beginner">Beginner</option>
                 <option value="Intermediate">Intermediate</option>
                 <option value="Advanced">Advanced</option>
+              </select>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="profile-study-time">Daily Study Time</label>
+              <select
+                id="profile-study-time"
+                name="daily_study_minutes"
+                value={formData.daily_study_minutes}
+                onChange={handleFieldChange}
+              >
+                <option value="">Select time (used for your plans)</option>
+                {STUDY_TIMES.map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {formatStudyTime(minutes)}
+                  </option>
+                ))}
               </select>
             </div>
 

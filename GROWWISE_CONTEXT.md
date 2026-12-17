@@ -9,6 +9,12 @@
 > - Opportunity Intelligence is the first major vertical slice, **not the entire product**.
 > - The tutor is built after the opportunity flow. This changes the Phase 5 entry in section 10.
 > - Sections 4 and 5 record the status when this context was written. Check the roadmap and the code for current status.
+>
+> **Amendments (2026-12-16)**
+>
+> - "Discover Opportunity" means that the student brings a job they have found. Growwise does not search for jobs, and no phase plans that.
+> - Only local models are used. The project owner decided to spend nothing on external models.
+> - Not built yet: the planning, learning and interviewing capabilities in section 6, and tracking of preparation progress (principle 5). Extraction is built, but off.
 
 ## 1. Project Overview
 
@@ -113,6 +119,8 @@ Inspect the actual repository before assuming any dependency or feature is prese
 Do not rebuild these phases without identifying a concrete technical reason.
 
 ## 5. Phase 5 Actual Status
+
+> **Out of date.** Kept as a record from before 2026-12-15. All of Phase 5 is complete. See [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
 
 The latest audit confirmed:
 
@@ -241,6 +249,8 @@ Important constraints:
 - Keep development local-first and cost-conscious.
 
 ## 10. Revised Roadmap
+
+> **Replaced** by [MASTER_ROADMAP.md](MASTER_ROADMAP.md). Do not plan from this list. Its phase numbers differ.
 
 - Phase 5 — AI foundation, model benchmarking and tutor MVP. *(Amended: the tutor moves to Phase 8.)*
 - Phase 6 — Opportunity management, JD extraction and human review.

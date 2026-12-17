@@ -1,0 +1,17 @@
+--|Python Developer (Fresher)
+--|Why this job exists
+--|Our support team spends hours copying data between systems.
++RR|You will write scripts and APIs that remove this work.
+--|
+--|You will enjoy this if you
+SR|- write clean Python without being asked
+SR|- know how HTTP and REST APIs work
+SR|- can read a database schema and write SQL against it
+--|
+--|It would help if you
+SP|- have deployed something with Docker
+SP|- have seen asyncio or message queues before
+--|
+--|You do not need
+--|- a degree from a famous college
+--|- previous work experience

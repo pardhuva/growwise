@@ -1,0 +1,25 @@
+--|Software Engineer Trainee
+--|Company: Meadow Health
+--|
+--|Who we are
+--|Meadow Health helps clinics manage appointments.
+--|Our team of 40 works from Hyderabad.
+--|
+--|Your role
+RR|• Develop backend features in Django
+RR|• Take part in code reviews
+RR|• Work with the product team to plan releases
+--|
+--|Must have
+SR|• Python programming
+SR|• Relational databases and SQL joins
+SR|• Version control with Git
+QR|• Bachelor's degree in Computer Science or a related field
+--|
+--|Preferred
+SP|• Familiarity with Docker
+SP|• Some exposure to React
+--|
+--|Benefits
+--|• Health insurance
+--|• Learning budget for courses

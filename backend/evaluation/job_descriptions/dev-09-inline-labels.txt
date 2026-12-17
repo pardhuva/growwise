@@ -1,0 +1,9 @@
+--|Job Title: Node.js Developer
+--|Experience Level: Entry
+--|Employment Type: Full time
+QR|Education: Any graduate degree
+SR|Mandatory Skills: JavaScript, Node.js, Express, REST APIs
+SP|Desired Skills: GraphQL, Redis
+RR|Duties: Write and document APIs used by our mobile apps
+--|Work Location: Chennai
+--|Notice Period: Immediate joiners

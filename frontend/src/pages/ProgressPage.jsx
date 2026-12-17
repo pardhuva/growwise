@@ -6,11 +6,18 @@ import {
   getSkillDetail,
   getSkillIntelligence,
 } from "../services/intelligenceService";
+import { formatSkillScope } from "../utils/assessments";
 import { getApiErrorMessage } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
 
 function formatHistoryScore(score, band) {
   return score !== null ? `${score}% (${formatBand(band)})` : formatBand(band);
+}
+
+/** The details open far below the button, so bring them to the student. */
+function showDetail(element) {
+  element?.scrollIntoView?.({ block: "center" });
+  element?.focus({ preventScroll: true });
 }
 
 export default function ProgressPage() {
@@ -183,11 +190,7 @@ export default function ProgressPage() {
                       <dt>
                         {skill.skill_name}
                         {skill.skill_scope
-                          ? ` (${
-                              skill.skill_scope === "common"
-                                ? "Common"
-                                : "Path-Specific"
-                            })`
+                          ? ` (${formatSkillScope(skill.skill_scope)})`
                           : ""}
                       </dt>
                       <dd>
@@ -235,6 +238,9 @@ export default function ProgressPage() {
 
                 {selectedSkillDetail && (
                   <section
+                    key={selectedSkillDetail.skill.skill_id}
+                    ref={showDetail}
+                    tabIndex={-1}
                     className="gap-report-box"
                     aria-labelledby="topic-evidence-heading"
                   >

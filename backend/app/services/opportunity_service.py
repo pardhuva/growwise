@@ -87,6 +87,20 @@ def update_opportunity_for_user(
     return updated
 
 
+def set_application_status(
+    db: Session,
+    user_id: int,
+    opportunity_id: int,
+    application_status: str,
+) -> None:
+    """Record where the student's application stands."""
+    opportunity = get_opportunity_for_user(
+        db, user_id, opportunity_id, for_update=True
+    )
+    opportunity.application_status = application_status
+    db.commit()
+
+
 def delete_opportunity_for_user(
     db: Session,
     user_id: int,

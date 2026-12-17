@@ -1,0 +1,14 @@
+--|Campus Drive 2027 - Associate Software Engineer
+--|Organisation: Granite Works Ltd
+QR|Eligibility: B.E / B.Tech (CSE, IT, ECE)
+QR|Minimum 65% throughout academics
+QR|No active backlogs
+--|Technical skills expected
+SR|- Any one programming language: Java, Python or C++
+SR|- Data structures and algorithms
+SR|- DBMS and SQL
+--|Selection process
+--|- Online test
+--|- Technical interview
+--|- HR round
+--|Bond: none

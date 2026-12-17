@@ -40,6 +40,8 @@ class StudentProfile(Base):
         index=True,
     )
 
+    daily_study_minutes: Mapped[int | None] = mapped_column(nullable=True)
+
     user = relationship(
         "User",
         back_populates="student_profile"

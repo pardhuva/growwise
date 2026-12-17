@@ -14,6 +14,7 @@ from app.schemas.assessment import (
     AssessmentSelectionRequest,
     AssessmentSubmitRequest,
     AssessmentSummaryResponse,
+    DraftAnswersRequest,
 )
 from app.services.assessment_service import (
     AssessmentAlreadySubmittedError,
@@ -26,6 +27,7 @@ from app.services.assessment_service import (
     get_user_assessment_detail,
     list_user_assessments,
     preview_assessment_for_user,
+    save_draft_answers,
     serialize_assessment_detail,
     serialize_assessment_summary,
     submit_assessment_answers,
@@ -114,6 +116,33 @@ def get_assessment(
             detail="Assessment not found",
         )
     return serialize_assessment_detail(db, assessment)
+
+
+@router.put("/{assessment_id}/draft-answers", status_code=status.HTTP_204_NO_CONTENT)
+def save_answers_so_far(
+    assessment_id: int,
+    payload: DraftAnswersRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Keep answers to an unfinished assessment, without grading them."""
+    try:
+        save_draft_answers(db, current_user.id, assessment_id, payload)
+    except AssessmentNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+    except AssessmentAlreadySubmittedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        )
+    except InvalidAnswerPayloadError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
 
 
 @router.post("/{assessment_id}/submit", response_model=AssessmentResultResponse)

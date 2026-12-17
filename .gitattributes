@@ -1,0 +1,3 @@
+# These run inside Linux containers, which cannot read Windows line endings.
+*.sh text eol=lf
+Dockerfile text eol=lf

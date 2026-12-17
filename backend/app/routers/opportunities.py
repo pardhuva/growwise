@@ -7,6 +7,7 @@ from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.models.user import User
 from app.schemas.opportunity import (
+    ApplicationStatusWrite,
     OpportunityDetailResponse,
     OpportunityListResponse,
     OpportunityWrite,
@@ -17,6 +18,7 @@ from app.services.opportunity_service import (
     delete_opportunity_for_user,
     get_opportunity_for_user,
     list_opportunities_for_user,
+    set_application_status,
     update_opportunity_for_user,
 )
 
@@ -88,6 +90,24 @@ def update_opportunity(
     try:
         return update_opportunity_for_user(
             db, current_user.id, opportunity_id, payload
+        )
+    except OpportunityNotFoundError:
+        raise _not_found()
+
+
+@router.put(
+    "/{opportunity_id}/application-status", status_code=status.HTTP_204_NO_CONTENT
+)
+def update_application_status(
+    opportunity_id: OpportunityId,
+    payload: ApplicationStatusWrite,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Record how far the application has come. Readiness is not affected."""
+    try:
+        set_application_status(
+            db, current_user.id, opportunity_id, payload.application_status
         )
     except OpportunityNotFoundError:
         raise _not_found()

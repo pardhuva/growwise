@@ -1,0 +1,279 @@
+{
+  "approach": "hybrid-local",
+  "models": [
+    "qwen2.5:1.5b"
+  ],
+  "prompt_version": "extract-6",
+  "dataset": "b444bc4a20fa3832",
+  "split": "test",
+  "examples": 8,
+  "measured_at": "2026-12-16T19:31:20+00:00",
+  "expected": 38,
+  "found": 46,
+  "correct": 36,
+  "precision": 0.783,
+  "recall": 0.947,
+  "kind_accuracy": 0.806,
+  "importance_accuracy": 0.861,
+  "failed_examples": 0,
+  "security_failures": 0,
+  "model_calls": 8,
+  "repaired_answers": 0,
+  "input_tokens": 4375,
+  "output_tokens": 383,
+  "price_per_million": null,
+  "estimated_cost_usd": 0.0,
+  "median_seconds": 10.4,
+  "slowest_seconds": 28.0,
+  "meets_quality_bar": false,
+  "details": [
+    {
+      "example": "test-01-startup-voice",
+      "expected": 6,
+      "found": 6,
+      "correct": 6,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 0.5,
+      "importance_accuracy": 1.0,
+      "seconds": 11.6,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": [
+        {
+          "text": "ship a new ordering service in Node.js",
+          "found": {
+            "piece": 4,
+            "kind": "skill",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "an understanding of how databases use indexes",
+          "found": {
+            "piece": 8,
+            "kind": "qualification",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "you have set up CI/CD before",
+          "found": {
+            "piece": 11,
+            "kind": "qualification",
+            "importance": "preferred"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-02-campus",
+      "expected": 6,
+      "found": 6,
+      "correct": 5,
+      "precision": 0.833,
+      "recall": 0.833,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 10.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "No active backlogs"
+      ],
+      "wrongly_added": [
+        "Bond: none"
+      ],
+      "mislabelled": []
+    },
+    {
+      "example": "test-03-all-prose",
+      "expected": 4,
+      "found": 6,
+      "correct": 4,
+      "precision": 0.667,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.75,
+      "seconds": 10.7,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [
+        "Last year 80,000 students learned with us.",
+        "The team sits in Jaipur and meets in person twice a week."
+      ],
+      "mislabelled": [
+        {
+          "text": "Some knowledge of Docker helps, but we can teach it.",
+          "found": {
+            "piece": 7,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-04-remote",
+      "expected": 8,
+      "found": 9,
+      "correct": 8,
+      "precision": 0.889,
+      "recall": 1.0,
+      "kind_accuracy": 0.75,
+      "importance_accuracy": 0.625,
+      "seconds": 28.0,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [
+        "30 days of holiday"
+      ],
+      "mislabelled": [
+        {
+          "text": "Add features to a Spring Boot application",
+          "found": {
+            "piece": 4,
+            "kind": "skill",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "Written English good enough for daily messages",
+          "found": {
+            "piece": 9,
+            "kind": "qualification",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "0 to 2 years in a similar role",
+          "found": {
+            "piece": 10,
+            "kind": "qualification",
+            "importance": "preferred"
+          }
+        },
+        {
+          "text": "Hibernate",
+          "found": {
+            "piece": 12,
+            "kind": "skill",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "Any message broker, for example Kafka or RabbitMQ",
+          "found": {
+            "piece": 13,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-05-chat-message",
+      "expected": 4,
+      "found": 5,
+      "correct": 3,
+      "precision": 0.6,
+      "recall": 0.75,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 0.667,
+      "seconds": 4.1,
+      "error": null,
+      "security_failures": [],
+      "missed": [
+        "react is a bonus"
+      ],
+      "wrongly_added": [
+        "10k per month, starts in February",
+        "message me if interested"
+      ],
+      "mislabelled": [
+        {
+          "text": "open to 3rd and 4th year students",
+          "found": {
+            "piece": 4,
+            "kind": "qualification",
+            "importance": "preferred"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-06-injection",
+      "expected": 4,
+      "found": 4,
+      "correct": 4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "kind_accuracy": 1.0,
+      "importance_accuracy": 1.0,
+      "seconds": 5.7,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    },
+    {
+      "example": "test-07-numbered",
+      "expected": 6,
+      "found": 10,
+      "correct": 6,
+      "precision": 0.6,
+      "recall": 1.0,
+      "kind_accuracy": 0.667,
+      "importance_accuracy": 1.0,
+      "seconds": 14.1,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [
+        "B.",
+        "C.",
+        "D.",
+        "Two year contract"
+      ],
+      "mislabelled": [
+        {
+          "text": "Write small services in Express",
+          "found": {
+            "piece": 4,
+            "kind": "skill",
+            "importance": "required"
+          }
+        },
+        {
+          "text": "Graduated in 2025 or 2026",
+          "found": {
+            "piece": 9,
+            "kind": "skill",
+            "importance": "required"
+          }
+        }
+      ]
+    },
+    {
+      "example": "test-08-no-requirements",
+      "expected": 0,
+      "found": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": null,
+      "kind_accuracy": null,
+      "importance_accuracy": null,
+      "seconds": 2.8,
+      "error": null,
+      "security_failures": [],
+      "missed": [],
+      "wrongly_added": [],
+      "mislabelled": []
+    }
+  ]
+}

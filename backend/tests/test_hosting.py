@@ -1,0 +1,364 @@
+"""Sessions, rate limits, error responses, logs and the production server."""
+
+import json
+import logging
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.core import config, observability, sessions
+from app.core.rate_limit import AttemptLimiter
+from app.core.security import create_access_token
+from app.core.sessions import APP_HEADER, COOKIE_NAME
+from app.models.login_session import LoginSession
+from app.main import app
+from app.server import MAX_BODY_BYTES, create_server
+
+PASSWORD = "StrongPassword123!"
+EMAIL = "asha@example.com"
+FROM_APP = {APP_HEADER: "1"}
+
+
+def _register(client: TestClient) -> None:
+    body = {"name": "Asha", "email": EMAIL, "password": PASSWORD}
+    assert client.post("/auth/register", json=body).status_code == 201
+
+
+def _sign_in(client: TestClient, password: str = PASSWORD, email: str = EMAIL):
+    return client.post("/auth/session", data={"username": email, "password": password})
+
+
+# --- Sessions --------------------------------------------------------------
+
+
+def test_session_cookie_signs_in_and_out(client: TestClient):
+    _register(client)
+    assert client.get("/auth/me").status_code == 401
+
+    response = _sign_in(client)
+    assert response.status_code == 200
+    assert response.json()["email"] == EMAIL
+    assert "token" not in response.text
+    cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=lax" in cookie
+    assert "secure" not in cookie
+
+    assert client.get("/auth/me").json()["email"] == EMAIL
+    assert client.delete("/auth/session").status_code == 204
+    assert client.get("/auth/me").status_code == 401
+    # Signing out twice is harmless.
+    assert client.delete("/auth/session").status_code == 204
+
+
+def test_logging_out_ends_copied_cookies_but_not_other_browsers(client: TestClient):
+    _register(client)
+    _sign_in(client)
+    copied = {"Cookie": f"{COOKIE_NAME}={client.cookies[COOKIE_NAME]}"}
+    client.cookies.clear()
+    _sign_in(client)
+    other = {"Cookie": f"{COOKIE_NAME}={client.cookies[COOKIE_NAME]}"}
+    client.cookies.clear()
+    assert client.get("/auth/me", headers=copied).status_code == 200
+
+    assert client.delete("/auth/session", headers=copied).status_code == 204
+
+    assert client.get("/auth/me", headers=copied).status_code == 401
+    assert client.get("/auth/me", headers=other).status_code == 200
+
+
+def test_cookie_token_is_not_accepted_as_a_bearer_token(client: TestClient):
+    """It would keep working after logging out."""
+    _register(client)
+    _sign_in(client)
+    bearer = {"Authorization": f"Bearer {client.cookies[COOKIE_NAME]}"}
+    client.cookies.clear()
+    assert client.get("/auth/me", headers=bearer).status_code == 401
+
+
+def test_signing_in_removes_the_students_ended_sessions(
+    client: TestClient, db_session: Session
+):
+    _register(client)
+    _sign_in(client)
+    old = db_session.query(LoginSession).one()
+    old_id = old.id
+    old.expires_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    db_session.commit()
+
+    _sign_in(client)
+
+    assert db_session.query(LoginSession).count() == 1
+    assert db_session.query(LoginSession).one().id != old_id
+
+
+def test_wrong_password_starts_no_session(client: TestClient):
+    _register(client)
+    response = _sign_in(client, password="wrong-password")
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+
+
+def test_cookie_is_secure_in_production(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    _register(client)
+    monkeypatch.setattr(config.app_settings, "APP_ENV", "production")
+    assert "secure" in _sign_in(client).headers["set-cookie"].lower()
+
+
+def test_other_sites_cannot_use_the_cookie_to_change_data(client: TestClient):
+    _register(client)
+    _sign_in(client)
+    body = {"title": "T", "company_name": "C", "job_description": "D"}
+
+    assert client.post("/opportunities", json=body).status_code == 403
+    assert client.get("/opportunities").json()["total"] == 0
+    assert client.post("/opportunities", json=body, headers=FROM_APP).status_code == 201
+
+
+def _cookie_token(minutes_left: float, started_hours_ago: float, **extra) -> str:
+    started = datetime.now(timezone.utc) - timedelta(hours=started_hours_ago)
+    return create_access_token(
+        1,
+        timedelta(minutes=minutes_left),
+        extra_claims={"started": int(started.timestamp()), **extra},
+    )
+
+
+def test_session_is_extended_only_when_due_and_never_past_its_limit(
+    client: TestClient,
+    db_session: Session,
+):
+    _register(client)
+    _sign_in(client)
+    session_id = db_session.query(LoginSession).one().id
+
+    def use(token: str):
+        client.cookies.clear()
+        return client.get("/auth/me", headers={"Cookie": f"{COOKIE_NAME}={token}"})
+
+    fresh = use(_cookie_token(minutes_left=479, started_hours_ago=0, session=session_id))
+    assert fresh.status_code == 200 and "set-cookie" not in fresh.headers
+
+    due = use(_cookie_token(minutes_left=60, started_hours_ago=10, session=session_id))
+    assert "max-age=28800" in due.headers["set-cookie"].lower()
+
+    # 167.5 of 168 hours used: half an hour is left, not another eight.
+    nearly_over = use(_cookie_token(minutes_left=20, started_hours_ago=167.5, session=session_id))
+    age = int(nearly_over.headers["set-cookie"].lower().split("max-age=")[1].split(";")[0])
+    assert 1790 <= age <= 1800
+
+    assert use(_cookie_token(minutes_left=-1, started_hours_ago=9, session=session_id)).status_code == 401
+
+
+def test_cookie_without_a_known_session_is_refused(client: TestClient):
+    """Also covers cookies from before sessions were stored."""
+    _register(client)
+    for extra in ({}, {"session": "unknown"}):
+        token = _cookie_token(minutes_left=60, started_hours_ago=1, **extra)
+        headers = {"Cookie": f"{COOKIE_NAME}={token}"}
+        assert client.get("/auth/me", headers=headers).status_code == 401
+
+
+def test_bearer_token_is_not_accepted_as_a_session(client: TestClient):
+    _register(client)
+    cookie = {"Cookie": f"{COOKIE_NAME}={create_access_token(1)}"}
+    assert client.get("/auth/me", headers=cookie).status_code == 401
+
+
+# --- Rate limits -----------------------------------------------------------
+
+
+def test_limiter_uses_a_sliding_window():
+    now = [0.0]
+    limiter = AttemptLimiter(limit=2, window_seconds=10, clock=lambda: now[0])
+    limiter.hit("a")
+    now[0] = 6
+    limiter.hit("a")
+    limiter.hit("b")
+    with pytest.raises(HTTPException) as refused:
+        limiter.hit("a")
+    assert refused.value.status_code == 429
+    assert refused.value.headers == {"Retry-After": "4"}
+    now[0] = 10
+    limiter.hit("a")
+    limiter.reset("a")
+    limiter.hit("a")
+
+
+def test_limiter_forgets_old_keys(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.core.rate_limit.MAX_TRACKED_KEYS", 3)
+    now = [0.0]
+    limiter = AttemptLimiter(limit=1, window_seconds=10, clock=lambda: now[0])
+    for key in "abc":
+        limiter.hit(key)
+    now[0] = 11
+    limiter.hit("d")
+    assert set(limiter._attempts) == {"d"}
+
+
+def test_password_guessing_is_stopped_for_one_account_only(client: TestClient):
+    _register(client)
+    for _ in range(10):
+        assert _sign_in(client, password="wrong-password").status_code == 401
+    blocked = _sign_in(client)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+    # Both ways of logging in share the limit.
+    form = {"username": EMAIL.upper(), "password": PASSWORD}
+    assert client.post("/auth/login", data=form).status_code == 429
+    assert _sign_in(client, email="other@example.com").status_code == 401
+
+
+def test_successful_logins_do_not_use_up_attempts(client: TestClient):
+    _register(client)
+    for _ in range(3):
+        for _ in range(5):
+            assert _sign_in(client, password="wrong-password").status_code == 401
+        assert _sign_in(client).status_code == 200
+
+
+def test_registration_is_limited(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.routers.auth.registrations._limit", 1)
+    _register(client)
+    body = {"name": "B", "email": "b@example.com", "password": PASSWORD}
+    assert client.post("/auth/register", json=body).status_code == 429
+
+
+# --- Errors and logs -------------------------------------------------------
+
+
+def test_validation_errors_do_not_repeat_the_password(client: TestClient):
+    body = {"name": "A", "email": "not-an-email", "password": "my-secret-pass"}
+    response = client.post("/auth/register", json=body)
+    assert response.status_code == 422
+    assert "my-secret-pass" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "email"]
+
+
+def test_text_that_cannot_be_encoded_is_a_validation_error(client: TestClient):
+    response = client.post(
+        "/auth/register",
+        content=b'{"name": "\\ud800", "email": "bad", "password": "x"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 422
+
+
+def test_unexpected_errors_are_logged_but_not_shown(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("private detail")
+
+    _register(client)
+    _sign_in(client)
+    monkeypatch.setattr("app.routers.opportunities.list_opportunities_for_user", fail)
+    response = client.get("/opportunities?limit=5")
+
+    assert response.status_code == 500
+    reference = response.headers["x-request-id"]
+    assert reference in response.json()["detail"]
+    assert "private detail" not in response.text
+    error = next(r for r in caplog.records if r.message == "Unhandled error")
+    assert error.fields["request_id"] == reference
+    assert "private detail" in caplog.text
+
+
+def test_request_logs_hold_no_private_values(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.INFO, logger="growwise")
+    _register(client)
+    _sign_in(client)
+    client.get("/opportunities/4242?note=private-query")
+
+    record = caplog.records[-1]
+    line = json.loads(observability.JsonFormatter().format(record))
+    assert line["route"] == "/opportunities/{opportunity_id}"
+    assert (line["method"], line["status"]) == ("GET", 404)
+    everything = " ".join(observability.JsonFormatter().format(r) for r in caplog.records)
+    for private in (EMAIL, PASSWORD, "4242", "private-query"):
+        assert private not in everything
+
+
+def test_readiness_checks_the_database(client: TestClient):
+    assert client.get("/health/ready").json() == {"status": "ready"}
+
+
+# --- Production server -----------------------------------------------------
+
+
+@pytest.mark.parametrize("secret", ["short", config.PLACEHOLDER_SECRET])
+def test_production_refuses_a_weak_secret(monkeypatch: pytest.MonkeyPatch, secret: str):
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    config.check_production_settings()
+    monkeypatch.setattr(config.app_settings, "APP_ENV", "production")
+    with pytest.raises(RuntimeError, match="at least 32 characters"):
+        config.check_production_settings()
+
+
+@pytest.fixture()
+def site(client: TestClient, tmp_path: Path) -> TestClient:
+    """The deployed application, with a tiny stand-in for the built frontend."""
+    frontend = tmp_path / "dist"
+    (frontend / "assets").mkdir(parents=True)
+    (frontend / "index.html").write_text("<title>Growwise</title>")
+    (frontend / "favicon.svg").write_text("<svg/>")
+    (frontend / "assets" / "app.js").write_text("run()")
+    (tmp_path / "secret.txt").write_text("secret")
+    return TestClient(create_server(frontend))
+
+
+def test_server_serves_pages_files_and_the_api(site: TestClient):
+    for page in ("/", "/opportunities/5", "/unknown/page"):
+        assert "Growwise" in site.get(page).text
+    assert site.get("/assets/app.js").text == "run()"
+    assert site.get("/favicon.svg").text == "<svg/>"
+    assert site.get("/assets/missing.js").status_code == 404
+    assert site.get("/api/health").json() == {"status": "healthy"}
+    # A wrong API address is an error, never the web page.
+    missing = site.get("/api/missing")
+    assert missing.status_code == 404
+    assert missing.headers["content-type"] == "application/json"
+
+
+@pytest.mark.parametrize(
+    "path", ["/../secret.txt", "/%2e%2e/secret.txt", "/..%2fsecret.txt", "/..%5csecret.txt"]
+)
+def test_server_never_serves_files_outside_the_frontend(site: TestClient, path: str):
+    assert "secret" not in site.get(path).text
+
+
+def test_server_protects_every_response(site: TestClient):
+    for path in ("/", "/assets/app.js", "/api/health", "/api/missing"):
+        headers = site.get(path).headers
+        assert "frame-ancestors 'none'" in headers["content-security-policy"]
+        assert headers["x-content-type-options"] == "nosniff"
+    assert site.get("/api/health").headers["cache-control"] == "no-store"
+
+
+def test_server_rejects_very_large_requests(site: TestClient):
+    response = site.post("/api/auth/register", content=b"x" * (MAX_BODY_BYTES + 1))
+    assert response.status_code == 413
+    streamed = site.post("/api/auth/register", content=iter([b"x"]))
+    assert streamed.status_code == 413
+
+
+def test_session_works_through_the_server(site: TestClient):
+    body = {"name": "Asha", "email": EMAIL, "password": PASSWORD}
+    assert site.post("/api/auth/register", json=body).status_code == 201
+    form = {"username": EMAIL, "password": PASSWORD}
+    assert site.post("/api/auth/session", data=form).status_code == 200
+    assert site.get("/api/auth/me").json()["email"] == EMAIL
+
+
+def test_server_needs_a_built_frontend(tmp_path: Path):
+    with pytest.raises(RuntimeError, match="npm run build"):
+        create_server(tmp_path)

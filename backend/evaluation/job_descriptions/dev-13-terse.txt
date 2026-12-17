@@ -1,0 +1,7 @@
+--|SDE-1
+SR|Java | Spring Boot | MySQL
+SR|DSA is a must
+QR|0-1 yrs exp
+SP|Good to have: AWS, Docker
+--|CTC: 12 LPA
+--|Interview: 3 rounds

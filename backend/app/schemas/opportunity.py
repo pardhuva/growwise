@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -12,27 +12,16 @@ from pydantic import (
     ValidationError,
 )
 
+from app.schemas.text import storable, storable_line
+
 MAX_JOB_DESCRIPTION_LENGTH = 20_000
 MAX_JOB_URL_LENGTH = 2048
 
 _http_url = TypeAdapter(HttpUrl)
 
 
-def _storable(value: Any) -> Any:
-    """Drop characters PostgreSQL text cannot hold, so saving never crashes."""
-    if not isinstance(value, str):
-        return value
-    without_nulls = value.replace("\x00", "")
-    return without_nulls.encode("utf-8", "replace").decode("utf-8")
-
-
-def _storable_line(value: Any) -> Any:
-    value = _storable(value)
-    return value.strip() if isinstance(value, str) else value
-
-
 def _blank_to_none(value: Any) -> Any:
-    return _storable_line(value) or None if isinstance(value, str) else value
+    return storable_line(value) or None if isinstance(value, str) else value
 
 
 def _require_text(value: str) -> str:
@@ -57,7 +46,7 @@ def _web_link(value: str) -> str:
 
 ShortText = Annotated[
     str,
-    BeforeValidator(_storable_line),
+    BeforeValidator(storable_line),
     Field(min_length=1, max_length=200),
 ]
 
@@ -69,7 +58,7 @@ class OpportunityWrite(BaseModel):
     company_name: ShortText
     job_description: Annotated[
         str,
-        BeforeValidator(_storable),
+        BeforeValidator(storable),
         Field(max_length=MAX_JOB_DESCRIPTION_LENGTH),
         AfterValidator(_require_text),
     ]
@@ -82,6 +71,22 @@ class OpportunityWrite(BaseModel):
     ] = None
 
 
+ApplicationStatus = Literal[
+    "interested",
+    "preparing",
+    "applied",
+    "online_assessment",
+    "interview",
+    "selected",
+    "rejected",
+    "withdrawn",
+]
+
+
+class ApplicationStatusWrite(BaseModel):
+    application_status: ApplicationStatus
+
+
 class OpportunitySummaryResponse(BaseModel):
     """Opportunity as shown in a list, without its long description."""
 
@@ -90,6 +95,7 @@ class OpportunitySummaryResponse(BaseModel):
     company_name: str
     application_deadline: date | None
     job_url: str | None
+    application_status: ApplicationStatus
     created_at: datetime
     updated_at: datetime
 

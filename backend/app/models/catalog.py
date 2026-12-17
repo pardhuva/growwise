@@ -76,6 +76,28 @@ class Skill(Base):
         cascade="all, delete-orphan",
     )
     questions = relationship("Question", back_populates="skill")
+    aliases = relationship(
+        "SkillAlias",
+        back_populates="skill",
+        cascade="all, delete-orphan",
+    )
+
+
+class SkillAlias(Base):
+    """Another name job descriptions use for a skill, in lower case."""
+
+    __tablename__ = "skill_aliases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    skill_id: Mapped[int] = mapped_column(
+        ForeignKey("skills.id"),
+        nullable=False,
+        index=True,
+    )
+    # Unique across all skills, so one name can never mean two skills.
+    alias: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+
+    skill = relationship("Skill", back_populates="aliases")
 
 
 class CareerFieldSkill(Base):

@@ -22,7 +22,6 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     api.defaults.adapter = originalAdapter;
-    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -39,10 +38,8 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
 
   it("displays skill intelligence, revision recommendations, progress history, and topic drill-down", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     api.defaults.adapter = async (config) => {
-      expect(config.headers?.Authorization).toBe("Bearer valid-jwt");
 
       if (config.url === "/auth/me" && config.method === "get") {
         return {
@@ -262,7 +259,6 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
   });
 
   it("renders empty state, explicit Untested badge, and handles API errors", async () => {
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     api.defaults.adapter = async (config) => {
       if (config.url === "/auth/me" && config.method === "get") {
@@ -326,7 +322,6 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
 
   it("renders Untested skills without 0%, shows loading state, and isolates drill-down errors", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     let resolveDetail;
     const pendingDetail = new Promise((resolve, reject) => {
@@ -451,7 +446,6 @@ describe("Growwise Phase 4 Student Intelligence & Progress UI", () => {
   });
 
   it("displays an error alert when loading skill intelligence fails", async () => {
-    window.localStorage.setItem("growwise_access_token", "valid-jwt");
 
     api.defaults.adapter = async (config) => {
       if (config.url === "/auth/me") {
