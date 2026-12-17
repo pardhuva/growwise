@@ -117,25 +117,136 @@ cd backend; .\.venv\Scripts\python -m app.db.import_questions ..\private-questio
 ## Tests
 
 ```powershell
-cd backend; $env:DATABASE_URL = "sqlite://"; .\.venv\Scripts\python -m pytest -q; Remove-Item Env:DATABASE_URL
+cd backend; .\.venv\Scripts\python -m pytest -q
 ```
 
 ```powershell
 cd frontend; npm run lint; npm test; npm run build
 ```
 
-With `sqlite://`, the tests that need real row locks are skipped. GitHub Actions runs them on PostgreSQL. To run them yourself, point `DATABASE_URL` at a **separate** database that has been migrated and seeded. Do not use your own one, because those tests write to it.
+The backend tests use SQLite in memory. They never use `DATABASE_URL` or the address in `.env`. The 6 tests that need real row locks are skipped, and GitHub Actions runs them on PostgreSQL.
+
+### PostgreSQL tests
+
+These write to the database, so they need their own database and a login that can open nothing else. Another password is not enough: by default, PostgreSQL lets every login connect to every database. Set this up once, **in this order**, so that the login never has more access than it should.
+
+**1. Back up the connection rules and add five.** Paste this as one block. It changes nothing if the rules or the backup already exist. Change the paths if yours are different. If you add the rules by hand instead, copy the file to the backup path first, because undoing this needs it.
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $file = 'C:\Program Files\PostgreSQL\19\data\pg_hba.conf'
+  $backup = "$HOME\pg_hba-before-growwise_test.conf"
+  $text = [IO.File]::ReadAllText($file)
+  $first = 'local   all             all  '
+  if ((Test-Path $backup) -or $text.Contains('growwise_test') -or ($text -split $first).Count -ne 2) { throw 'Stopped: nothing was changed.' }
+  Copy-Item $file $backup
+  $rules = @(
+    '# Growwise tests: this login may open only its own database.'
+    'local   growwise_test   growwise_test                           scram-sha-256'
+    'host    growwise_test   growwise_test   127.0.0.1/32            scram-sha-256'
+    'host    growwise_test   growwise_test   ::1/128                 scram-sha-256'
+    'local   all             growwise_test                           reject'
+    'host    all             growwise_test   all                     reject'
+    ''
+  ) -join "`r`n"
+  [IO.File]::WriteAllText($file, $text.Replace($first, "$rules`r`n$first"))
+  'Rules added.'
+}
+```
+
+PostgreSQL uses the first rule that matches, so these must stay above the others. They name only `growwise_test`, so no other login is affected.
+
+**2. Check the file before PostgreSQL uses it.** The five rules must come first, and `error` must be empty in every row. If it is not, do not continue: restore the backup.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -X -U postgres -d postgres -c "SELECT line_number, type, database, user_name, address, auth_method, error FROM pg_hba_file_rules ORDER BY line_number;"
+```
+
+**3. Load the rules.** It must show `t`.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -X -U postgres -d postgres -c "SELECT pg_reload_conf();"
+```
+
+**4. Remove the default access to `growwise`.** This changes a permission, not data, and is a second lock that the tests check themselves. The owner and administrators such as `postgres` can still connect. Any other login that you use for `growwise` would need its own `GRANT CONNECT`.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -X -U postgres -d postgres -c "REVOKE CONNECT ON DATABASE growwise FROM PUBLIC;"
+```
+
+**5. Create the login.** The first password it asks for, twice, is the new one. Use only letters and digits, because it becomes part of an address.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\createuser.exe" -U postgres --no-superuser --no-createdb --no-createrole -P growwise_test
+```
+
+**6. Create the database.**
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\createdb.exe" -U postgres -O growwise_test growwise_test
+```
+
+**7. Check the result.**
+
+Permissions: `growwise` must show `f`, and `growwise_test` must show `t`. Others can show `t`, because this does not include the rules from step 1.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -X -U postgres -d postgres -c "SELECT datname, has_database_privilege('growwise_test', oid, 'CONNECT') AS can_connect FROM pg_database ORDER BY datname;"
+```
+
+Denied: this tries every other database as `growwise_test`. Every line must say `pg_hba.conf rejects connection`. It asks for the `postgres` password once, to list the databases, and sends none for `growwise_test`, so it cannot get in even if a rule is wrong. `no password supplied` means that a rule is not working.
+
+```powershell
+$psql = "C:\Program Files\PostgreSQL\19\bin\psql.exe"; $names = & $psql -X -A -t -U postgres -d postgres -c "SELECT datname FROM pg_database WHERE datallowconn AND datname <> 'growwise_test' ORDER BY datname;"; foreach ($address in '127.0.0.1', '::1') { foreach ($name in $names) { & $psql -X -w -h $address -U growwise_test -d $name -c "SELECT 1" } }
+```
+
+Allowed: this asks for the new password and must show `growwise_test`.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -X -h localhost -U growwise_test -d growwise_test -c "SELECT current_database();"
+```
+
+**Run all tests**, including the 6. They create the tables themselves.
+
+```powershell
+cd backend; $env:TEST_DATABASE_URL = "postgresql+psycopg://growwise_test:your_test_password@localhost:5432/growwise_test"; .\.venv\Scripts\python -m pytest -q; Remove-Item Env:TEST_DATABASE_URL
+```
+
+No test runs if the address is not on this computer, if the database name does not end in `_test`, or if it is the one in `.env`. The PostgreSQL tests also stop if the login has permission to connect to the database in `.env`, or to another one whose name starts with `growwise` and does not end in `_test`, such as a restored backup. They cannot see the rules in `pg_hba.conf`, so repeat step 7 after changing or upgrading PostgreSQL. A new version needs step 1 again, and a recreated `growwise` needs step 4 again.
+
+**To undo all of this**, remove the login before its rules. `dropdb` deletes the test database for good.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\dropdb.exe" -U postgres -i growwise_test
+```
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\dropuser.exe" -U postgres -i growwise_test
+```
+
+Put the old rules back. This replaces the whole file, so if you have changed anything else in it since, or the backup is missing, delete the five rules and their comment by hand instead.
+
+```powershell
+Copy-Item "$HOME\pg_hba-before-growwise_test.conf" 'C:\Program Files\PostgreSQL\19\data\pg_hba.conf'
+```
+
+Repeat step 3, then give back the default access:
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -X -U postgres -d postgres -c "GRANT CONNECT ON DATABASE growwise TO PUBLIC;"
+```
 
 ### Browser test
 
-This drives a real browser through the main workflow. It creates accounts, so use a **separate** database. Build the website and start the server as it runs in production:
+This drives a real browser through the main workflow. It creates accounts, so use the **separate** database from above, after running the PostgreSQL tests once. It does not start without `E2E_BASE_URL`. Build the website and start the server as it runs in production:
 
 ```powershell
 cd frontend; npm run build
 ```
 
 ```powershell
-cd backend; $env:DATABASE_URL = "postgresql+psycopg://postgres:your_password@localhost:5432/growwise_test"; .\.venv\Scripts\python -m uvicorn app.server:server --port 8200
+cd backend; $env:DATABASE_URL = "postgresql+psycopg://growwise_test:your_test_password@localhost:5432/growwise_test"; .\.venv\Scripts\python -m uvicorn app.server:server --port 8200
 ```
 
 Then, in a second terminal:

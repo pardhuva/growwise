@@ -1,12 +1,15 @@
 from concurrent.futures import ThreadPoolExecutor
-import os
 import threading
 import uuid
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 
 from app.core.config import app_settings
-from app.db.session import SessionLocal, engine
+from app.db.seed_assessment_catalog import seed_assessment_catalog
+from app.db.session import SessionLocal
 from app.models.assessment import (
     Assessment,
     AssessmentQuestion,
@@ -57,10 +60,22 @@ from app.services.suggestion_service import (
     start_run,
 )
 from app.services.targeted_assessment_service import create_targeted_assessment
+from tests.database_guard import postgres_is_approved
 
-# These tests write to the database. Only one named for this run is used, never
-# the address in the developer's own .env file.
-IS_POSTGRES = engine.dialect.name == "postgresql" and "DATABASE_URL" in os.environ
+# These tests write to the database, so they need one that the guard approved.
+IS_POSTGRES = postgres_is_approved()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def migrated_database() -> None:
+    """Bring the test database up to date. Not run when these tests are skipped."""
+    # Without alembic.ini, so Alembic does not change the logging of other tests.
+    config = Config()
+    folder = Path(__file__).resolve().parents[1] / "alembic"
+    config.set_main_option("script_location", str(folder))
+    command.upgrade(config, "head")
+    with SessionLocal() as db:
+        seed_assessment_catalog(db)
 
 
 @pytest.mark.skipif(not IS_POSTGRES, reason="Requires PostgreSQL database")

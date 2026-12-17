@@ -6,11 +6,19 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import app.models  # noqa: F401 - ensure all ORM models are registered on Base.metadata
-from app.core import rate_limit
-from app.core.config import app_settings
-from app.db.session import Base, get_db, get_session_factory
-from app.main import app
+from tests import database_guard
+
+# Importing the app makes its database connection, so this has to come first.
+try:
+    database_guard.protect()
+except database_guard.UnsafeTestDatabase as problem:
+    pytest.exit(f"No test was run. {problem}", returncode=4)
+
+import app.models  # noqa: E402, F401 - ensure all ORM models are registered on Base.metadata
+from app.core import rate_limit  # noqa: E402
+from app.core.config import app_settings  # noqa: E402
+from app.db.session import Base, get_db, get_session_factory  # noqa: E402
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture()

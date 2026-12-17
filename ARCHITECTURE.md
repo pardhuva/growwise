@@ -189,7 +189,8 @@ Where both locks are needed, the order is always student, then job. A fixed orde
 | What | How |
 |---|---|
 | Backend rules and API | pytest on in-memory SQLite, with foreign keys enforced |
-| Locks and races | pytest on a real PostgreSQL. Skipped when `DATABASE_URL` is not PostgreSQL |
+| Locks and races | pytest on a real PostgreSQL, named by `TEST_DATABASE_URL`. Skipped without it, except in CI, where that is an error |
+| Development data | `tests/database_guard.py` refuses every other PostgreSQL connection that goes through SQLAlchemy |
 | Question bank | Structure, coverage per skill, and no giveaway by position or length |
 | Frontend | Vitest with Testing Library and a fake API |
 | Whole workflow | Playwright drives a real browser against the production server: register, add a job, take an assessment, read the report |
