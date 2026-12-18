@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useScrollToHash } from "../hooks/useScrollToHash";
-import { getPreparationPlan } from "../services/journeyService";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import {
+  getPreparationPlan,
+  setStudyPlanTaskCompletion,
+} from "../services/journeyService";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 import { formatDateOnly, formatStudyTime } from "../utils/opportunities";
 import { formatBand } from "../utils/proficiency";
 
@@ -41,10 +44,24 @@ function TimeSummary({ plan }) {
   );
 }
 
-function Step({ step, hasTime }) {
+function Step({ step, hasTime, isUpdating, onToggle }) {
+  const taskKey = step.task_key || `study:${step.skill_id}`;
+  const isCompleted = Boolean(step.is_completed);
+
   return (
-    <li className="plan-step">
-      <strong>{step.skill_name}</strong>
+    <li className={`plan-step ${isCompleted ? "plan-step-done" : ""}`.trim()}>
+      <div className="plan-step-header">
+        <label className="plan-task-toggle">
+          <input
+            type="checkbox"
+            checked={isCompleted}
+            disabled={isUpdating}
+            onChange={() => onToggle(taskKey, !isCompleted)}
+          />
+          <strong>{step.skill_name}</strong>
+        </label>
+        {isCompleted && <span className="badge status-met">Completed</span>}
+      </div>
       <div className="question-meta">
         <span className="badge">
           {step.importance === "required" ? "Required" : "Preferred"}
@@ -82,20 +99,74 @@ function Step({ step, hasTime }) {
 export default function PreparationPlan({ opportunityId }) {
   const [plan, setPlan] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [toggleError, setToggleError] = useState("");
+  const [updatingKey, setUpdatingKey] = useState(null);
   const sectionRef = useScrollToHash("plan", plan !== null);
 
   useEffect(() => {
+    const controller = new AbortController();
     let isCurrent = true;
-    getPreparationPlan(opportunityId).then(
-      (loaded) => isCurrent && setPlan(loaded),
-      (error) =>
-        isCurrent &&
-        setErrorMessage(getApiErrorMessage(error, "Could not load your plan."))
+    getPreparationPlan(opportunityId, { signal: controller.signal }).then(
+      (loaded) => {
+        if (isCurrent) setPlan(loaded);
+      },
+      (error) => {
+        if (!isCurrent || isRequestCanceled(error)) return;
+        setErrorMessage(getApiErrorMessage(error, "Could not load your plan."));
+      }
     );
     return () => {
       isCurrent = false;
+      controller.abort();
     };
   }, [opportunityId]);
+
+  const handleToggle = async (taskKey, nextCompleted) => {
+    setToggleError("");
+    setUpdatingKey(taskKey);
+    try {
+      const updated = await setStudyPlanTaskCompletion(
+        opportunityId,
+        taskKey,
+        nextCompleted
+      );
+      setPlan((current) => {
+        if (!current) return current;
+        const steps = current.steps.map((item) => {
+          const itemKey = item.task_key || `study:${item.skill_id}`;
+          if (itemKey !== taskKey) return item;
+          return {
+            ...item,
+            is_completed: updated.is_completed,
+            completed_at: updated.completed_at,
+          };
+        });
+        return {
+          ...current,
+          steps,
+          completed_tasks_count: updated.completed_tasks_count,
+          total_tasks_count: updated.total_tasks_count,
+          progress_percentage: updated.progress_percentage,
+        };
+      });
+    } catch (error) {
+      setToggleError(
+        getApiErrorMessage(error, "Could not update task completion.")
+      );
+    } finally {
+      setUpdatingKey(null);
+    }
+  };
+
+  const totalCount = plan ? (plan.total_tasks_count ?? plan.steps.length) : 0;
+  const completedCount = plan
+    ? (plan.completed_tasks_count ??
+        plan.steps.filter((item) => item.is_completed).length)
+    : 0;
+  const progressPercentage = plan
+    ? (plan.progress_percentage ??
+        (totalCount ? Math.round((completedCount / totalCount) * 1000) / 10 : 0))
+    : 0;
 
   return (
     <section ref={sectionRef} aria-labelledby="plan-heading">
@@ -122,14 +193,28 @@ export default function PreparationPlan({ opportunityId }) {
           {plan.steps.length > 0 && (
             <>
               <TimeSummary plan={plan} />
+              <p className="field-hint">
+                Preparation progress: {completedCount} of {totalCount} tasks
+                complete ({progressPercentage}%).
+              </p>
+              {toggleError && (
+                <p className="banner banner-error" role="alert">
+                  {toggleError}
+                </p>
+              )}
               <ol className="plan-list">
-                {plan.steps.map((step) => (
-                  <Step
-                    key={step.skill_id}
-                    step={step}
-                    hasTime={plan.available_minutes !== 0}
-                  />
-                ))}
+                {plan.steps.map((step) => {
+                  const taskKey = step.task_key || `study:${step.skill_id}`;
+                  return (
+                    <Step
+                      key={taskKey}
+                      step={step}
+                      hasTime={plan.available_minutes !== 0}
+                      isUpdating={updatingKey === taskKey}
+                      onToggle={handleToggle}
+                    />
+                  );
+                })}
               </ol>
               <p className="field-hint">
                 Based on {formatStudyTime(plan.daily_minutes)} a day

@@ -32,8 +32,17 @@ _FILLER = key_words(
     "simple small short better best good bad wrong problem instead exactly always "
     "another give gave tell never here there after before when first last next let see sure"
 )
+# What a follow-up is often about. Alone, none of them says anything.
+FOLLOW_UP_WORDS = key_words(
+    "advantage disadvantage downside benefit drawback risk cost slow fast faster slower "
+    "difference different compare example code useful useless important possible "
+    "alternative option opposite reason purpose step part kind type case rule limit "
+    "start stop begin end break fix solve avoid prevent change create write read use "
+    "detail word line simpler easier easy hard difficult safe dangerous necessary "
+    "required optional often usually long big large repeat understand"
+)
 _POINTS_BACK = re.compile(r"\b(it|its|that|this|they|them|those|these|one|ones|another)\b", re.I)
-_CONTINUES = re.compile(r"^\W*(and|so|but|then|or|also)\b", re.I)
+_CONTINUES = re.compile(r"^\W*(and|so|but|then|or|also|(what|how) about)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -49,9 +58,12 @@ def subject_words(text: str) -> set[str]:
 
 
 def is_follow_up(question: str, earlier: Sequence[LearningTurn]) -> bool:
-    """Say whether a question needs the one before it to make sense."""
+    """Say whether a question needs the one before it to make sense.
+
+    "Why?" does. "What is a thread?" is short too, but it is a question of its own.
+    """
     return bool(earlier) and (
-        len(subject_words(question)) <= 1
+        subject_words(question) <= FOLLOW_UP_WORDS
         or bool(_POINTS_BACK.search(question) or _CONTINUES.search(question))
     )
 

@@ -10,7 +10,7 @@ import {
   getMyProfile,
   updateMyProfile,
 } from "../services/profileService";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 import { formatStudyTime } from "../utils/opportunities";
 
 const STUDY_TIMES = [30, 60, 90, 120, 180, 240, 300, 360];
@@ -66,7 +66,13 @@ export default function ProfilePage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const fetchAndApplyProfile = useCallback(async () => {
-    const data = await getMyProfile();
+    const data = await getMyProfile({ allowMissing: true });
+    if (!data) {
+      setProfile(null);
+      setFormData(EMPTY_FORM);
+      setIsEditing(true);
+      return;
+    }
     setProfile(data);
     setFormData(profileToFormState(data));
     setIsEditing(false);
@@ -93,35 +99,48 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
     let isMounted = true;
 
     const loadInitialProfile = async () => {
       let loadedFields = [];
       try {
-        loadedFields = await getCareerFields();
-      } catch {
+        loadedFields = await getCareerFields({ signal: controller.signal });
+      } catch (error) {
+        if (isRequestCanceled(error)) return;
         // Career catalog is optional if unavailable
       }
       if (!isMounted) return;
       setCareerFields(loadedFields);
 
       try {
-        const data = await getMyProfile();
+        const data = await getMyProfile({
+          allowMissing: true,
+          signal: controller.signal,
+        });
         if (!isMounted) return;
-        setProfile(data);
-        setFormData(profileToFormState(data));
-        setIsEditing(false);
+        if (!data) {
+          setProfile(null);
+          setFormData(EMPTY_FORM);
+          setIsEditing(true);
+        } else {
+          setProfile(data);
+          setFormData(profileToFormState(data));
+          setIsEditing(false);
 
-        if (data?.career_field_id) {
-          try {
-            const paths = await getTechnologyPaths(data.career_field_id);
-            if (isMounted) setTechPaths(paths);
-          } catch {
-            if (isMounted) setTechPaths([]);
+          if (data?.career_field_id) {
+            try {
+              const paths = await getTechnologyPaths(data.career_field_id, {
+                signal: controller.signal,
+              });
+              if (isMounted) setTechPaths(paths);
+            } catch (error) {
+              if (!isRequestCanceled(error) && isMounted) setTechPaths([]);
+            }
           }
         }
       } catch (error) {
-        if (!isMounted) return;
+        if (!isMounted || isRequestCanceled(error)) return;
         if (error?.response?.status === 404) {
           setProfile(null);
           setFormData(EMPTY_FORM);
@@ -132,7 +151,7 @@ export default function ProfilePage() {
           );
         }
       } finally {
-        if (isMounted) {
+        if (isMounted && !controller.signal.aborted) {
           setIsLoading(false);
         }
       }
@@ -142,6 +161,7 @@ export default function ProfilePage() {
 
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, []);
 

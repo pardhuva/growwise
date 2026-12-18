@@ -394,4 +394,109 @@ describe("Growwise Phase 3 Assessment Flow", () => {
       screen.getByText(/to show a level for: fastapi/i)
     ).toBeInTheDocument();
   });
+
+  it("explains scoring bands and labels skipped blank questions distinctly", async () => {
+    api.defaults.adapter = async (config) => {
+      if (config.url === "/auth/me" && config.method === "get") {
+        return {
+          data: { id: 1, name: "Asha", email: "asha@example.com" },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/assessments/42/results" && config.method === "get") {
+        return {
+          data: {
+            assessment: {
+              id: 42,
+              attempt_number: 1,
+              career_field_name: "Backend Engineering",
+              technology_path_name: "Python + FastAPI",
+              score_percentage: 33.3,
+              correct_count: 1,
+              total_questions: 3,
+              focus_label: null,
+            },
+            skill_gap_report: {
+              overall_proficiency_band: "needs_improvement",
+              common_skills_score: 50.0,
+              path_specific_skills_score: 0.0,
+              gap_skills: ["HTTP and REST APIs"],
+              developing_skills: [],
+              moderate_skills: [],
+              strong_skills: [],
+              insufficient_evidence_skills: [],
+              untested_skills: [],
+              recommended_next_steps: ["Review HTTP status codes."],
+            },
+            skill_results: [],
+            question_reviews: [
+              {
+                assessment_question_id: 1,
+                order_index: 1,
+                skill_name: "HTTP and REST APIs",
+                topic_name: "Status Codes",
+                difficulty: "beginner",
+                question_type: "mcq",
+                prompt: "Q1?",
+                options: [{ key: "A", text: "200" }],
+                submitted_answer: "A",
+                correct_answer: "A",
+                is_correct: true,
+                is_repeat: false,
+                explanation: "200 OK.",
+              },
+              {
+                assessment_question_id: 2,
+                order_index: 2,
+                skill_name: "HTTP and REST APIs",
+                topic_name: "Methods",
+                difficulty: "beginner",
+                question_type: "mcq",
+                prompt: "Q2?",
+                options: [{ key: "A", text: "PUT" }],
+                submitted_answer: "B",
+                correct_answer: "A",
+                is_correct: false,
+                is_repeat: false,
+                explanation: "PUT replaces.",
+              },
+              {
+                assessment_question_id: 3,
+                order_index: 3,
+                skill_name: "FastAPI",
+                topic_name: "DI",
+                difficulty: "beginner",
+                question_type: "objective",
+                prompt: "Q3?",
+                options: null,
+                submitted_answer: null,
+                correct_answer: "Depends",
+                is_correct: false,
+                is_repeat: false,
+                explanation: "Depends declares DI.",
+              },
+            ],
+          },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderApp("/assessments/42/results");
+
+    expect(
+      await screen.findByText(/overall score counts all 3 questions/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText("Correct")).toBeInTheDocument();
+    expect(screen.getByText("Incorrect")).toBeInTheDocument();
+    expect(screen.getByText("Skipped (blank)")).toBeInTheDocument();
+    expect(screen.getByText(/depends declares di/i)).toBeInTheDocument();
+  });
 });

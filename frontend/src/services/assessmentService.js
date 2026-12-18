@@ -22,8 +22,8 @@ export async function previewAssessment(selection) {
   return response.data;
 }
 
-export async function listMyAssessments() {
-  const response = await api.get("/assessments");
+export async function listMyAssessments(options = {}) {
+  const response = await api.get("/assessments", { signal: options.signal });
   return response.data;
 }
 
@@ -44,8 +44,10 @@ export async function submitAssessment(assessmentId, answers) {
   return response.data;
 }
 
-export async function getAssessmentResults(assessmentId) {
-  const response = await api.get(`/assessments/${assessmentId}/results`);
+export async function getAssessmentResults(assessmentId, options = {}) {
+  const response = await api.get(`/assessments/${assessmentId}/results`, {
+    signal: options.signal,
+  });
   return response.data;
 }
 

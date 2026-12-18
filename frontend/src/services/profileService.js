@@ -1,7 +1,11 @@
 import api from "./api";
 
-export async function getMyProfile() {
-  const response = await api.get("/profiles/me");
+export async function getMyProfile(options = {}) {
+  const { allowMissing = false, signal } = options;
+  const response = await api.get("/profiles/me", {
+    params: allowMissing ? { allow_missing: true } : undefined,
+    signal,
+  });
   return response.data;
 }
 

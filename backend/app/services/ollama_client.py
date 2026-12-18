@@ -217,6 +217,21 @@ class OllamaClient:
             prompt_tokens=prompt_tokens if isinstance(prompt_tokens, int) else None,
         )
 
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """Return one vector for each text, from the local embedding model."""
+        data = self._request_json(
+            "POST",
+            "/api/embed",
+            json_body={
+                "model": self.settings.OLLAMA_EMBEDDING_MODEL,
+                "input": list(texts),
+            },
+        )
+        vectors = data.get("embeddings")
+        if not isinstance(vectors, list) or len(vectors) != len(texts):
+            raise LLMResponseError("Malformed Ollama /api/embed response.")
+        return vectors
+
 
 _client_lock = Lock()
 _shared_ollama_client: OllamaClient | None = None

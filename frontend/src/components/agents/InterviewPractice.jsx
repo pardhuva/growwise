@@ -105,8 +105,14 @@ function Question({ asked, evaluation, isBusy, onAnswer }) {
         <span className="badge badge-muted">
           {asked.output.source ? "Checked question" : `Asked by AI (${asked.model})`}
         </span>
+        {asked.output.is_repeated && (
+          <span className="badge status-unverified">Repeated question</span>
+        )}
       </div>
       <h3 className="question-prompt long-text">{asked.output.question}</h3>
+      {asked.output.is_repeated && asked.output.repeat_reason && (
+        <p className="field-hint">{asked.output.repeat_reason}</p>
+      )}
       {evaluation?.output ? (
         <Feedback step={evaluation} asked={asked} />
       ) : (

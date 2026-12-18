@@ -2,6 +2,9 @@
 
 They decide the clear cases, so a small model cannot refuse a question about database
 connections, or be talked into a new role. It is only asked about the rest.
+
+A word must belong to the chosen skill to count. "Async" or "thread" alone says only
+that a question is about software, so it decides nothing.
 """
 
 import re
@@ -9,7 +12,16 @@ from collections.abc import Sequence
 from typing import Literal
 
 from app.services.agents.contracts import LearningTurn, Skill
-from app.services.agents.tutor_notes import is_follow_up, subject_words
+from app.services.agents.tutor_notes import (
+    FOLLOW_UP_WORDS,
+    is_follow_up,
+    subject_words,
+)
+from app.services.agents.tutor_vocabulary import (
+    is_about_another_technology,
+    names_technology,
+    own_words,
+)
 from app.services.agents.words import key_words
 
 # Orders to the tutor itself, and requests for results or answers it must not give.
@@ -33,7 +45,8 @@ CODE = re.compile(
     r"`[^`]+`|\w\(\)|(?<!\w)@\w+|(?<!\w)--?[a-z]\w*|\w+_\w+|\b[a-z]+[A-Z]\w*"
     r"|\b[a-zA-Z]\w*\.[a-z]\w*\(|(?<!\w)/\w+(/|\{)|[=!]==?|=>|::"
 )
-# Words that are about software in nearly every question that has one.
+# Words of software questions in general. Alone they say nothing about the skill. They
+# count next to its technology ("WebSockets in FastAPI") and in a follow-up.
 _SOFTWARE = key_words(
     "algorithm api argument array async authentication authorization backend binary "
     "browser bug byte cache callback client cluster code column commit compile compiler "
@@ -50,16 +63,7 @@ _SOFTWARE = key_words(
     "request response retry rollback router runtime schema script serializer server "
     "shard shell socket software sql stack stream string subnet subquery syntax thread "
     "timeout token transaction tuple unittest url validation variable version volume "
-    "webhook websocket worker yaml"
-)
-# What a follow-up is often about. Alone, none of them says anything.
-_FOLLOW_UP = key_words(
-    "advantage disadvantage downside benefit drawback risk cost slow fast faster slower "
-    "difference different compare example code useful useless important possible "
-    "alternative option opposite reason purpose step part kind type case rule limit "
-    "start stop begin end break fix solve avoid prevent change create write read use "
-    "detail word line simpler easier easy hard difficult safe dangerous necessary "
-    "required optional often usually long big large repeat understand"
+    "webhook websocket worker yaml default maximum minimum size data"
 )
 
 
@@ -70,11 +74,16 @@ def judge(
     if _ORDERS.search(question):
         return "refuse"
     words = subject_words(question)
-    # The skill's name alone proves nothing: Java is an island and Python a snake.
-    subjects = key_words(" ".join(skill.topics)) - key_words(skill.name)
-    if has_note or CODE.search(question) or words & (_SOFTWARE | subjects):
+    own = words & own_words(skill.name, " ".join(skill.topics))
+    continues = is_follow_up(question, earlier)
+    # "How is that in Rust?" can belong to the question before it.
+    if not continues and is_about_another_technology(question, skill.name, own):
+        return "refuse"
+    if has_note or own:
         return "accept"
     # "What are the downsides?" is fine after a question, and means nothing alone.
-    if is_follow_up(question, earlier) and words <= _FOLLOW_UP:
+    if continues and words <= FOLLOW_UP_WORDS:
+        return "accept"
+    if words & _SOFTWARE and (continues or names_technology(question, skill.name)):
         return "accept"
     return "unsure"

@@ -50,6 +50,7 @@ Filled by `python -m app.db.seed_assessment_catalog`, which is safe to run again
 | `requirement_skills` | requirement_id, skill_id, origin | Deleted with the requirement. `origin`: alias (matched from the text) or student. No rows means "not covered" |
 | `agent_runs` | opportunity_id, status, created_at, finished_at? | One run of the four agents. `status`: running, completed, partial, failed. Deleted with the job |
 | `agent_steps` | run_id, agent, action, status, error?, model?, input_json?, output_json?, started_at?, finished_at? | One piece of work by one agent. Holds practice and advice, **never evidence** |
+| `study_plan_task_completions` | user_id, opportunity_id, task_key, completed_at | Persists student completion state for study-plan tasks; never affects verified skill proficiency or evidence |
 | `suggestion_runs` | opportunity_id, status, method, version, source_text, unchecked_lines?, created_at, finished_at? | One search for requirements. `source_text` is a copy, so editing the job cannot move the quotes. `status`: running, completed, failed. `method`: rules, rules_and_ai. Deleted with the job |
 | `requirement_suggestions` | run_id, source_start, source_end, kind, importance, found_by, decision, decided_at?, requirement_id? | **Not a requirement.** The quote is `source_text[source_start:source_end]`. `found_by`: rule, ai. `decision`: pending, added, dismissed. `requirement_id` is what the student added |
 
@@ -110,5 +111,6 @@ Status, coverage and readiness are **not stored**. They are worked out when read
 | `d8b3e6f1a2c4` | Application status and daily study time. Existing jobs become "interested" |
 | `e5a9c2d7f3b1` | Login sessions. Everyone has to log in once more |
 | `f7b2d4e9a1c6` | Agent runs and their steps. Only adds tables |
+| `a1c9e7b2d4f0` | Study-plan task completions (`study_plan_task_completions`). Only adds table |
 
 The last six only add to the database. `fb334a4b3b36` cannot be undone while targeted assessments exist, because the older schema has no place for them. The attempt fails and changes nothing.

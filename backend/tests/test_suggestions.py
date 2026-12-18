@@ -154,11 +154,11 @@ def test_accepting_saves_what_the_student_confirmed(
     enable()
     headers = _login(client)
     url = _job(client, headers)
-    both, docker, java = _run(client, headers, url)["suggestions"]
+    python, git, docker, java = _run(client, headers, url)["suggestions"]
 
     # Edited before saving. The quote stays as it was in the job description.
     saved = client.post(
-        f"{url}/suggestions/{both['id']}/accept",
+        f"{url}/suggestions/{git['id']}/accept",
         headers=headers,
         json={"text": "Comfortable with Git", "importance": "preferred"},
     )
@@ -171,24 +171,26 @@ def test_accepting_saves_what_the_student_confirmed(
 
     run = client.get(f"{url}/suggestions", headers=headers).json()["run"]
     assert [(s["quote"], s["decision"]) for s in run["suggestions"]] == [
-        ("Python and Git", "added"),
+        ("Python", "pending"),
+        ("Git", "added"),
         ("Docker", "pending"),
         ("Java", "dismissed"),
     ]
-    assert run["suggestions"][0]["requirement_id"] == saved.json()["id"]
+    assert run["suggestions"][1]["requirement_id"] == saved.json()["id"]
+    assert python["importance"] == git["importance"] == "required"
     requirements = client.get(f"{url}/requirements", headers=headers).json()
     assert [item["text"] for item in requirements] == ["Comfortable with Git"]
 
     again = client.post(
-        f"{url}/suggestions/{both['id']}/accept", headers=headers, json={"text": "Other"}
+        f"{url}/suggestions/{git['id']}/accept", headers=headers, json={"text": "Other"}
     )
     assert again.status_code == 409
-    undo = client.post(f"{url}/suggestions/{both['id']}/dismiss", headers=headers)
+    undo = client.post(f"{url}/suggestions/{git['id']}/dismiss", headers=headers)
     assert undo.status_code == 409
 
     # A dismissed one can still be added, and so can one that was removed.
-    for item in (java, both):
-        if item is both:
+    for item in (java, git):
+        if item is git:
             client.delete(
                 f"{url}/requirements/{saved.json()['id']}", headers=headers
             )

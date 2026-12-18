@@ -20,3 +20,12 @@ export function getApiErrorMessage(error, fallbackMessage = "Something went wron
 
   return fallbackMessage;
 }
+
+export function isRequestCanceled(error) {
+  return Boolean(
+    error &&
+      (error.code === "ERR_CANCELED" ||
+        error.name === "CanceledError" ||
+        error.name === "AbortError")
+  );
+}

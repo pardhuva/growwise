@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -23,6 +23,9 @@ class PlanStepResponse(BaseModel):
     # False when every question on this skill has been used, so studying it
     # cannot show up as a better level until new questions are added.
     can_measure_again: bool
+    task_key: str
+    is_completed: bool = False
+    completed_at: datetime | None = None
     topics: list[PlanTopicResponse]
 
 
@@ -36,6 +39,9 @@ class PreparationPlanResponse(BaseModel):
     uses_default_minutes: bool
     needed_minutes: int
     available_minutes: int | None
+    completed_tasks_count: int = 0
+    total_tasks_count: int = 0
+    progress_percentage: float = 0.0
     steps: list[PlanStepResponse]
     # Not enough evidence to judge, so these are assessed before being planned.
     skills_to_assess: list[str]
@@ -57,6 +63,9 @@ class DashboardOpportunityResponse(BaseModel):
     total_count: int
     unverified_count: int
     unmapped_count: int
+    completed_tasks_count: int = 0
+    total_tasks_count: int = 0
+    progress_percentage: float | None = None
     state: Literal[
         "no_requirements",
         "has_gaps",
@@ -106,3 +115,17 @@ class DashboardResponse(BaseModel):
     completed_assessments_count: int
     # Most useful first.
     next_steps: list[NextStepResponse]
+
+
+class StudyPlanTaskUpdateRequest(BaseModel):
+    completed: bool
+
+
+class StudyPlanTaskUpdateResponse(BaseModel):
+    opportunity_id: int
+    task_key: str
+    is_completed: bool
+    completed_at: datetime | None = None
+    completed_tasks_count: int
+    total_tasks_count: int
+    progress_percentage: float

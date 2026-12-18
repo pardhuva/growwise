@@ -177,6 +177,14 @@ async function fakeApi(config) {
   if (failure) return reply(failure.status, { detail: failure.detail });
 
   if (key === "get /opportunities") return reply(200, { items: jobs });
+  if (key === "get /opportunities/7/plan") {
+    return reply(200, {
+      completed_tasks_count: 0,
+      total_tasks_count: 1,
+      progress_percentage: 0,
+      steps: [{ skill_id: 1, task_key: "study:1", is_completed: false }],
+    });
+  }
   if (key === `get ${URL}`) return reply(200, structuredClone(workspace));
   if (key === `post ${URL}/runs`) {
     workspace = runOf(
@@ -363,6 +371,60 @@ describe("AI Preparation Workspace", () => {
     expect(failed).not.toHaveTextContent("Written by AI");
     expect(close).toHaveTextContent("If they disagree, trust the note.");
     expect(close).not.toHaveTextContent("Check before you use it");
+  });
+
+  it("shows reference notes with their source, and what was left out", async () => {
+    const reference = {
+      title: "PUT in FastAPI",
+      text: "Use `PUT` and set the stored item.",
+      code: "@app.put(\"/items\")\ndef replace():\n    return 1",
+      source_title: "FastAPI documentation",
+      source_url: "https://fastapi.tiangolo.com/tutorial/body-updates/",
+      found_by: "words",
+      score: 0.9,
+    };
+    const answer = (id, text, basis, extra) =>
+      step(id, "learning", "explain", {
+        ...lesson("How do I update?", text, basis),
+        ...extra,
+      });
+    workspace = runOf([
+      ...finishedSteps(),
+      answer(5, "Use `PUT` for it.", "notes", { references: [reference] }),
+      answer(6, null, "withheld", {
+        references: [reference],
+        problem: "POST is not idempotent",
+      }),
+      answer(7, null, "no_source", { reference_topics: ["Safe HTTP methods"] }),
+      answer(8, "Like this:\n```python\nx = 1\nprint(x)\n```", "general", {}),
+    ]);
+    renderPage();
+    const tutor = within(await card("Learn With Your Tutor"));
+    const turns = tutor
+      .getByRole("list", { name: "Explanations" })
+      .querySelectorAll(":scope > li");
+    const [, grounded, withheld, missing, coded] = turns;
+
+    const note = within(grounded).getByRole("region", {
+      name: "Reference note: PUT in FastAPI",
+    });
+    expect(note.closest(".ai-text")).toBeNull();
+    expect(note.querySelector("pre").textContent).toBe(reference.code);
+    expect(note).toHaveTextContent("Found by matching words");
+    expect(within(note).getByRole("link")).toHaveAttribute("href", reference.source_url);
+    expect(grounded).toHaveTextContent("Written from the reference notes above.");
+
+    expect(withheld).toHaveTextContent("did not pass Growwise's checks");
+    expect(withheld).toHaveTextContent("(POST is not idempotent)");
+    expect(withheld).toHaveTextContent("Use PUT and set the stored item.");
+    expect(withheld).not.toHaveTextContent("Written by AI");
+
+    expect(missing).toHaveTextContent("the tutor does not guess");
+    expect(missing).toHaveTextContent("Safe HTTP methods");
+    expect(missing).not.toHaveTextContent("Written by AI");
+
+    // Code keeps its lines.
+    expect(coded.querySelector("pre").textContent).toBe("x = 1\nprint(x)");
   });
 
   it("keeps asking until the run itself has ended", async () => {

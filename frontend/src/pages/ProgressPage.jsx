@@ -7,7 +7,7 @@ import {
   getSkillIntelligence,
 } from "../services/intelligenceService";
 import { formatSkillScope } from "../utils/assessments";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
 
 function formatHistoryScore(score, band) {
@@ -31,33 +31,35 @@ export default function ProgressPage() {
   const [detailErrorMessage, setDetailErrorMessage] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     let isMounted = true;
 
     const loadIntelligence = async () => {
       try {
         const [skillsData, recsData, progressData] = await Promise.all([
-          getSkillIntelligence(),
-          getRevisionRecommendations(),
-          getProgressHistory(),
+          getSkillIntelligence({ signal: controller.signal }),
+          getRevisionRecommendations({ signal: controller.signal }),
+          getProgressHistory(null, { signal: controller.signal }),
         ]);
         if (!isMounted) return;
         setOverview(skillsData);
         setRecommendations(recsData);
         setHistory(progressData.history || []);
       } catch (error) {
-        if (isMounted) {
+        if (isMounted && !isRequestCanceled(error)) {
           setErrorMessage(
             getApiErrorMessage(error, "Unable to load your skill intelligence.")
           );
         }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted && !controller.signal.aborted) setIsLoading(false);
       }
     };
 
     loadIntelligence();
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, []);
 

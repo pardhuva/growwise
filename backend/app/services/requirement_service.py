@@ -13,7 +13,9 @@ from app.services.readiness import (
     MIN_COVERAGE_FOR_READINESS,
     UNMAPPED,
     UNVERIFIED,
+    Requirement,
     compute_readiness,
+    count_separately,
     requirement_status,
     skill_status,
 )
@@ -101,6 +103,9 @@ def _apply(
     # Reuse links that stay: the database allows each skill only once, and new
     # rows are written before old ones are removed.
     current = {link.skill_id: link for link in requirement.skill_links}
+    if data.kind == "responsibility" and current.keys() == set(skill_ids):
+        # Saving the form again is not a decision about the skills it showed.
+        origin = next((link.origin for link in current.values()), origin)
     links = []
     for skill_id in skill_ids:
         link = current.get(skill_id) or RequirementSkill(skill_id=skill_id)
@@ -229,13 +234,29 @@ def build_gap_report(
         now=now,
     )
 
-    items = []
+    items, counted = [], []
     for requirement in requirements:
         skills = []
         for link in requirement.skill_links:
             snapshot = snapshots[link.skill_id]
             skills.append(
                 {**snapshot, "status": skill_status(snapshot["proficiency_band"])}
+            )
+        # "Build services on PostgreSQL" is work, and knowing SQL does not prove it.
+        # Such a skill is shown and can be studied, but it decides nothing, unless
+        # the student linked it.
+        is_only_mentioned = requirement.kind == "responsibility" and all(
+            link.origin == "alias" for link in requirement.skill_links
+        )
+        decisive = [] if is_only_mentioned else skills
+        if requirement.kind != "qualification":
+            counted.append(
+                Requirement(
+                    requirement.id,
+                    requirement.importance,
+                    requirement.skill_match,
+                    {skill["skill_id"]: skill["status"] for skill in decisive},
+                )
             )
         items.append(
             {
@@ -245,20 +266,18 @@ def build_gap_report(
                 "text": requirement.text,
                 "skill_match": requirement.skill_match,
                 "status": requirement_status(
-                    (skill["status"] for skill in skills), requirement.skill_match
+                    (skill["status"] for skill in decisive), requirement.skill_match
                 ),
                 "counts_towards_readiness": requirement.kind != "qualification",
                 "skills": skills,
             }
         )
 
-    counted = [item for item in items if item["counts_towards_readiness"]]
-    readiness = compute_readiness(
-        (item["importance"], item["status"]) for item in counted
-    )
+    parts = count_separately(counted)
+    readiness = compute_readiness(parts)
 
     def counts(importance: str) -> dict[str, int]:
-        statuses = [i["status"] for i in counted if i["importance"] == importance]
+        statuses = [status for matters, status in parts if matters == importance]
         return {
             status: statuses.count(status)
             for status in (MET, GAP, UNVERIFIED, UNMAPPED)

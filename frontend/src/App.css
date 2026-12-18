@@ -1,30 +1,49 @@
 .site-header {
   background-color: #ffffff;
   border-bottom: 1px solid #e2e8f0;
+  overflow-x: clip;
 }
 
 .header-inner {
-  max-width: 900px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0.9rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   flex-wrap: wrap;
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .brand {
   font-size: 1.25rem;
   font-weight: 700;
   color: #0f172a;
+  white-space: nowrap;
+}
+
+.nav-toggle {
+  display: none;
+  padding: 0.4rem 0.75rem;
+  min-height: 36px;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
+}
+
+.nav-links a {
+  white-space: nowrap;
 }
 
 .nav-links a.active {
@@ -34,7 +53,43 @@
 
 .nav-user {
   color: #475569;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .header-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-links {
+    display: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .nav-links.nav-open {
+    display: flex;
+  }
+
+  .nav-links a,
+  .nav-logout {
+    width: 100%;
+    padding: 0.35rem 0;
+  }
 }
 
 .page-container {
@@ -421,6 +476,25 @@ h2 {
 
 .plan-step {
   margin-bottom: 1.1rem;
+}
+
+.plan-step-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plan-task-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.plan-step-done strong {
+  text-decoration: line-through;
+  color: #475569;
 }
 
 .plan-step ul {
@@ -865,4 +939,29 @@ code {
   font-size: 0.92em;
   background-color: #eef2f7;
   border-radius: 4px;
+}
+
+/* Keeps its lines, and scrolls by itself on a phone. */
+.code-example {
+  padding: 0.65rem 0.85rem;
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  white-space: pre;
+  background-color: #eef2f7;
+  border-radius: 6px;
+}
+
+.code-example code {
+  padding: 0;
+  background: none;
+}
+
+.skill-statuses {
+  padding: 0;
+  margin: 0.35rem 0 0;
+  list-style: none;
+}
+
+.skill-statuses li + li {
+  margin-top: 0.25rem;
 }

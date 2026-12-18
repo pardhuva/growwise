@@ -1,15 +1,25 @@
 from datetime import date, datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.models.user import User
 from app.routers.opportunities import OpportunityId
-from app.schemas.journey import DashboardResponse, PreparationPlanResponse
-from app.services.journey_service import get_dashboard, get_preparation_plan
+from app.schemas.journey import (
+    DashboardResponse,
+    PreparationPlanResponse,
+    StudyPlanTaskUpdateRequest,
+    StudyPlanTaskUpdateResponse,
+)
+from app.services.journey_service import (
+    StudyPlanTaskNotFoundError,
+    get_dashboard,
+    get_preparation_plan,
+    set_study_plan_task_completion,
+)
 from app.services.opportunity_service import OpportunityNotFoundError
 
 router = APIRouter(tags=["Preparation"])
@@ -55,4 +65,38 @@ def read_preparation_plan(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Opportunity not found",
+        )
+
+
+@router.put(
+    "/opportunities/{opportunity_id}/plan/tasks/{task_key}",
+    response_model=StudyPlanTaskUpdateResponse,
+)
+def update_preparation_plan_task(
+    opportunity_id: OpportunityId,
+    task_key: Annotated[str, Path(min_length=1, max_length=80)],
+    payload: StudyPlanTaskUpdateRequest,
+    today: Today,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Mark a study-plan task complete or incomplete without altering verified skill mastery."""
+    try:
+        return set_study_plan_task_completion(
+            db,
+            current_user.id,
+            opportunity_id,
+            task_key,
+            payload.completed,
+            today=today,
+        )
+    except OpportunityNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Opportunity not found",
+        )
+    except StudyPlanTaskNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
         )

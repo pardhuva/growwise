@@ -38,6 +38,9 @@ function validate(values) {
   }
   if (!values.job_description.trim()) {
     errors.job_description = "Paste the job description.";
+  } else if (!/\p{L}/u.test(values.job_description)) {
+    errors.job_description =
+      "Job description must include readable words, not only numbers or symbols.";
   } else if (countCharacters(values.job_description) > MAX_DESCRIPTION) {
     errors.job_description =
       "This description is too long. Shorten it to 20,000 characters or fewer.";
@@ -167,6 +170,14 @@ export default function OpportunityForm({
         {/* No maxLength: the browser would silently cut a long paste. */}
         <textarea {...fieldProps("job_description")} rows={14} required />
         {errorFor("job_description")}
+        {!errors.job_description &&
+          values.job_description.trim().length > 0 &&
+          countCharacters(values.job_description.trim()) < 40 && (
+            <span className="field-hint">
+              This description is very short. Pasting the full responsibilities
+              and requirements helps Growwise match skills more accurately.
+            </span>
+          )}
         <span className="field-hint">
           {descriptionLength.toLocaleString("en-US")} /{" "}
           {MAX_DESCRIPTION.toLocaleString("en-US")} characters

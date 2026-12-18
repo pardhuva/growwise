@@ -140,6 +140,21 @@ class TutorNote(Contract):
     text: str
 
 
+class Reference(Contract):
+    """A part of Growwise's reference notes, with the page it is based on."""
+
+    title: str
+    text: str
+    # A complete example. The tests run every one of them.
+    code: str | None = None
+    source_title: str
+    source_url: str
+    # "meaning" from the embedding model, "words" when it is not available.
+    found_by: Literal["meaning", "words"]
+    # How well it fits the question, from 0 to 1.
+    score: float
+
+
 class LearningTurn(Contract):
     question: str
     answer: str
@@ -151,6 +166,14 @@ class LearningRequest(Contract):
     sources: list[Source] = Field(min_length=1)
     # Every question on the skill that the student has seen answered.
     notes: list[TutorNote] = []
+    # The reference notes that fit the question, best first.
+    references: list[Reference] = []
+    # What the reference notes explain, if they cover the skill. The tutor then answers
+    # from notes only. Empty for the other skills.
+    reference_topics: list[str] = []
+    # For a question that the rules cannot place: whether its meaning is close to this
+    # skill. None when there is no embedding model to say so.
+    is_close_to_skill: bool | None = None
     # None for the first explanation.
     question: str | None = None
     earlier: list[LearningTurn] = []
@@ -165,8 +188,16 @@ class Lesson(Contract):
     explanation: str | None = None
     # "notes" when the explanation stays close to a Growwise note about the question,
     # "general" when it is the model's own knowledge, and "refused" when the question
-    # is not about the skill. None for lessons saved before this was recorded.
-    basis: Literal["notes", "general", "refused"] | None = None
+    # is not about the skill. Without an explanation: "no_source" when the skill has
+    # reference notes and none fits, and "withheld" when the model's text failed the
+    # checks. None for lessons saved before this was recorded.
+    basis: Literal["notes", "general", "refused", "no_source", "withheld"] | None = None
+    # Why a text was withheld.
+    problem: str | None = None
+    # The reference notes about the question, with their sources.
+    references: list[Reference] = []
+    # What the student can ask instead, for "no_source".
+    reference_topics: list[str] = []
     # The Growwise note about the question. Shown apart from what the model wrote, so
     # the student sees the checked text even when the model gets it wrong.
     note: TutorNote | None = None
@@ -182,8 +213,10 @@ class InterviewRequest(Contract):
     skill: Skill
     topic: str
     notes: list[Source]
-    # So that the same question is not asked twice.
+    # So that the same question is not asked twice in one session.
     asked: list[str] = []
+    # Questions asked in earlier runs for this student, regardless of answer state.
+    previously_asked: list[str] = []
     # Answered in any run before. These can come again, but after new ones.
     practised: list[str] = []
 
@@ -197,6 +230,8 @@ class InterviewQuestion(Contract):
     key_points: list[str] = Field(min_length=3, max_length=3)
     # Where the key points of a checked question can be read. None when AI wrote it.
     source: str | None = None
+    is_repeated: bool = False
+    repeat_reason: str | None = None
 
 
 class AnswerToCheck(Contract):

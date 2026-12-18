@@ -94,6 +94,15 @@ When a requirement links several skills, the student chooses whether **all** or 
 | All needed | Every skill is met | Any skill is a gap | Otherwise |
 | Any one needed | Any skill is met | Every skill is a gap | Otherwise |
 
+This status is for one requirement. For the numbers, every skill counts by itself:
+
+- "Python, FastAPI and Docker" counts as three, whether it is one requirement or three. Writing skills together never changes readiness.
+- "Django or FastAPI" counts as one.
+- A skill that several requirements name counts once, as required if any of them says so.
+- A responsibility such as "Build services on PostgreSQL" is never met or a gap because it mentions a skill. It counts as not covered, unless the student linked the skills. The skill is still shown and can be studied.
+
+Suggested requirements are cut the same way: a list becomes one suggestion for each skill, and each still quotes the job post (`requirement_items.py`).
+
 Then, with required items weighing 2 and preferred items 1:
 
 - **Coverage** = weight of met and gap items / total weight

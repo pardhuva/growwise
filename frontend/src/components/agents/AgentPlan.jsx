@@ -1,4 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  getPreparationPlan,
+  setStudyPlanTaskCompletion,
+} from "../../services/journeyService";
+import { getApiErrorMessage, isRequestCanceled } from "../../utils/errorMessages";
 import { formatDateOnly, formatStudyTime } from "../../utils/opportunities";
 import AiText from "./AiText";
 
@@ -16,10 +22,36 @@ function TimeLeft({ facts }) {
   return `You have about ${formatStudyTime(available)} before ${formatDateOnly(deadline)}.`;
 }
 
-function Task({ task, model, opportunityId, hasTime }) {
+function Task({
+  task,
+  model,
+  opportunityId,
+  hasTime,
+  isCompleted,
+  isUpdating,
+  onToggle,
+}) {
+  const canComplete = task.kind === "study" && task.skill_id != null;
+  const taskKey = canComplete ? `study:${task.skill_id}` : null;
+
   return (
-    <li className="plan-step">
-      <strong className="long-text">{task.title}</strong>
+    <li className={`plan-step ${isCompleted ? "plan-step-done" : ""}`.trim()}>
+      <div className="plan-step-header">
+        {canComplete ? (
+          <label className="plan-task-toggle">
+            <input
+              type="checkbox"
+              checked={isCompleted}
+              disabled={isUpdating}
+              onChange={() => onToggle(taskKey, !isCompleted)}
+            />
+            <strong className="long-text">{task.title}</strong>
+          </label>
+        ) : (
+          <strong className="long-text">{task.title}</strong>
+        )}
+        {isCompleted && <span className="badge status-met">Completed</span>}
+      </div>
       <p className="field-hint">{task.reason}</p>
       {task.kind === "assess" && (
         <p>
@@ -45,7 +77,7 @@ function Task({ task, model, opportunityId, hasTime }) {
         <AiText model={model}>
           <ul>
             {task.activities.map((activity, index) => (
-              <li key={index}>
+              <li key={`${activity.kind}-${activity.topic}-${index}`}>
                 <strong>
                   {ACTIVITY_LABELS[activity.kind]} ({activity.topic}):
                 </strong>{" "}
@@ -63,6 +95,67 @@ function Task({ task, model, opportunityId, hasTime }) {
 /** What to do, in order. Growwise's planner sets the order and the dates. */
 export default function AgentPlan({ step, opportunityId }) {
   const { facts, tasks } = step.output;
+  const [completedKeys, setCompletedKeys] = useState([]);
+  const [progressSummary, setProgressSummary] = useState(null);
+  const [updatingKey, setUpdatingKey] = useState(null);
+  const [toggleError, setToggleError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let isCurrent = true;
+    getPreparationPlan(opportunityId, { signal: controller.signal }).then(
+      (loaded) => {
+        if (!isCurrent || !loaded) return;
+        const done = (loaded.steps || [])
+          .filter((item) => item.is_completed)
+          .map((item) => item.task_key || `study:${item.skill_id}`);
+        setCompletedKeys(done);
+        if ((loaded.total_tasks_count ?? 0) > 0) {
+          setProgressSummary({
+            completed: loaded.completed_tasks_count,
+            total: loaded.total_tasks_count,
+            percentage: loaded.progress_percentage,
+          });
+        }
+      },
+      (error) => {
+        if (isRequestCanceled(error)) return;
+      }
+    );
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [opportunityId]);
+
+  const handleToggle = async (taskKey, nextCompleted) => {
+    setToggleError("");
+    setUpdatingKey(taskKey);
+    try {
+      const updated = await setStudyPlanTaskCompletion(
+        opportunityId,
+        taskKey,
+        nextCompleted
+      );
+      setCompletedKeys((current) =>
+        updated.is_completed
+          ? Array.from(new Set([...current, taskKey]))
+          : current.filter((item) => item !== taskKey)
+      );
+      setProgressSummary({
+        completed: updated.completed_tasks_count,
+        total: updated.total_tasks_count,
+        percentage: updated.progress_percentage,
+      });
+    } catch (error) {
+      setToggleError(
+        getApiErrorMessage(error, "Could not update task completion.")
+      );
+    } finally {
+      setUpdatingKey(null);
+    }
+  };
+
   return (
     <section className="card" aria-labelledby="agent-plan-heading">
       <h2 id="agent-plan-heading">Your Preparation Plan</h2>
@@ -72,10 +165,22 @@ export default function AgentPlan({ step, opportunityId }) {
           {formatStudyTime(facts.daily_minutes)} a day. <TimeLeft facts={facts} />
         </p>
       )}
+      {progressSummary && progressSummary.total > 0 && (
+        <p className="field-hint">
+          Preparation progress: {progressSummary.completed} of{" "}
+          {progressSummary.total} tasks complete ({progressSummary.percentage}%).
+        </p>
+      )}
       <p className="field-hint">
         Growwise&apos;s planner sets the order, time and dates. AI only suggests
-        what to do for the first skills.
+        what to do for the first skills. Completing tasks tracks study progress
+        only and does not raise your verified skill level.
       </p>
+      {toggleError && (
+        <p className="banner banner-error" role="alert">
+          {toggleError}
+        </p>
+      )}
       {tasks.length === 0 ? (
         <p>
           Nothing is left to do: you meet every requirement that Growwise can
@@ -83,15 +188,24 @@ export default function AgentPlan({ step, opportunityId }) {
         </p>
       ) : (
         <ol className="plan-list">
-          {tasks.map((task) => (
-            <Task
-              key={task.priority}
-              task={task}
-              model={step.model}
-              opportunityId={opportunityId}
-              hasTime={facts.available_minutes !== 0}
-            />
-          ))}
+          {tasks.map((task) => {
+            const taskKey =
+              task.kind === "study" && task.skill_id != null
+                ? `study:${task.skill_id}`
+                : null;
+            return (
+              <Task
+                key={task.priority}
+                task={task}
+                model={step.model}
+                opportunityId={opportunityId}
+                hasTime={facts.available_minutes !== 0}
+                isCompleted={Boolean(taskKey && completedKeys.includes(taskKey))}
+                isUpdating={Boolean(taskKey && updatingKey === taskKey)}
+                onToggle={handleToggle}
+              />
+            );
+          })}
         </ol>
       )}
     </section>

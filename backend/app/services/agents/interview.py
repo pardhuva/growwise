@@ -122,28 +122,85 @@ class _Comparison(BaseModel):
 
 
 def next_question(request: InterviewRequest, model: AgentModel) -> InterviewQuestion:
-    """Return the next checked question on the skill, or let the model write one.
+    """Return an unseen checked question, generate a fresh one, or repeat explicitly.
 
-    A checked question that was answered in an earlier run comes after the new ones,
-    but still before one from the model, which is often wrong.
+    1. Prefer checked questions for this skill never asked or answered by this student.
+    2. Once all checked questions have been seen, try asking the model for a new
+       question that avoids recent questions.
+    3. If the model cannot generate one (offline/error), repeat the least-recently-used
+       checked question with `is_repeated=True` and an explicit `repeat_reason`.
     """
-    left = [
+    all_checked = [
         checked
         for checked in CHECKED_QUESTIONS
-        if checked.skill == request.skill.name and checked.question not in request.asked
+        if checked.skill == request.skill.name
     ]
-    if left:
-        checked = min(left, key=lambda item: item.question in request.practised)
+    seen_before = (
+        set(request.asked)
+        | set(request.previously_asked)
+        | set(request.practised)
+    )
+    unseen_checked = [
+        checked for checked in all_checked if checked.question not in seen_before
+    ]
+    if unseen_checked:
+        chosen = unseen_checked[0]
         return InterviewQuestion(
             skill_id=request.skill.skill_id,
             skill_name=request.skill.name,
-            topic=checked.topic,
-            question=checked.question,
-            key_points=list(checked.key_points),
-            source=checked.source,
+            topic=chosen.topic,
+            question=chosen.question,
+            key_points=list(chosen.key_points),
+            source=chosen.source,
+            is_repeated=False,
+            repeat_reason=None,
         )
-    latest = request.asked[-MAX_ASKED:]
-    return ask(request.model_copy(update={"asked": latest}), model)
+
+    combined_asked = [*request.previously_asked, *request.asked][-MAX_ASKED:]
+    try:
+        return ask(request.model_copy(update={"asked": combined_asked}), model)
+    except AgentError:
+        if not all_checked:
+            raise
+
+    # Pool exhausted and model fallback unavailable: repeat cleanly with disclosure.
+    in_session_left = [
+        checked for checked in all_checked if checked.question not in request.asked
+    ]
+    if in_session_left:
+        prior_rank = {q: idx for idx, q in enumerate(request.previously_asked)}
+        chosen = min(
+            in_session_left,
+            key=lambda item: (
+                item.question in request.practised,
+                prior_rank.get(item.question, len(prior_rank)),
+            ),
+        )
+        reason = (
+            "All curated questions for this skill were seen in earlier sessions; "
+            "repeating the least-recent question."
+        )
+    else:
+        session_rank = {q: idx for idx, q in enumerate(request.asked)}
+        chosen = min(
+            all_checked,
+            key=lambda item: session_rank.get(item.question, len(session_rank)),
+        )
+        reason = (
+            "All available questions for this skill have been used in this session; "
+            "repeating an earlier question."
+        )
+
+    return InterviewQuestion(
+        skill_id=request.skill.skill_id,
+        skill_name=request.skill.name,
+        topic=chosen.topic,
+        question=chosen.question,
+        key_points=list(chosen.key_points),
+        source=chosen.source,
+        is_repeated=True,
+        repeat_reason=reason,
+    )
 
 
 def ask(request: InterviewRequest, model: AgentModel) -> InterviewQuestion:

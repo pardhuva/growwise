@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { describeAgentError, isUnfinished } from "../../utils/agents";
+import CodeText from "../CodeText";
 import AiText from "./AiText";
 import SkillSelect from "./SkillSelect";
 
@@ -26,13 +27,75 @@ function SupportingNote({ note }) {
   );
 }
 
+/** Text with code blocks. Never interprets HTML. */
+function Explanation({ text }) {
+  // Every second part is a block: its language, a line break and the code.
+  const parts = text.split("```");
+  if (parts.length % 2 === 0) return <p>{text}</p>;
+  return parts.map((part, index) => {
+    if (index % 2) {
+      return (
+        <pre key={index} className="code-example">
+          <code>{part.replace(/^[\w+#.-]*\n/, "").trimEnd()}</code>
+        </pre>
+      );
+    }
+    return (
+      part.trim() && (
+        <p key={index}>
+          <CodeText text={part.trim()} />
+        </p>
+      )
+    );
+  });
+}
+
+/** A part of Growwise's reference notes. People can follow its source. */
+function ReferenceNote({ reference }) {
+  return (
+    <section className="tutor-note" aria-label={`Reference note: ${reference.title}`}>
+      <span className="badge">Growwise reference note</span>
+      <p>
+        <strong>{reference.title}</strong>
+      </p>
+      <p className="long-text">
+        <CodeText text={reference.text} />
+      </p>
+      {reference.code && (
+        <pre className="code-example">
+          <code>{reference.code}</code>
+        </pre>
+      )}
+      <p className="field-hint">
+        Source:{" "}
+        <a href={reference.source_url} target="_blank" rel="noreferrer">
+          {reference.source_title}
+        </a>
+        . Found by {reference.found_by === "meaning" ? "meaning" : "matching words"}.
+      </p>
+    </section>
+  );
+}
+
 function Lesson({ step }) {
   const { skill_name: skill, question, sources, explanation, basis } = step.output;
   // Both are missing in answers from before 2026-12-17.
   const { note = null, to_check: toCheck = [] } = step.output;
+  const {
+    references = [],
+    reference_topics: topics = [],
+    problem = null,
+  } = step.output;
+  const asked = (
+    <p className="long-text">
+      <strong>{question ? `You asked about ${skill}:` : skill}</strong> {question}
+    </p>
+  );
   // The old answers that used a note only have it in the list below.
   const basisText =
-    basis === "notes" && !note
+    basis === "notes" && references.length > 0
+      ? "Written from the reference notes above. If they disagree, trust the notes."
+      : basis === "notes" && !note
       ? "Uses a Growwise note, which you can read below."
       : basis === "general" && note
         ? "The AI model added its own knowledge here. Trust the Growwise note above."
@@ -50,16 +113,36 @@ function Lesson({ step }) {
       </li>
     );
   }
+  if (basis === "no_source") {
+    return (
+      <li className="agent-turn">
+        {asked}
+        <p className="banner banner-warning">
+          Growwise has no checked note that answers this, so the tutor does not guess.
+          Look in the official documentation, or ask about one of the topics below.
+        </p>
+        <details>
+          <summary>What the notes on {skill} cover</summary>
+          <ul>
+            {topics.map((topic) => (
+              <li key={topic}>{topic}</li>
+            ))}
+          </ul>
+        </details>
+      </li>
+    );
+  }
   return (
     <li className="agent-turn">
-      <p className="long-text">
-        <strong>{question ? `You asked about ${skill}:` : skill}</strong> {question}
-      </p>
+      {asked}
+      {references.map((reference) => (
+        <ReferenceNote key={reference.title + reference.text} reference={reference} />
+      ))}
       {note && <SupportingNote note={note} />}
       {explanation ? (
         <AiText model={step.model}>
-          <p>{explanation}</p>
-          {question && basisText && <p className="field-hint">{basisText}</p>}
+          <Explanation text={explanation} />
+          {basisText && <p className="field-hint">{basisText}</p>}
           {toCheck.length > 0 && (
             <p className="field-hint">
               <strong>Check before you use it:</strong> {toCheck.join(", ")}. No Growwise
@@ -68,6 +151,14 @@ function Lesson({ step }) {
             </p>
           )}
         </AiText>
+      ) : basis === "withheld" ? (
+        <p className="banner banner-warning">
+          The AI model&apos;s text did not pass Growwise&apos;s checks, so it is not
+          shown{problem && ` (${problem})`}.{" "}
+          {references.length > 0 || note
+            ? "The notes above are checked."
+            : "Try to ask in other words, or look in the official documentation."}
+        </p>
       ) : (
         <p className="banner banner-warning">
           {describeAgentError(step.error)} Here is what Growwise itself has on this
@@ -105,8 +196,8 @@ export default function LearningChat({ steps, skills, firstSkillId, isBusy, onAs
     <section className="card" aria-labelledby="learning-heading">
       <h2 id="learning-heading">Learn With Your Tutor</h2>
       <p className="field-hint">
-        Growwise has short notes on each skill, and explanations of questions you
-        have already answered. The note that fits your question best is shown above the
+        Growwise has reference notes on HTTP and FastAPI, and explanations of questions
+        you have already answered. What fits your question best is shown above the
         answer. The answer itself is written by an AI model and can be wrong, even next
         to a note. It only answers questions about the chosen skill.
       </p>

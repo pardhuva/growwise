@@ -28,6 +28,10 @@ def _require_text(value: str) -> str:
     # Checked without trimming: the description is stored as the student gave it.
     if not value.strip():
         raise ValueError("Job description cannot be blank.")
+    if not any(ch.isalpha() for ch in value):
+        raise ValueError(
+            "Job description must include readable words, not only numbers or symbols."
+        )
     return value
 
 

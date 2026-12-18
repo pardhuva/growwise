@@ -6,8 +6,9 @@ import {
   describeAnswer,
   describeAssessment,
   formatSkillScope,
+  isAnswered,
 } from "../utils/assessments";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 import { formatBand, formatProficiency } from "../utils/proficiency";
 
 export default function AssessmentResultPage() {
@@ -18,26 +19,30 @@ export default function AssessmentResultPage() {
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     let isMounted = true;
 
     const loadResults = async () => {
       try {
-        const data = await getAssessmentResults(id);
+        const data = await getAssessmentResults(id, {
+          signal: controller.signal,
+        });
         if (isMounted) setResults(data);
       } catch (error) {
-        if (isMounted) {
+        if (isMounted && !isRequestCanceled(error)) {
           setErrorMessage(
             getApiErrorMessage(error, "Unable to load assessment results.")
           );
         }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted && !controller.signal.aborted) setIsLoading(false);
       }
     };
 
     loadResults();
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, [id]);
 
@@ -96,6 +101,15 @@ export default function AssessmentResultPage() {
                 </>
               )}
             </div>
+
+            <p className="field-hint">
+              Overall Score counts all {results.assessment.total_questions}{" "}
+              questions in this attempt (skipped and repeated questions count
+              as not scored correct here). Skill proficiency bands (Needs
+              Improvement &lt;50%, Developing 50–69%, Moderate 70–84%, Strong
+              &ge;85%) use only new, answered questions once a skill has at
+              least 2 counted answers.
+            </p>
 
             <div className="gap-report-box">
               <h2>Skill Gap Summary</h2>
@@ -162,7 +176,7 @@ export default function AssessmentResultPage() {
               <ul>
                 {results.skill_gap_report.recommended_next_steps.map(
                   (step, idx) => (
-                    <li key={idx}>{step}</li>
+                    <li key={`${step}-${idx}`}>{step}</li>
                   )
                 )}
               </ul>
@@ -202,40 +216,48 @@ export default function AssessmentResultPage() {
 
             <h2>Question Review</h2>
             <div className="stack-form">
-              {results.question_reviews.map((item) => (
-                <article
-                  key={item.assessment_question_id}
-                  className={`question-card ${
-                    item.is_correct ? "review-correct" : "review-incorrect"
-                  }`}
-                >
-                  <div className="question-meta">
-                    <span className="badge">Q{item.order_index}</span>
-                    <span className="badge badge-muted">{item.skill_name}</span>
-                    <span className="badge badge-muted">{item.topic_name}</span>
-                    <span className="badge">
-                      {item.is_correct ? "Correct" : "Incorrect"}
-                    </span>
-                    {item.is_repeat && <span className="badge">Repeat</span>}
-                  </div>
-                  <p className="question-prompt">
-                    <CodeText text={item.prompt} />
-                  </p>
-                  <p>
-                    <strong>Your Answer:</strong>{" "}
-                    <CodeText text={describeAnswer(item, item.submitted_answer)} />
-                  </p>
-                  <p>
-                    <strong>Expected Answer:</strong>{" "}
-                    <CodeText text={describeAnswer(item, item.correct_answer)} />
-                  </p>
-                  {item.explanation && (
-                    <p className="field-hint">
-                      <CodeText text={item.explanation} />
+              {results.question_reviews.map((item) => {
+                const answered = isAnswered(item.submitted_answer);
+                const outcomeLabel = item.is_correct
+                  ? "Correct"
+                  : answered
+                  ? "Incorrect"
+                  : "Skipped (blank)";
+
+                return (
+                  <article
+                    key={item.assessment_question_id}
+                    className={`question-card ${
+                      item.is_correct ? "review-correct" : "review-incorrect"
+                    }`}
+                  >
+                    <div className="question-meta">
+                      <span className="badge">Q{item.order_index}</span>
+                      <span className="badge badge-muted">{item.skill_name}</span>
+                      <span className="badge badge-muted">{item.topic_name}</span>
+                      <span className="badge">{outcomeLabel}</span>
+                      {item.is_repeat && <span className="badge">Repeat</span>}
+                    </div>
+                    <p className="question-prompt">
+                      <CodeText text={item.prompt} />
                     </p>
-                  )}
-                </article>
-              ))}
+                    <p>
+                      <strong>Your Answer:</strong>{" "}
+                      <CodeText text={describeAnswer(item, item.submitted_answer)} />
+                    </p>
+                    <p>
+                      <strong>Expected Answer:</strong>{" "}
+                      <CodeText text={describeAnswer(item, item.correct_answer)} />
+                    </p>
+                    {item.explanation && (
+                      <p className="field-hint">
+                        <strong>Explanation:</strong>{" "}
+                        <CodeText text={item.explanation} />
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
 
             <div className="button-row" style={{ marginTop: "1.5rem" }}>

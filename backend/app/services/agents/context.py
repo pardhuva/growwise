@@ -214,6 +214,38 @@ def read_practised_questions(db: Session, user_id: int) -> list[str]:
     return [step.output_json["question"] for step in steps if step.id in answered]
 
 
+def read_asked_questions(
+    db: Session,
+    user_id: int,
+    skill_id: int | None = None,
+) -> list[str]:
+    """Return unique interview questions asked to `user_id` across sessions in order."""
+    steps = (
+        db.query(AgentStep)
+        .join(AgentRun, AgentRun.id == AgentStep.run_id)
+        .join(Opportunity, Opportunity.id == AgentRun.opportunity_id)
+        .filter(
+            Opportunity.user_id == user_id,
+            AgentStep.agent == "interview",
+            AgentStep.action == "ask",
+            AgentStep.output_json.is_not(None),
+        )
+        .order_by(AgentStep.id.asc())
+        .all()
+    )
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for step in steps:
+        output = step.output_json or {}
+        if skill_id is not None and output.get("skill_id") != skill_id:
+            continue
+        question = output.get("question")
+        if isinstance(question, str) and question and question not in seen:
+            seen.add(question)
+            ordered.append(question)
+    return ordered
+
+
 def read_tutor_notes(db: Session, user_id: int, skill: Skill) -> list[TutorNote]:
     """Return every question on a skill whose answer the student has already seen.
 

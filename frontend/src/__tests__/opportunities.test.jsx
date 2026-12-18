@@ -430,6 +430,22 @@ describe("Opportunity details", () => {
       expect(screen.getByText(/no opportunities yet/i)).toBeInTheDocument()
     );
   });
+
+  it("rejects numbers-only job descriptions and shows a hint for short text", async () => {
+    renderAt("/opportunities/new");
+    const description = await screen.findByLabelText(/job description/i);
+    await userEvent.type(screen.getByLabelText(/job title/i), "Backend Engineer");
+    await userEvent.type(screen.getByLabelText(/company/i), "Acme");
+    await userEvent.type(description, "12345!");
+
+    await userEvent.click(await button(/save opportunity/i));
+    expect(description).toHaveAccessibleDescription(/readable words/i);
+    expect(sent("post")).toEqual([]);
+
+    await userEvent.clear(description);
+    await userEvent.type(description, "Short backend role");
+    expect(screen.getByText(/very short/i)).toBeInTheDocument();
+  });
 });
 
 describe("describeDeadline", () => {

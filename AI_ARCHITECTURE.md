@@ -13,7 +13,7 @@ Everything students see today (grading, proficiency, gaps, readiness, skill matc
 | Suggest requirements from a job description | 7 | Built and switched off; below the quality bar |
 | Suggest preparation tasks | 8 | First version: Planning Agent |
 | Extract claims from a resume | 9 | Not started |
-| Tutor that cites its sources | 10 | First version: Learning Agent. No document search yet |
+| Tutor that cites its sources | 10 | First version: Learning Agent, with reference notes on HTTP and FastAPI |
 | Mock interviews | 11 | First version: Interview Agent |
 
 ## The line AI may not cross
@@ -62,20 +62,40 @@ The code is in `backend/app/services/agents`. The order is fixed, so agents can 
 |---|---|---|
 | Opportunity Intelligence | Met, gap, unverified, unmapped | A summary, and why each skill matters |
 | Planning | Tasks, order, minutes, dates | Activities and advice for the first two skills |
-| Learning | Which Growwise notes fit, whether a clear message is about the skill, and which exact details no note confirms | The answer, and whether an unclear message is about the skill |
+| Learning | Which notes fit, whether a question is about the skill, and whether the text passes the checks | The answer |
 | Interview | The rubric points, and that no key point repeats another almost word for word | The question, its key points, and whether an answer says each one |
 
 - **Limits:** two tries per task, 120 seconds per call, 8 minutes per run, and one thing at a time per student.
 - **Second try:** the model gets its whole task again with the reason for the refusal. It does not see the refused answer, because a small model copies it. Interview questions that the model writes are the exception, see below.
 - **Checked interview questions:** 24 questions in `interview_questions.py`, 3 for each of 8 common skills, come first. An AI model wrote them and compared their key points with the linked source. No person has reviewed them yet. One that the student has answered before comes after the new ones. The model still judges the answers.
 - **Other interview questions:** when no checked question is left, one call writes the question and three key points. Invalid output is repaired once, from that output and the schema alone. If that fails too, the student is told so. Nobody checks whether the key points are true.
-- **Tutor:** one model call writes the answer. Plain rules refuse orders to the tutor and accept messages with software words or a fitting note. Only for the rest does the model get a second, short call to decide. A refused question is not seen by later answers.
-- **Tutor notes:** a note is a question the student already answered, with its right answer and explanation. Notes are ranked by shared words, and a word that few notes have counts more. A follow-up is searched together with the question before it. The model gets the best three, and the page shows the best one above the AI text if it fits well enough.
+- **Tutor:** one model call writes the answer, and a second one only if the first text fails a check. A refused question is not seen by later answers.
+- **Is it about the skill?** Plain rules accept words of the chosen skill and refuse orders and other technologies, such as Rust under HTTP. General words such as "async" or "thread" decide nothing alone. For the rest, the question's meaning is compared with every skill. Only without the embedding model is the language model asked.
+- **Notes from answers:** a note is a question the student already answered, with its right answer and explanation, and never another one, because that could be in a future assessment. These are ranked by shared words only. The model gets the best three, and the page shows the best one.
 - **Exact details:** numbers, commands and settings that are in no note, the question or the conversation are listed under the answer, with the advice to check them. The rules cannot tell which are wrong.
 - **Interrupted work:** a run ends after its last step, at the next start of the server, or after 15 minutes without progress. A run that has ended never changes.
 - **Failure:** the step says why it failed. Facts stay visible, and nothing is made up in place of the model's text.
-- **No RAG:** the Learning Agent gets notes from questions the student has already answered, and never from others, because those could be in a future assessment. They are chosen by shared words, not by meaning.
+- **Reference notes:** see below.
+- **Checks on the tutor's text:** it is written again, and then withheld with the reason, if it stops in the middle, has code that cannot run, or contradicts a known fact such as "POST is not idempotent". With reference notes it must also stay close to them and name no detail that they do not have. The notes are shown either way. These rules catch known mistakes only: a text that passes can still be wrong.
 - **Practice only:** interview feedback never becomes evidence.
+
+### Reference notes and retrieval
+
+This is retrieval-augmented generation (RAG) on a small scale. `backend/app/references` has 33 short notes, 20 on HTTP and REST and 13 on FastAPI. Each is in our own words and names the official page it was checked against. The tests run every code example. An AI model wrote them, and no person has reviewed them yet.
+
+```text
+Markdown -> chunks (references.py) -> vectors -> filter by skill, rank (retrieval.py)
+         -> at most 2 notes to the model (learning.py) -> checks (tutor_checks.py) -> page with sources
+```
+
+- **Meaning:** `all-minilm` in Ollama turns each note, its typical questions and the student's question into vectors. The score is 70% cosine similarity and 30% shared words.
+- **Without that model**, only words are compared. The page says which of the two found a note, so word matching is never called semantic search.
+- **No vector database and no framework:** plain Python compares about 150 vectors in a few milliseconds. The notes are embedded once, in about 4 seconds, and the skills in about 6 seconds when a question first needs them.
+- **Cost:** 45 MB on disk and about 50 MB of memory for `all-minilm`. No new Python package.
+- **Nothing fits:** for HTTP and FastAPI the tutor then does not answer, and lists what the notes cover. The other skills have no notes yet, so it answers from general knowledge and the page says so.
+- **Code:** the model is told not to write any when a note has a tested example. The student sees that one.
+
+Measured on 25 new questions that were not used for tuning: the right note came first for 20 with `all-minilm`, and for 19 with words only. The questions are few and written by the author of the notes. The larger gain of the embeddings is in telling other subjects apart.
 
 ### Measured quality
 
@@ -96,7 +116,9 @@ On the 24 checked questions, the same prompt and model, 2026-12-17, with one goo
 | Tutor: correct answers | 15 of 32 | 17 of 32 |
 | Tutor: corrected a wrong belief | 5 of 8 | 4 of 8 |
 
-The tutor has changed since (`learning-4`, 2026-12-17). It was tested on 60 questions that were fixed beforehand. It got 17 of 30 right where a note covers the question. The old one got 7, and 23 were needed, so it did not pass. It refused 0 of 40 real questions and all 16 that it should. An AI model graded this, and no person has confirmed it. The questions, grades and reports are not in this repository, so that they can be used again. The table above is about `learning-3`.
+The current tutor (`learning-5`, with reference notes) has not been through this test. The numbers here are about older versions.
+
+The next one was `learning-4` (2026-12-17). It was tested on 60 questions that were fixed beforehand. It got 17 of 30 right where a note covers the question. The old one got 7, and 23 were needed, so it did not pass. It refused 0 of 40 real questions and all 16 that it should. An AI model graded this, and no person has confirmed it. The questions, grades and reports are not in this repository, so that they can be used again. The table above is about `learning-3`.
 
 **In use then: the old interview questions and the new tutor.** The new interview questions were worse and took four times as long, so they were taken back. Their check for repeated key points found 13 of 16 pairs, and the old rule none. It is not used either, because the repair tends to repeat the same text, so most of what it finds would probably become a failed question. `interview.is_same_point` stays only for the benchmark, which now measures the old questions. The summary, the plan advice and the interview feedback text have not been measured.
 

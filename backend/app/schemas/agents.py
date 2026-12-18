@@ -63,6 +63,8 @@ class AskedQuestion(Contract):
     question: str
     # Where the key points can be read. None when AI wrote the question.
     source: str | None = None
+    is_repeated: bool = False
+    repeat_reason: str | None = None
 
 
 class AgentStepResponse(BaseModel):

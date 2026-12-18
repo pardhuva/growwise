@@ -18,7 +18,8 @@ _DETAILS = re.compile(
     r"|(?<![\w/])/[\w{}.-]+(?:/[\w{}.-]+)+"
     r"|\b\w+(?:[._]\w+)+(?:\(\))?"
     r"|\b[a-z]+[A-Z]\w*(?:\(\))?"
-    r"|\b\d[\d.,:/]*\d?\s?(?:%|[KMGT]i?B\b|bytes?\b|ms\b|seconds?\b|minutes?\b|hours?\b"
+    # Not the "4" of "4xx", which is a class of status codes.
+    r"|\b\d(?!xx\b)[\d.,:/]*\d?\s?(?:%|[KMGT]i?B\b|bytes?\b|ms\b|seconds?\b|minutes?\b|hours?\b"
     r"|days?\b|weeks?\b|bits?\b)?"
 )
 # "e.g." and "Node.js" only look like code.

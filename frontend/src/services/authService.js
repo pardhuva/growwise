@@ -26,7 +26,7 @@ export async function logoutUser() {
   await api.delete("/auth/session");
 }
 
-export async function getCurrentUser() {
-  const response = await api.get("/auth/me");
+export async function getCurrentUser(options = {}) {
+  const response = await api.get("/auth/me", { signal: options.signal });
   return response.data;
 }

@@ -253,6 +253,42 @@ describe("Preparation plan", () => {
     expect(screen.getByText("Know COBOL")).toBeInTheDocument();
     expect(screen.queryByText(/no skill gaps/i)).not.toBeInTheDocument();
   });
+
+  it("toggles and persists study-plan task completion with progress count", async () => {
+    replies["put /opportunities/7/plan/tasks/study%3A2"] = [
+      200,
+      {
+        opportunity_id: 7,
+        task_key: "study:2",
+        is_completed: true,
+        completed_at: "2026-12-16T10:00:00Z",
+        completed_tasks_count: 1,
+        total_tasks_count: 1,
+        progress_percentage: 100.0,
+      },
+    ];
+    open({
+      completed_tasks_count: 0,
+      total_tasks_count: 1,
+      progress_percentage: 0,
+      steps: [{ ...step, task_key: "study:2", is_completed: false }],
+    });
+
+    const checkbox = await screen.findByRole("checkbox", { name: /Java/i });
+    expect(checkbox).not.toBeChecked();
+    expect(
+      screen.getByText(/Preparation progress: 0 of 1 tasks complete \(0%\)/)
+    ).toBeInTheDocument();
+
+    await userEvent.click(checkbox);
+    await waitFor(() => expect(checkbox).toBeChecked());
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Preparation progress: 1 of 1 tasks complete \(100%\)/)
+    ).toBeInTheDocument();
+    expect(requests.at(-1).key).toBe("put /opportunities/7/plan/tasks/study%3A2");
+    expect(requests.at(-1).body).toEqual({ completed: true });
+  });
 });
 
 describe("Application status", () => {

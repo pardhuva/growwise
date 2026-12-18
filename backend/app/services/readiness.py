@@ -71,6 +71,42 @@ def job_state(counted_statuses: Iterable[str], has_requirements: bool) -> str:
 
 
 @dataclass(frozen=True)
+class Requirement:
+    """One confirmed requirement, with the status of each linked skill."""
+
+    id: int
+    importance: str
+    skill_match: str
+    skill_statuses: dict[int, str]
+
+
+def count_separately(requirements: Iterable[Requirement]) -> list[tuple[str, str]]:
+    """Return `(importance, status)` for everything that a job asks for, once each.
+
+    "Python, FastAPI and Docker" in one requirement counts like three requirements,
+    so writing skills together can never change readiness. A skill that is named
+    twice counts once, as required if any of them says so.
+    """
+    found: dict[object, tuple[str, str]] = {}
+
+    def add(key: object, importance: str, status: str) -> None:
+        if key not in found or importance == "required":
+            found[key] = (importance, status)
+
+    for item in requirements:
+        skills = item.skill_statuses
+        if item.skill_match == "any" and len(skills) > 1:
+            status = requirement_status(skills.values(), "any")
+            add(frozenset(skills), item.importance, status)
+        elif skills:
+            for skill_id, status in skills.items():
+                add(skill_id, item.importance, status)
+        else:
+            add(f"requirement {item.id}", item.importance, UNMAPPED)
+    return list(found.values())
+
+
+@dataclass(frozen=True)
 class Readiness:
     """How much of a job is verified, and how much of that is met."""
 
