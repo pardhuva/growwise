@@ -46,14 +46,17 @@ def create_my_profile(
         )
 
 
-@router.get("/me", response_model=StudentProfileResponse)
+@router.get("/me", response_model=StudentProfileResponse | None)
 def get_my_profile(
+    allow_missing: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Retrieve the authenticated user's student profile."""
     profile = get_profile_by_user_id(db, current_user.id)
     if profile is None:
+        if allow_missing:
+            return None
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Student profile not found",

@@ -66,7 +66,7 @@ def build_tasks(facts: PlanFacts) -> list[Task]:
         add(
             kind="check",
             title=text,
-            reason="Growwise has no questions on this, so prepare for it yourself.",
+            reason="Growwise cannot check this, so prepare for it yourself.",
         )
     return tasks
 

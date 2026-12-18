@@ -30,6 +30,7 @@ from app.services.agents import interview, learning, opportunity, planning
 from app.services.agents.context import (
     NoRequirementsError,
     describe_skill,
+    read_asked_questions,
     read_job_context,
     read_practised_questions,
     read_sources,
@@ -47,6 +48,7 @@ from app.services.agents.contracts import (
     Skill,
 )
 from app.services.agents.model import ATTEMPTS, AgentError, AgentModel
+from app.services.agents.retrieval import add_references, get_retriever
 from app.services.llm_service import LLMService
 from app.services.opportunity_service import get_opportunity_for_user
 
@@ -411,11 +413,16 @@ def perform_run(
         with open_session() as db:
             sources = read_sources(db, user_id, skill)
             practised = read_practised_questions(db, user_id)
+            previously_asked = read_asked_questions(db, user_id, skill.skill_id)
         title = job.opportunity.title
         worker.run(
             explain_id,
             lambda: learning.run(
-                LearningRequest(skill=skill, job_title=title, sources=sources), model
+                add_references(
+                    LearningRequest(skill=skill, job_title=title, sources=sources),
+                    get_retriever(),
+                ),
+                model,
             ),
         )
         worker.run(
@@ -424,8 +431,9 @@ def perform_run(
                 InterviewRequest(
                     job_title=title,
                     skill=skill,
-                    topic=skill.topics[0],
+                    topic=skill.topics[len(previously_asked) % len(skill.topics)],
                     notes=sources,
+                    previously_asked=previously_asked,
                     practised=practised,
                 ),
                 model,
@@ -543,13 +551,20 @@ def _prepare(
         and s.output_json["skill_id"] == skill.skill_id
     ]
     if step.action == "ask":
+        current_asked = [output["question"] for output in same_skill]
+        prior_asked = [
+            q
+            for q in read_asked_questions(db, user_id, skill.skill_id)
+            if q not in current_asked
+        ]
         ask = InterviewRequest(
             job_title=title,
             skill=skill,
-            # Goes through the topics in turn.
-            topic=skill.topics[len(same_skill) % len(skill.topics)],
+            # Goes through the topics in turn across current & prior attempts.
+            topic=skill.topics[(len(same_skill) + len(prior_asked)) % len(skill.topics)],
             notes=read_sources(db, user_id, skill),
-            asked=[output["question"] for output in same_skill],
+            asked=current_asked,
+            previously_asked=prior_asked,
             practised=read_practised_questions(db, user_id),
         )
         return lambda model: interview.next_question(ask, model)
@@ -573,7 +588,7 @@ def _prepare(
             if output["explanation"]
         ][-MAX_EARLIER_TURNS:],
     )
-    return lambda model: learning.run(explain, model)
+    return lambda model: learning.run(add_references(explain, get_retriever()), model)
 
 
 def fail_interrupted(db: Session) -> None:

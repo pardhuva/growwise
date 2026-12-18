@@ -264,4 +264,39 @@ describe("Growwise Phase 2 Frontend Auth & Student Profile", () => {
       await screen.findByRole("heading", { name: /log in to growwise/i })
     ).toBeInTheDocument();
   });
+
+  it("handles allow_missing null profile cleanly and toggles mobile navbar menu", async () => {
+    const user = userEvent.setup();
+    api.defaults.adapter = async (config) => {
+      if (config.url === "/auth/me" && config.method === "get") {
+        return {
+          data: { id: 1, name: "Pardhuva", email: "p@example.com" },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      }
+      if (config.url === "/career-fields" && config.method === "get") {
+        return { data: [], status: 200, statusText: "OK", headers: {}, config };
+      }
+      if (config.url === "/profiles/me" && config.method === "get") {
+        expect(config.params).toEqual({ allow_missing: true });
+        return { data: null, status: 200, statusText: "OK", headers: {}, config };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderApp("/profile");
+
+    expect(
+      await screen.findByText(/complete your student profile below/i)
+    ).toBeInTheDocument();
+
+    const toggle = screen.getByRole("button", { name: /^menu$/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^close$/i })).toBeInTheDocument();
+  });
 });

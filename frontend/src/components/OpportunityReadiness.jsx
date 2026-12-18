@@ -59,7 +59,7 @@ function Summary({ report }) {
       </div>
       <table className="gap-table">
         <caption className="field-hint">
-          Required items count double. This describes your evidence so far. It is
+          Each skill is counted once, and required ones count double. This describes your evidence so far. It is
           not your chance of being selected.
         </caption>
         <thead>
@@ -103,27 +103,57 @@ function describeSkill(skill) {
 
 function RequirementItem({ item, onEdit, onDelete }) {
   const [isDeleting, setIsDeleting] = useState(false);
-  const status = item.counts_towards_readiness
-    ? REQUIREMENT_STATUS_LABELS[item.status]
-    : "Check this yourself";
+  // Work that only mentions a skill. Knowing the skill does not prove the work.
+  const onlyMentions =
+    item.counts_towards_readiness &&
+    item.status === "unmapped" &&
+    item.skills.length > 0;
+  // Each skill is judged by itself, so one weak skill says nothing about the others.
+  const isJudgedPerSkill =
+    item.counts_towards_readiness &&
+    !onlyMentions &&
+    item.skills.length > 1 &&
+    item.skill_match === "all";
+  let status = "Check this yourself";
+  if (onlyMentions) status = "Cannot be checked";
+  else if (item.counts_towards_readiness) {
+    status = REQUIREMENT_STATUS_LABELS[item.status];
+  }
 
   return (
     <li className="requirement-item">
       <div>
         <strong className="long-text">{item.text}</strong>
         <div className="question-meta">
-          <span className={`badge status-${item.status}`}>{status}</span>
+          {!isJudgedPerSkill && (
+            <span className={`badge status-${item.status}`}>{status}</span>
+          )}
           <span className="badge badge-muted">
             {item.importance === "required" ? "Required" : "Preferred"}
           </span>
           <span className="badge badge-muted">{KIND_LABELS[item.kind]}</span>
         </div>
-        {item.skills.length > 0 && (
-          <p className="field-hint">
-            {item.skills.length > 1 &&
-              (item.skill_match === "any" ? "Any one of: " : "All of: ")}
-            {item.skills.map(describeSkill).join(" · ")}
-          </p>
+        {isJudgedPerSkill ? (
+          <ul className="skill-statuses" aria-label={`Skills in ${item.text}`}>
+            {item.skills.map((skill) => (
+              <li key={skill.skill_id} className="field-hint">
+                <span className={`badge status-${skill.status}`}>
+                  {REQUIREMENT_STATUS_LABELS[skill.status]}
+                </span>{" "}
+                {describeSkill(skill)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          item.skills.length > 0 && (
+            <p className="field-hint">
+              {onlyMentions && "Mentions "}
+              {!onlyMentions && item.skills.length > 1 && "Any one of: "}
+              {item.skills.map(describeSkill).join(" · ")}
+              {onlyMentions &&
+                ". This is work to do, and a test cannot prove it, so it never counts as met."}
+            </p>
+          )
         )}
       </div>
       <div className="button-row">

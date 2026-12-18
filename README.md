@@ -56,7 +56,7 @@ The backend tests use SQLite in memory and never the database in `.env`. [SETUP.
 
 This is a working first version, not a finished product. It is not deployed.
 
-- **The tutor is often wrong.** On 40 real questions, about half of its answers were correct. It missed its own pass mark: 17 correct of 30 where a checked note covered the question, and 23 were needed. An AI model graded these, and no person has confirmed the grades. The page therefore shows the checked note next to the AI text.
+- **The tutor is often wrong.** On 40 real questions, about half of its answers were correct. It missed its own pass mark: 17 correct of 30 where a checked note covered the question, and 23 were needed. An AI model graded these, and no person has confirmed the grades. The page therefore shows the checked note next to the AI text. Since then it got reference notes on HTTP and FastAPI and checks on its text, and it declines when no note fits. That version has not been through the same test, and the other skills have no reference notes yet.
 - **Only 24 interview questions are checked**, 3 for each of 8 skills. An AI model wrote them and compared them with the linked sources. After those, the AI writes the question, and only 13 of 48 such questions were usable in our test.
 - **Interview feedback can be too generous.** The model judged 29 of 36 key ideas correctly in one test. With the checked questions it found 68 of 72 ideas in good answers, but also credited 7 of 72 in wrong ones. An AI model wrote those answers. A wrong answer can still get the 2 points for giving a reason and enough detail.
 - **The resume check only looks for names of skills.** It reads no files, can miss other spellings, and does not understand sentences such as "I have never used Java".

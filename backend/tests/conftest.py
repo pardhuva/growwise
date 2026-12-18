@@ -19,6 +19,8 @@ from app.core import rate_limit  # noqa: E402
 from app.core.config import app_settings  # noqa: E402
 from app.db.session import Base, get_db, get_session_factory  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.agents import retrieval  # noqa: E402
+from app.services.agents.references import load_chunks  # noqa: E402
 
 
 @pytest.fixture()
@@ -94,3 +96,9 @@ def client(
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_embedding_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Search the reference notes by words, so that no test needs a running Ollama."""
+    monkeypatch.setattr(retrieval, "_shared", retrieval.Retriever(load_chunks()))

@@ -12,7 +12,7 @@ import {
 } from "../services/catalogService";
 import { getMyProfile } from "../services/profileService";
 import { describeAssessment } from "../utils/assessments";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 
 function describeRepeats({ total_questions, repeated_questions_count }) {
   if (repeated_questions_count === 0) {
@@ -81,13 +81,14 @@ export default function AssessmentStartPage() {
   ]);
 
   useEffect(() => {
+    const controller = new AbortController();
     let isMounted = true;
 
     const loadInitial = async () => {
       try {
         const [fields, assessments] = await Promise.all([
-          getCareerFields(),
-          listMyAssessments(),
+          getCareerFields({ signal: controller.signal }),
+          listMyAssessments({ signal: controller.signal }),
         ]);
         if (!isMounted) return;
 
@@ -98,14 +99,18 @@ export default function AssessmentStartPage() {
         let defaultPathId = "";
 
         try {
-          const profile = await getMyProfile();
+          const profile = await getMyProfile({
+            allowMissing: true,
+            signal: controller.signal,
+          });
           if (profile?.career_field_id) {
             defaultFieldId = String(profile.career_field_id);
           }
           if (profile?.technology_path_id) {
             defaultPathId = String(profile.technology_path_id);
           }
-        } catch {
+        } catch (error) {
+          if (isRequestCanceled(error)) return;
           // Profile is optional before starting an assessment
         }
 
@@ -113,7 +118,9 @@ export default function AssessmentStartPage() {
         setSelectedFieldId(defaultFieldId);
 
         if (defaultFieldId) {
-          const paths = await getTechnologyPaths(Number(defaultFieldId));
+          const paths = await getTechnologyPaths(Number(defaultFieldId), {
+            signal: controller.signal,
+          });
           if (!isMounted) return;
           setTechPaths(paths);
 
@@ -127,25 +134,27 @@ export default function AssessmentStartPage() {
 
           if (resolvedPathId) {
             const skillsData = await getTechnologyPathSkills(
-              Number(resolvedPathId)
+              Number(resolvedPathId),
+              { signal: controller.signal }
             );
             if (isMounted) setPathSkills(skillsData);
           }
         }
       } catch (error) {
-        if (isMounted) {
+        if (isMounted && !isRequestCanceled(error)) {
           setErrorMessage(
             getApiErrorMessage(error, "Failed to load career catalog.")
           );
         }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted && !controller.signal.aborted) setIsLoading(false);
       }
     };
 
     loadInitial();
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, []);
 

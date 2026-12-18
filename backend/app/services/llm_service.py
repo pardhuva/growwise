@@ -81,6 +81,9 @@ class StructuredGenerationResult(Generic[T]):
 def strip_markdown_json_fences(raw_text: str) -> str:
     """Remove surrounding or embedded Markdown JSON code fences cleanly."""
     cleaned = raw_text.strip()
+    if cleaned.startswith(("{", "[")):
+        # Already JSON. A fence inside it belongs to a value, such as a code example.
+        return cleaned
     if cleaned.startswith("```"):
         match = _FENCE_RE.search(cleaned)
         if match:

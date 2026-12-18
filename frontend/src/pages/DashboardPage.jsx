@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getDashboard } from "../services/journeyService";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 import {
   APPLICATION_STATUS_LABELS,
   describeDeadline,
@@ -128,6 +128,8 @@ function describeJob(job) {
       (job.coverage_percentage < 100
         ? `Readiness ${job.readiness_percentage}% of the ${job.coverage_percentage}% verified`
         : `Readiness ${job.readiness_percentage}%`),
+    job.total_tasks_count > 0 &&
+      `Prep progress ${job.completed_tasks_count ?? 0}/${job.total_tasks_count} (${job.progress_percentage ?? 0}%)`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -171,17 +173,22 @@ export default function DashboardPage() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let isCurrent = true;
-    getDashboard().then(
-      (loaded) => isCurrent && setData(loaded),
-      (error) =>
-        isCurrent &&
+    getDashboard({ signal: controller.signal }).then(
+      (loaded) => {
+        if (isCurrent) setData(loaded);
+      },
+      (error) => {
+        if (!isCurrent || isRequestCanceled(error)) return;
         setErrorMessage(
           getApiErrorMessage(error, "Could not load your dashboard.")
-        )
+        );
+      }
     );
     return () => {
       isCurrent = false;
+      controller.abort();
     };
   }, [attempt]);
 

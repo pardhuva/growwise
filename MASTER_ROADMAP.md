@@ -28,7 +28,7 @@ All six product areas are in scope:
 | Opportunity Intelligence | Turns a job into reviewed, structured requirements and a gap report | Working with manual entry. Suggested requirements are built, but off: no approach passed the quality bar | Phases 5, 7 |
 | Global Student Skill Intelligence | Keeps one evidence-based skill profile across all opportunities | Working | Phases 3–5, extended in 9 |
 | Personalized Preparation Planning | Turns gaps, priorities and deadlines into an adaptive plan | First version working: plan, next steps, application status. Not editable yet | Phase 8 |
-| Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | First version: explains, answers follow-ups and shows a checked note. About half of its answers are right, below its pass mark. No document search | Phase 10 |
+| Grounded AI Learning Tutor | Teaches with cited sources and checks understanding | First version: explains, answers follow-ups and shows a checked note. About half of its answers are right, below its pass mark. It now has 33 reference notes on HTTP and FastAPI, found with local embeddings. That version is not measured the same way yet | Phase 10 |
 | Practice and Interview Intelligence | Runs targeted practice and role-specific mock interviews | First version: one question at a time, with feedback. 24 checked questions come before the ones AI writes, which are often poor | Phase 11 |
 | Progress and Readiness Tracking | Shows skill progress and readiness for each opportunity | Skill progress and readiness for each job working | Phases 4, 5, 8, 12 |
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getOpportunity } from "../services/opportunityService";
-import { getApiErrorMessage } from "../utils/errorMessages";
+import { getApiErrorMessage, isRequestCanceled } from "../utils/errorMessages";
 
 /** Load one opportunity, separating "does not exist" from a failed request. */
 export function useOpportunity(id) {
@@ -9,27 +9,30 @@ export function useOpportunity(id) {
   const requestKey = `${id}:${attempt}`;
 
   useEffect(() => {
+    const controller = new AbortController();
     let isCurrent = true;
 
-    getOpportunity(id)
+    getOpportunity(id, { signal: controller.signal })
       .then((opportunity) => ({ opportunity }))
-      .catch((error) =>
+      .catch((error) => {
+        if (isRequestCanceled(error)) return null;
         // 422 means the id in the address is not a possible id.
-        [404, 422].includes(error?.response?.status)
+        return [404, 422].includes(error?.response?.status)
           ? { isMissing: true }
           : {
               errorMessage: getApiErrorMessage(
                 error,
                 "Could not load this opportunity."
               ),
-            }
-      )
+            };
+      })
       .then((outcome) => {
-        if (isCurrent) setResult({ requestKey, ...outcome });
+        if (isCurrent && outcome) setResult({ requestKey, ...outcome });
       });
 
     return () => {
       isCurrent = false;
+      controller.abort();
     };
   }, [id, requestKey]);
 

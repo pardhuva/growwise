@@ -44,6 +44,9 @@ class OllamaSettings(BaseSettings):
 
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
     OLLAMA_MODEL: str = "qwen2.5:1.5b"
+    # Finds the tutor's reference notes by meaning. Empty, or not installed: they are
+    # found by comparing words.
+    OLLAMA_EMBEDDING_MODEL: str = "all-minilm"
     OLLAMA_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0)
     OLLAMA_MAX_TOKENS: int = Field(default=400, ge=1, le=4096)
     OLLAMA_TEMPERATURE: float = Field(default=0.3, ge=0.0, le=2.0)

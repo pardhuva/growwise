@@ -41,13 +41,14 @@ cd ..\frontend
 npm ci
 ```
 
-**6. Install the AI model**, for the agents. Install Ollama from https://ollama.com, then download the model (about 1 GB):
+**6. Install the AI models**, for the agents. Install Ollama from https://ollama.com, then download the language model (about 1 GB) and the one that finds the tutor's notes (45 MB):
 
 ```powershell
 ollama pull qwen2.5:1.5b
+ollama pull all-minilm
 ```
 
-Ollama for Windows starts by itself. `ollama list` shows the installed models. Without it, the agents show only facts and the plan, and say that the model is not running.
+Ollama for Windows starts by itself. `ollama list` shows the installed models. Without the first one, the agents show only facts and the plan, and say that the model is not running. Without the second one, notes are found by shared words.
 
 ## Running
 
@@ -278,6 +279,7 @@ Backend settings are read from the environment or `backend/.env`.
 | `REQUIREMENT_SUGGESTIONS` | `off` | `rules` or `rules_and_ai` tries out suggested requirements. Both are below the quality bar, so `production` refuses to start unless this is `off` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
 | `OLLAMA_MODEL` | `qwen2.5:1.5b` | |
+| `OLLAMA_EMBEDDING_MODEL` | `all-minilm` | Finds the tutor's notes by meaning (45 MB). Empty or not installed: by shared words |
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | |
 | `OLLAMA_MAX_TOKENS` | `400` | Longest answer |
 | `OLLAMA_TEMPERATURE` | `0.3` | |

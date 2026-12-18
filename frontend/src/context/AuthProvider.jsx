@@ -7,6 +7,7 @@ import {
   logoutUser,
   registerUser,
 } from "../services/authService";
+import { isRequestCanceled } from "../utils/errorMessages";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -19,14 +20,15 @@ export function AuthProvider({ children }) {
 
   // Scripts cannot read the login cookie, so only the server knows who this is.
   useEffect(() => {
+    const controller = new AbortController();
     let isMounted = true;
     // Earlier versions kept a login token here, where any script could read it.
     window.localStorage.removeItem("growwise_access_token");
 
-    getCurrentUser()
-      .catch(() => null)
+    getCurrentUser({ signal: controller.signal })
+      .catch((error) => (isRequestCanceled(error) ? undefined : null))
       .then((currentUser) => {
-        if (isMounted) {
+        if (isMounted && currentUser !== undefined) {
           setUser(currentUser);
           setIsLoading(false);
         }
@@ -34,6 +36,7 @@ export function AuthProvider({ children }) {
 
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, []);
 

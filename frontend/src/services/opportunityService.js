@@ -5,8 +5,10 @@ export async function listOpportunities({ limit, offset }) {
   return response.data;
 }
 
-export async function getOpportunity(id) {
-  const response = await api.get(`/opportunities/${encodeURIComponent(id)}`);
+export async function getOpportunity(id, options = {}) {
+  const response = await api.get(`/opportunities/${encodeURIComponent(id)}`, {
+    signal: options.signal,
+  });
   return response.data;
 }
 

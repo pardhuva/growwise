@@ -147,7 +147,7 @@ export default function OpportunityDetailPage() {
         </dl>
 
         <ApplicationStatus
-          key={id}
+          key={`status-${id}`}
           opportunityId={id}
           initialStatus={opportunity.application_status}
         />
@@ -164,7 +164,10 @@ export default function OpportunityDetailPage() {
           {opportunity.job_description}
         </div>
 
-        <OpportunityReadiness key={id} opportunityId={id} />
+        <OpportunityReadiness
+          key={`readiness-${id}`}
+          opportunityId={id}
+        />
 
         <p>
           <Link to={`/workspace/${id}`}>

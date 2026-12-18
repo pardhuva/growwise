@@ -164,6 +164,12 @@ def _is_text(value: str) -> str:
     return value
 
 
+def _is_long_text(value: str) -> str:
+    _is_text(value)
+    lines = (line.rstrip() for line in value.strip().splitlines())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+
+
 def _has_no_score(value: str) -> str:
     if _SCORE.search(value):
         raise ValueError("do not write any score or percentage")
@@ -173,5 +179,7 @@ def _has_no_score(value: str) -> str:
 # What the model may write. A failed check is sent back to it once.
 # The length is also in the JSON Schema, which Ollama follows while it writes.
 Prose = Annotated[str, Field(min_length=15), AfterValidator(_is_text)]
+# Keeps its lines, because code without them cannot run.
+LongText = Annotated[str, Field(min_length=15), AfterValidator(_is_long_text)]
 # For text about the student's level, where the model could invent a number.
 AdviceText = Annotated[Prose, AfterValidator(_has_no_score)]

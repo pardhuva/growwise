@@ -202,6 +202,10 @@ def test_missing_profile_returns_404_on_get_and_put(client: TestClient):
     assert put_res.status_code == 404
     assert put_res.json()["detail"] == "Student profile not found"
 
+    optional_get = client.get("/profiles/me?allow_missing=true", headers=headers)
+    assert optional_get.status_code == 200
+    assert optional_get.json() is None
+
 
 def test_user_cannot_access_or_modify_another_users_profile(client: TestClient):
     user_a_id, headers_a = _register_and_login(

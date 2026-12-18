@@ -174,3 +174,15 @@ Why Growwise is built this way. Each entry gives the choice, the reason, and wha
 ### 43. Four agents in a fixed order, without a framework
 **Why:** each agent has its own job, instructions and checked output, and the order never changes. Plain Python is enough for that, and nothing can loop. One small local model serves all four.
 **Cost:** agents cannot choose their own next step. A run takes 2 to 3 minutes on a CPU, and the model's text can be wrong, so the screen marks it.
+
+### 44. Every skill counts by itself in readiness
+**Why:** a job post wrote six skills in one sentence. One weak skill then decided about all of them, and the page said "80% verified" with five unknown skills. Now a list counts like separate requirements, and a responsibility never counts as met because it names a technology.
+**Cost:** coverage is lower than before, above all for jobs with many responsibilities, so readiness is hidden more often.
+
+### 45. The tutor answers from checked notes, or says that it has none
+**Why:** the small local model said that POST is idempotent and invented FastAPI options. With reference notes and fixed checks it explains checked text. For HTTP and FastAPI it no longer guesses.
+**Cost:** somebody must write and review notes for each skill. Some right answers are withheld, and questions outside the notes get no answer.
+
+### 46. Embeddings in Ollama, compared in plain Python
+**Why:** Ollama already runs, and there are 33 notes. FAISS, pgvector or LangChain would add packages and setup without a faster answer. If the model is missing, words are compared, so the tutor still works.
+**Cost:** the vectors are computed again after each restart. Thousands of notes would need an index.

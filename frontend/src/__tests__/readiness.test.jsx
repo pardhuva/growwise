@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../App";
 import { AuthProvider } from "../context/AuthProvider";
 import api from "../services/api";
@@ -248,6 +248,39 @@ describe("Readiness", () => {
     expect(second).toContain("Preferred");
     expect(third).toContain("Check this yourself");
   });
+
+  it("judges each skill of a group by itself", async () => {
+    items = [
+      item(1, {
+        text: "Python and Java",
+        status: "gap",
+        skills: [
+          skill(2, { status: "met", proficiency_band: "strong", proficiency_score: 90 }),
+          skill(1, { status: "gap", proficiency_band: "weak", proficiency_score: 20 }),
+        ],
+      }),
+    ];
+    await openJob();
+    const list = screen.getByRole("list", { name: "Skills in Python and Java" });
+    const [python, java] = within(list).getAllByRole("listitem");
+    expect(python).toHaveTextContent(/^Met Python/);
+    expect(java).toHaveTextContent(/^Gap Java/);
+  });
+
+  it("does not count work that only mentions a skill", async () => {
+    items = [
+      item(1, {
+        text: "Build services on Java",
+        kind: "responsibility",
+        skills: [skill(1, { status: "met", proficiency_band: "strong" })],
+      }),
+    ];
+    await openJob();
+    const [row] = rows();
+    expect(row).toContain("Cannot be checked");
+    expect(row).toContain("Mentions Java");
+    expect(row).toContain("never counts as met");
+  });
 });
 
 describe("Requirements", () => {
@@ -451,5 +484,18 @@ describe("Targeted assessment", () => {
       await screen.findByRole("heading", { name: "Engineer at Acme" })
     ).toBeInTheDocument();
     expect(requests.at(-1).body).toEqual({ force_new: true });
+  });
+
+  it("renders OpportunityDetailPage without duplicate React key warnings", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await openJob();
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        args.some((part) => String(part).includes("same key"))
+      );
+      expect(keyWarnings).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

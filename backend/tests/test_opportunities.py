@@ -350,3 +350,14 @@ def test_opportunities_never_touch_other_tables(
     assert client.put(url, headers=headers, json=_payload(title="New")).status_code == 200
     assert client.delete(url, headers=headers).status_code == 204
     assert snapshot() == before
+
+
+@pytest.mark.parametrize("bad_jd", ["123456", "!@#$%^&*()", "--- ---"])
+def test_rejects_numbers_or_symbols_only_job_description(client: TestClient, bad_jd: str):
+    headers = _login(client)
+    res = client.post(
+        "/opportunities",
+        headers=headers,
+        json=_payload(job_description=bad_jd),
+    )
+    assert res.status_code == 422

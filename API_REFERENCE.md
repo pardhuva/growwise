@@ -32,7 +32,7 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 | `DELETE /auth/session` | Log out the website. The session ends on the server, so copies of the cookie stop working too |
 | `POST /auth/login` | The same form fields, but returns a token for scripts. Logging out does not cancel it; it lasts 30 minutes |
 | `GET /auth/me` | The logged-in user |
-| `GET /profiles/me` | The student's profile. 404 until it is created |
+| `GET /profiles/me` | The student's profile. 404 until it is created (or `null` when `allow_missing=true`) |
 | `POST /profiles/me` | Create it |
 | `PUT /profiles/me` | Update it |
 
@@ -61,10 +61,11 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 | Endpoint | Purpose |
 |---|---|
 | `GET /dashboard` | Up to five open jobs by deadline, skill counts, and up to three next steps, most useful first |
-| `GET /opportunities/{opportunity_id}/plan` | What to study for this job, in order, with dates |
+| `GET /opportunities/{opportunity_id}/plan` | What to study for this job, in order, with dates and task completion progress |
+| `PUT /opportunities/{opportunity_id}/plan/tasks/{task_key}` | Mark an eligible study-plan task complete or incomplete without altering verified skill mastery |
 | `POST /opportunities/{opportunity_id}/resume-check` | Send `text` to compare a resume with the job's skills. Rules only, and the text is not saved |
 
-- The two `GET` routes accept `today` (such as `2026-12-16`), the student's own date. Without it, the server uses the UTC date.
+- The two `GET` routes and `PUT /opportunities/{opportunity_id}/plan/tasks/{task_key}` accept `today` (such as `2026-12-16`), the student's own date. Without it, the server uses the UTC date.
 - All three are worked out on every request, with rules and no AI.
 - Each job on the dashboard has a `state`: `no_requirements`, `has_gaps`, `not_enough_evidence`, `not_fully_covered` or `verified_ready`. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - A next step of kind `apply` appears only for `verified_ready`. Its `detail` names qualifications to check. `check_yourself` names what Growwise cannot confirm.
@@ -99,7 +100,7 @@ With the backend running, `http://127.0.0.1:8000/docs` shows every field and let
 - 409 if the job already has the same text, ignoring case and spacing. 422 after 100 requirements.
 - 422 if the text names nothing, such as "must." or "is a plus". Length does not matter, so "C" and "Git" are fine. Requirements saved before this check can still be read and deleted.
 
-In the gap report, `readiness_percentage` is null until `coverage_percentage` reaches `minimum_coverage_for_readiness`. Neither is a chance of being selected. The rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
+In the gap report, `required` and `preferred` count every skill once, so they can differ from the number of `items`. `readiness_percentage` is null until `coverage_percentage` reaches `minimum_coverage_for_readiness`. Neither is a chance of being selected. The rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## AI Preparation Workspace
 
@@ -115,7 +116,8 @@ Four agents work on one job. Everything they produce is practice or advice, neve
 
 - Each `POST` returns 202 and works in the background. Read the `GET` until the run is not `running` and no step is `pending` or `running`.
 - A `partial` step has the facts but not the model's text. `error` says why.
-- An explanation has a `basis`: `notes` (from a Growwise note), `general` (general knowledge of the model) or `refused` (not about the skill, so `explanation` is null). It is null in runs from before 2026-12-16.
+- An explanation has a `basis`: `notes` (from Growwise notes), `general` (general knowledge of the model), `refused` (not about the skill), `no_source` (no reference note fits, so `reference_topics` lists what there is) or `withheld` (the text failed a check, and `problem` says which). In the last three `explanation` is null. It is null in runs from before 2026-12-16.
+- `references` has the reference notes it was written from: `title`, `text`, `code` or null, `source_title`, `source_url`, `score`, and `found_by`, which is `meaning` or `words`. Empty in runs from before `learning-5`.
 - An answer to a question also has `note`, the Growwise note about it (`title`, `question`, `answer`, `text`) or null, and `to_check`, the exact details in the explanation that no note confirms. Both are missing or empty in runs from before 2026-12-17.
 - 409 without requirements, while agents are working, or when a question already has feedback. 429 after 10 runs or 60 other requests in an hour.
 

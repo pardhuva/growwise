@@ -1,17 +1,21 @@
 import api from "./api";
 
-export async function getCareerFields() {
-  const response = await api.get("/career-fields");
+export async function getCareerFields(options = {}) {
+  const response = await api.get("/career-fields", { signal: options.signal });
   return response.data;
 }
 
-export async function getTechnologyPaths(fieldId) {
-  const response = await api.get(`/career-fields/${fieldId}/technology-paths`);
+export async function getTechnologyPaths(fieldId, options = {}) {
+  const response = await api.get(`/career-fields/${fieldId}/technology-paths`, {
+    signal: options.signal,
+  });
   return response.data;
 }
 
-export async function getTechnologyPathSkills(pathId) {
-  const response = await api.get(`/technology-paths/${pathId}/skills`);
+export async function getTechnologyPathSkills(pathId, options = {}) {
+  const response = await api.get(`/technology-paths/${pathId}/skills`, {
+    signal: options.signal,
+  });
   return response.data;
 }
 

@@ -335,3 +335,98 @@ def test_advice_says_when_progress_cannot_be_measured(client, db_session, catalo
         s["skill_name"]: s["can_measure_again"]
         for s in _plan(client, headers, url)["steps"]
     } == {"Empty": False, "Alpha": True}
+
+
+def test_study_plan_task_completion_persists_and_does_not_alter_skill_evidence(
+    client, db_session, catalog
+):
+    from app.models.intelligence import LearningEvidence, StudentSkillState
+
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _set_skill(db_session, catalog["alpha"], score=40)
+    _set_skill(db_session, catalog["beta"], score=45)
+    _add(client, headers, url, "Alpha")
+    _add(client, headers, url, "Beta")
+
+    initial = _plan(client, headers, url)
+    assert initial["completed_tasks_count"] == 0
+    assert initial["total_tasks_count"] == 2
+    assert initial["progress_percentage"] == 0.0
+    first_key = initial["steps"][0]["task_key"]
+    assert first_key == f"study:{catalog['alpha']}"
+
+    evidence_before = db_session.query(LearningEvidence).count()
+    states_before = {
+        s.skill_id: (s.proficiency_score, s.confidence_score)
+        for s in db_session.query(StudentSkillState)
+    }
+
+    done = client.put(
+        f"{url}/plan/tasks/{first_key}?today={TODAY}",
+        headers=headers,
+        json={"completed": True},
+    )
+    assert done.status_code == 200, done.text
+    payload = done.json()
+    assert payload["is_completed"] is True
+    assert payload["completed_at"] is not None
+    assert payload["completed_tasks_count"] == 1
+    assert payload["total_tasks_count"] == 2
+    assert payload["progress_percentage"] == 50.0
+
+    # Persisted on refresh and reflected in dashboard prep progress.
+    refreshed = _plan(client, headers, url)
+    assert refreshed["completed_tasks_count"] == 1
+    assert refreshed["steps"][0]["is_completed"] is True
+    assert refreshed["steps"][1]["is_completed"] is False
+
+    dash_job = _dashboard(client, headers)["opportunities"][0]
+    assert dash_job["completed_tasks_count"] == 1
+    assert dash_job["total_tasks_count"] == 2
+    assert dash_job["progress_percentage"] == 50.0
+
+    # Completing a study task must not create skill evidence or change proficiency.
+    assert db_session.query(LearningEvidence).count() == evidence_before
+    states_after = {
+        s.skill_id: (s.proficiency_score, s.confidence_score)
+        for s in db_session.query(StudentSkillState)
+    }
+    assert states_after == states_before
+
+    # Undo completion persists as well.
+    undone = client.put(
+        f"{url}/plan/tasks/{first_key}?today={TODAY}",
+        headers=headers,
+        json={"completed": False},
+    )
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["is_completed"] is False
+    assert undone.json()["completed_tasks_count"] == 0
+    assert _plan(client, headers, url)["completed_tasks_count"] == 0
+
+
+def test_study_plan_task_ownership_and_eligibility(client, db_session, catalog):
+    headers = _login(client)
+    url = _opportunity(client, headers)
+    _set_skill(db_session, catalog["alpha"], score=40)
+    _add(client, headers, url, "Alpha")
+
+    valid_key = _plan(client, headers, url)["steps"][0]["task_key"]
+
+    # Another user cannot modify this student's plan.
+    other = _login(client, "other@example.com")
+    forbidden = client.put(
+        f"{url}/plan/tasks/{valid_key}",
+        headers=other,
+        json={"completed": True},
+    )
+    assert forbidden.status_code == 404
+
+    # Ineligible or fabricated tasks cannot be marked complete.
+    invalid = client.put(
+        f"{url}/plan/tasks/study:{catalog['gamma']}",
+        headers=headers,
+        json={"completed": True},
+    )
+    assert invalid.status_code == 404
