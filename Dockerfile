@@ -22,5 +22,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD \
   ["python", "-c", "import os, urllib.request as u; u.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/api/health/ready', timeout=4)"]
 # One process on purpose: login limits are counted in its memory. The access
 # log is off because the app writes its own, without private values. Proxy IPs
-# are verified inside the app (`TRUSTED_PROXY_IPS`) rather than wildcard Uvicorn.
-CMD ["sh", "-c", "exec uvicorn app.server:server --host 0.0.0.0 --port \"${PORT:-8000}\" --no-access-log"]
+# are verified inside the app (`TRUSTED_PROXY_IPS`), and migrations/seeding run
+# idempotently before startup because Render Free has no preDeployCommand.
+CMD ["sh", "-c", "DATABASE_URL=\"${DIRECT_DATABASE_URL:-$DATABASE_URL}\" python -m alembic upgrade head && DATABASE_URL=\"${DIRECT_DATABASE_URL:-$DATABASE_URL}\" python -m app.db.seed_assessment_catalog && exec uvicorn app.server:server --host 0.0.0.0 --port \"${PORT:-8000}\" --no-access-log"]
