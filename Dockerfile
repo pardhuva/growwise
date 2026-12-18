@@ -19,7 +19,8 @@ USER growwise
 ENV APP_ENV=production FRONTEND_DIST=/app/frontend
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD \
-  ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=4)"]
+  ["python", "-c", "import os, urllib.request as u; u.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/api/health/ready', timeout=4)"]
 # One process on purpose: login limits are counted in its memory. The access
-# log is off because the app writes its own, without private values.
-CMD ["uvicorn", "app.server:server", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# log is off because the app writes its own, without private values. Proxy IPs
+# are verified inside the app (`TRUSTED_PROXY_IPS`) rather than wildcard Uvicorn.
+CMD ["sh", "-c", "exec uvicorn app.server:server --host 0.0.0.0 --port \"${PORT:-8000}\" --no-access-log"]

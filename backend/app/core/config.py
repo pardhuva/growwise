@@ -1,3 +1,4 @@
+import ipaddress
 import os
 from typing import Literal
 from pydantic import Field
@@ -5,6 +6,21 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 PLACEHOLDER_SECRET = "replace-with-a-strong-random-secret-key"
+
+
+def parse_trusted_proxies(
+    raw: str,
+) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Parse trusted proxy IPs or CIDRs; wildcard '*' is explicitly forbidden."""
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for item in raw.split(","):
+        token = item.strip()
+        if not token:
+            continue
+        if token == "*":
+            raise ValueError("TRUSTED_PROXY_IPS must never be '*'.")
+        networks.append(ipaddress.ip_network(token, strict=False))
+    return tuple(networks)
 
 
 class AppSettings(BaseSettings):
@@ -17,6 +33,12 @@ class AppSettings(BaseSettings):
     SESSION_MAX_HOURS: int = Field(default=168, ge=1)
     # Folder with the built frontend, used only by `app.server`.
     FRONTEND_DIST: str = "../frontend/dist"
+    # Comma-separated reverse-proxy IPs or CIDRs allowed to forward client IPs.
+    # Empty trusts no forwarded headers; wildcard "*" is refused.
+    TRUSTED_PROXY_IPS: str = ""
+    # Optional edge-verified single-IP header (e.g. True-Client-IP on Render).
+    # Ignored unless the direct socket peer is inside TRUSTED_PROXY_IPS.
+    CLIENT_IP_HEADER: str = ""
 
     # Suggest requirements from a job description. No approach has reached the
     # quality bar in AI_ARCHITECTURE.md yet, so this must stay off for students.
@@ -107,3 +129,8 @@ def check_production_settings() -> None:
             "REQUIREMENT_SUGGESTIONS must be off in production until an approach "
             "passes the quality bar in AI_ARCHITECTURE.md."
         )
+    if app_settings.is_production and app_settings.TRUSTED_PROXY_IPS.strip():
+        try:
+            parse_trusted_proxies(app_settings.TRUSTED_PROXY_IPS)
+        except ValueError as exc:
+            raise RuntimeError(f"Invalid TRUSTED_PROXY_IPS: {exc}") from exc

@@ -278,3 +278,18 @@ def test_an_unsafe_run_stops_before_any_test(changes):
     assert "No test was run." in output
     assert "hidden-word" not in output
     assert not re.search(r"\d+ (?:passed|failed|skipped)", output)
+
+
+def test_normalize_database_url_adds_psycopg_driver():
+    from app.db.session import normalize_database_url
+
+    assert (
+        normalize_database_url("postgres://u:p@ep-x.neon.tech/neondb?sslmode=require")
+        == "postgresql+psycopg://u:p@ep-x.neon.tech/neondb?sslmode=require"
+    )
+    assert (
+        normalize_database_url("postgresql://u:p@ep-x.neon.tech/neondb?sslmode=require")
+        == "postgresql+psycopg://u:p@ep-x.neon.tech/neondb?sslmode=require"
+    )
+    assert normalize_database_url("postgresql+psycopg://u:p@localhost/db") == "postgresql+psycopg://u:p@localhost/db"
+    assert normalize_database_url("sqlite:///test.db") == "sqlite:///test.db"

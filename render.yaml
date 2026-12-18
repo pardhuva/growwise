@@ -1,0 +1,40 @@
+# Render Blueprint for Growwise demo hosting (without Ollama, backed by Neon PostgreSQL).
+# Deploy only with synthetic demo accounts/data until the open items in DEPLOYMENT.md are resolved.
+
+services:
+  - type: web
+    name: growwise
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health/ready
+    # Free tier has no preDeployCommand, so migrations and idempotent seeding run before Uvicorn starts.
+    dockerCommand: >
+      sh -c '
+      DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" python -m alembic upgrade head &&
+      DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" python -m app.db.seed_assessment_catalog &&
+      exec uvicorn app.server:server --host 0.0.0.0 --port "${PORT:-10000}" --no-access-log
+      '
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: REQUIREMENT_SUGGESTIONS
+        value: "off"
+      # Fail-safe default on Render: do not trust forwarded IP headers because Render
+      # does not document a static inbound proxy CIDR allowlist or edge overwrite guarantee.
+      - key: TRUSTED_PROXY_IPS
+        value: ""
+      - key: CLIENT_IP_HEADER
+        value: ""
+      - key: LLM_PROVIDER
+        value: ollama
+      - key: OLLAMA_EMBEDDING_MODEL
+        value: ""
+      - key: OLLAMA_TIMEOUT_SECONDS
+        value: "2"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
