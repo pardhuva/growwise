@@ -362,3 +362,324 @@ def test_session_works_through_the_server(site: TestClient):
 def test_server_needs_a_built_frontend(tmp_path: Path):
     with pytest.raises(RuntimeError, match="npm run build"):
         create_server(tmp_path)
+
+
+# --- Trusted proxy & IP rate-limit spoofing defenses ------------------------
+
+
+def _make_request(
+    peer_host: str | None,
+    headers: list[tuple[str, str]] | None = None,
+):
+    from starlette.requests import Request
+
+    raw_headers = [
+        (name.lower().encode("latin1"), value.encode("latin1"))
+        for name, value in (headers or [])
+    ]
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": raw_headers,
+        "client": (peer_host, 12345) if peer_host is not None else None,
+    }
+    return Request(scope)
+
+
+def test_client_address_never_trusts_forged_leftmost_or_spoofed_headers(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from app.core.rate_limit import client_address
+
+    monkeypatch.setattr(
+        config.app_settings,
+        "TRUSTED_PROXY_IPS",
+        "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    )
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "")
+
+    # 1. Forged leftmost X-Forwarded-For: rightmost untrusted IP wins, never leftmost.
+    req = _make_request(
+        "10.0.1.5",
+        [("X-Forwarded-For", "1.1.1.1, 198.51.100.7, 10.0.0.2")],
+    )
+    assert client_address(req) == "198.51.100.7"
+
+    # 2. Multiple forwarded headers and multiple hops strip only trusted proxies.
+    req_multi = _make_request(
+        "172.16.4.10",
+        [
+            ("X-Forwarded-For", "9.9.9.9, 203.0.113.44"),
+            ("X-Forwarded-For", "10.1.2.3, 192.168.1.9"),
+        ],
+    )
+    assert client_address(req_multi) == "203.0.113.44"
+
+    # 3. Missing forwarded headers from trusted proxy fall back safely to peer IP.
+    assert client_address(_make_request("10.0.1.5")) == "10.0.1.5"
+    assert client_address(_make_request(None)) == "unknown"
+
+    # 4. Malformed rightmost IP fails closed to socket peer rather than falling left.
+    req_bad = _make_request(
+        "10.0.1.5",
+        [("X-Forwarded-For", "1.1.1.1, 198.51.100.7, not-an-ip")],
+    )
+    assert client_address(req_bad) == "10.0.1.5"
+
+    # 5. Direct client bypassing trusted proxy cannot spoof either header.
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "True-Client-IP")
+    direct = _make_request(
+        "203.0.113.50",
+        [
+            ("True-Client-IP", "8.8.8.8"),
+            ("X-Forwarded-For", "8.8.4.4"),
+        ],
+    )
+    assert client_address(direct) == "203.0.113.50"
+
+
+def test_client_address_prefers_valid_platform_header_only_from_trusted_proxy(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from app.core.rate_limit import client_address
+
+    monkeypatch.setattr(config.app_settings, "TRUSTED_PROXY_IPS", "10.0.0.0/8")
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "True-Client-IP")
+
+    # Legitimate Render request: edge sets single True-Client-IP alongside XFF hops.
+    legit = _make_request(
+        "10.2.3.4",
+        [
+            ("True-Client-IP", "2001:0db8:0000:0000:0000:0000:0000:0001"),
+            ("X-Forwarded-For", "9.9.9.9, 172.68.10.2, 10.2.3.4"),
+        ],
+    )
+    # Canonical IPv6 normalization prevents representation variants bypassing limits.
+    assert client_address(legit) == "2001:db8::1"
+
+    # Duplicate or malformed platform header is ignored and falls back safely.
+    dup = _make_request(
+        "10.2.3.4",
+        [
+            ("True-Client-IP", "1.1.1.1"),
+            ("True-Client-IP", "2.2.2.2"),
+            ("X-Forwarded-For", "198.51.100.88, 10.2.3.4"),
+        ],
+    )
+    assert client_address(dup) == "198.51.100.88"
+
+    malformed = _make_request(
+        "10.2.3.4",
+        [
+            ("True-Client-IP", "1.1.1.1, 2.2.2.2"),
+            ("X-Forwarded-For", "bad-value"),
+        ],
+    )
+    assert client_address(malformed) == "10.2.3.4"
+
+
+def test_wildcard_trusted_proxies_refused_in_production_and_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from app.core.rate_limit import client_address
+
+    monkeypatch.setenv("JWT_SECRET_KEY", "x" * 32)
+    monkeypatch.setattr(config.app_settings, "APP_ENV", "production")
+    monkeypatch.setattr(config.app_settings, "TRUSTED_PROXY_IPS", "*")
+    with pytest.raises(RuntimeError, match="TRUSTED_PROXY_IPS"):
+        config.check_production_settings()
+
+    # Even if called directly with "*", forwarded headers are ignored.
+    req = _make_request("10.0.1.5", [("X-Forwarded-For", "1.2.3.4")])
+    assert client_address(req) == "10.0.1.5"
+
+
+def _with_peer(target_app, peer_ip: str):
+    async def wrapper(scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            scope = {**scope, "client": (peer_ip, 12345)}
+        await target_app(scope, receive, send)
+
+    return wrapper
+
+
+def test_spoofed_xff_cannot_bypass_login_or_registration_rate_limits(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    _register(client)
+    monkeypatch.setattr(
+        config.app_settings,
+        "TRUSTED_PROXY_IPS",
+        "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    )
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "True-Client-IP")
+    monkeypatch.setattr("app.routers.auth.login_attempts._limit", 3)
+    monkeypatch.setattr("app.routers.auth.registrations._limit", 2)
+
+    proxied = TestClient(_with_peer(app, "10.10.0.5"))
+
+    # Attacker rotates forged leftmost XFF values on every login from the same real IP.
+    for attempt in range(3):
+        res = proxied.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": "wrong-password"},
+            headers={
+                "True-Client-IP": "198.51.100.77",
+                "X-Forwarded-For": f"203.0.113.{attempt + 1}, 198.51.100.77, 10.10.0.5",
+            },
+        )
+        assert res.status_code == 401
+
+    blocked_login = proxied.post(
+        "/auth/session",
+        data={"username": EMAIL, "password": PASSWORD},
+        headers={
+            "True-Client-IP": "198.51.100.77",
+            "X-Forwarded-For": "203.0.113.250, 198.51.100.77, 10.10.0.5",
+        },
+    )
+    assert blocked_login.status_code == 429
+
+    # Another legitimate Render visitor still gets their own bucket.
+    other_visitor = proxied.post(
+        "/auth/session",
+        data={"username": EMAIL, "password": PASSWORD},
+        headers={
+            "True-Client-IP": "192.0.2.55",
+            "X-Forwarded-For": "192.0.2.55, 10.10.0.5",
+        },
+    )
+    assert other_visitor.status_code == 200
+
+    # Rotating forged leftmost XFF without True-Client-IP cannot bypass registration limit.
+    for idx in range(2):
+        res = proxied.post(
+            "/auth/register",
+            json={
+                "name": f"User {idx}",
+                "email": f"u{idx}@example.com",
+                "password": PASSWORD,
+            },
+            headers={"X-Forwarded-For": f"1.2.3.{idx + 1}, 198.51.100.77, 10.10.0.5"},
+        )
+        assert res.status_code == 201
+
+    blocked_reg = proxied.post(
+        "/auth/register",
+        json={"name": "User 3", "email": "u3@example.com", "password": PASSWORD},
+        headers={"X-Forwarded-For": "8.8.8.8, 198.51.100.77, 10.10.0.5"},
+    )
+    assert blocked_reg.status_code == 429
+
+    # Direct bypass attempt with spoofed headers hits limit keyed to real socket IP.
+    direct_client = TestClient(_with_peer(app, "203.0.113.99"))
+    for idx in range(2):
+        res = direct_client.post(
+            "/auth/register",
+            json={
+                "name": f"Direct {idx}",
+                "email": f"d{idx}@example.com",
+                "password": PASSWORD,
+            },
+            headers={
+                "True-Client-IP": f"198.51.100.{idx + 10}",
+                "X-Forwarded-For": f"198.51.100.{idx + 20}",
+            },
+        )
+        assert res.status_code == 201
+    assert (
+        direct_client.post(
+            "/auth/register",
+            json={"name": "Direct 3", "email": "d3@example.com", "password": PASSWORD},
+            headers={
+                "True-Client-IP": "198.51.100.99",
+                "X-Forwarded-For": "198.51.100.100",
+            },
+        ).status_code
+        == 429
+    )
+
+
+def test_render_failsafe_empty_proxy_settings_use_tcp_peer_and_enforce_limits(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from app.core.rate_limit import client_address
+
+    _register(client)
+    monkeypatch.setattr(config.app_settings, "TRUSTED_PROXY_IPS", "")
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "")
+    monkeypatch.setattr("app.routers.auth.login_failures._limit", 3)
+    monkeypatch.setattr("app.routers.auth.registrations._limit", 2)
+
+    req = _make_request(
+        "10.10.0.5",
+        [
+            ("X-Forwarded-For", "198.51.100.10, 10.0.0.1"),
+            ("True-Client-IP", "198.51.100.20"),
+            ("CF-Connecting-IP", "198.51.100.30"),
+        ],
+    )
+    assert client_address(req) == "10.10.0.5"
+
+    render_client = TestClient(_with_peer(app, "10.10.0.5"))
+
+    # Per-account login failure limits enforce despite rotating forged headers.
+    for attempt in range(3):
+        res = render_client.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": "wrong-password"},
+            headers={
+                "X-Forwarded-For": f"203.0.113.{attempt + 1}",
+                "True-Client-IP": f"198.51.100.{attempt + 1}",
+                "CF-Connecting-IP": f"192.0.2.{attempt + 1}",
+            },
+        )
+        assert res.status_code == 401
+
+    assert (
+        render_client.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": PASSWORD},
+            headers={
+                "X-Forwarded-For": "203.0.113.250",
+                "True-Client-IP": "198.51.100.250",
+                "CF-Connecting-IP": "192.0.2.250",
+            },
+        ).status_code
+        == 429
+    )
+
+    # Registration limits still enforce against TCP peer regardless of forwarded headers.
+    for idx in range(2):
+        res = render_client.post(
+            "/auth/register",
+            json={
+                "name": f"Render {idx}",
+                "email": f"render{idx}@example.com",
+                "password": PASSWORD,
+            },
+            headers={
+                "X-Forwarded-For": f"203.0.113.{idx + 10}",
+                "True-Client-IP": f"198.51.100.{idx + 10}",
+                "CF-Connecting-IP": f"192.0.2.{idx + 10}",
+            },
+        )
+        assert res.status_code == 201
+
+    assert (
+        render_client.post(
+            "/auth/register",
+            json={
+                "name": "Render 3",
+                "email": "render3@example.com",
+                "password": PASSWORD,
+            },
+            headers={
+                "X-Forwarded-For": "8.8.8.8",
+                "True-Client-IP": "8.8.4.4",
+                "CF-Connecting-IP": "1.1.1.1",
+            },
+        ).status_code
+        == 429
+    )

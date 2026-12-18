@@ -276,6 +276,8 @@ Backend settings are read from the environment or `backend/.env`.
 | `SESSION_IDLE_MINUTES` | `480` | The website signs out after this long without use |
 | `SESSION_MAX_HOURS` | `168` | And after this long in any case |
 | `FRONTEND_DIST` | `../frontend/dist` | Folder with the built website, for `app.server` |
+| `TRUSTED_PROXY_IPS` | empty | Comma-separated proxy IPs/CIDRs trusted to forward client IPs (never `*`) |
+| `CLIENT_IP_HEADER` | empty | Optional edge-verified single-IP header name (e.g. `True-Client-IP` on Render) |
 | `REQUIREMENT_SUGGESTIONS` | `off` | `rules` or `rules_and_ai` tries out suggested requirements. Both are below the quality bar, so `production` refuses to start unless this is `off` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
 | `OLLAMA_MODEL` | `qwen2.5:1.5b` | |

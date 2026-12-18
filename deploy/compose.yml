@@ -41,8 +41,8 @@ services:
     <<: *app
     environment:
       <<: *app-environment
-      # Believe visitor addresses only when a proxy on this machine reports them.
-      FORWARDED_ALLOW_IPS: 127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # Believe forwarded client IPs only when a proxy on this host or private network reports them.
+      TRUSTED_PROXY_IPS: 127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     # Reachable from this machine only. The HTTPS proxy is the public entrance.
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"

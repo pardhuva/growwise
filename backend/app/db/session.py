@@ -13,10 +13,19 @@ class Settings(BaseSettings):
     )
 
 
+def normalize_database_url(url: str) -> str:
+    """Use psycopg 3 when a host (such as Neon) provides a bare postgres URL."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    return url
+
+
 settings = Settings()
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    normalize_database_url(settings.DATABASE_URL),
     pool_pre_ping=True,
     # Keeps query values, such as emails, out of error messages and logs.
     hide_parameters=True,
