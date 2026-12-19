@@ -121,7 +121,9 @@ function describeJob(job) {
   ].filter(Boolean);
   return [
     job.total_count > 0
-      ? `${job.met_count} of ${job.total_count} requirements met`
+      ? `${job.met_count} of ${job.total_count} ${
+          job.total_count === 1 ? "skill check" : "skill checks"
+        } met`
       : "Nothing here that Growwise can check",
     ...unconfirmed,
     job.readiness_percentage !== null &&

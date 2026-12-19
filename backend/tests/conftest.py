@@ -65,6 +65,8 @@ def fresh_rate_limits() -> None:
     for limiter in (
         rate_limit.login_attempts,
         rate_limit.login_failures,
+        rate_limit.account_login_failures,
+        rate_limit.known_client_login_failures,
         rate_limit.registrations,
         rate_limit.suggestion_runs,
         rate_limit.agent_runs,

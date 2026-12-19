@@ -4,14 +4,22 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import app_settings
 from app.core.rate_limit import (
+    account_login_failures,
     client_address,
+    known_client_login_failures,
     login_attempts,
     login_failures,
     registrations,
 )
 from app.core.security import create_access_token, hash_password, verify_password
-from app.core.sessions import end_session, start_session
+from app.core.sessions import (
+    end_session,
+    read_known_client,
+    set_known_client,
+    start_session,
+)
 from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.models.user import User
@@ -32,6 +40,7 @@ _UNKNOWN_USER_HASH = hash_password("no account has this password")
 def register_user(
     user_data: RegisterRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     """Register a new active user with an Argon2-hashed password."""
@@ -67,6 +76,7 @@ def register_user(
             detail="Email already registered",
         )
 
+    set_known_client(response, new_user.email)
     return new_user
 
 
@@ -79,9 +89,21 @@ def _authenticate(
     normalized_email = form_data.username.strip().lower()
     address = client_address(request)
     failure_key = f"{address} {normalized_email}"
+    use_account_cap = not app_settings.TRUSTED_PROXY_IPS.strip()
+    known_client_id = (
+        read_known_client(request, normalized_email) if use_account_cap else None
+    )
+    known_client_key = (
+        f"{known_client_id} {normalized_email}" if known_client_id else None
+    )
     login_attempts.hit(address)
     # Counted before checking the password, and forgotten if it is correct.
     login_failures.hit(failure_key)
+    if use_account_cap:
+        if known_client_key is not None:
+            known_client_login_failures.hit(known_client_key)
+        else:
+            account_login_failures.hit(normalized_email)
 
     user = (
         db.query(User)
@@ -104,6 +126,10 @@ def _authenticate(
         )
 
     login_failures.reset(failure_key)
+    if known_client_key is not None:
+        known_client_login_failures.reset(known_client_key)
+    # Valid password proof clears any unrecognized-device lock for this account.
+    account_login_failures.reset(normalized_email)
     return user
 
 
@@ -130,6 +156,7 @@ def start_web_session(
     """Sign the web app in with a cookie that scripts cannot read."""
     user = _authenticate(request, form_data, db)
     start_session(db, response, user.id)
+    set_known_client(response, user.email)
     return user
 
 

@@ -108,7 +108,8 @@ function Lesson({ step }) {
         </p>
         <p className="banner banner-warning">
           This does not look like a question about {skill}, so the tutor did not answer
-          it. If it is one, ask again and name the part of {skill} that you mean.
+          it. If it is one, try asking again and name the concept or topic inside{" "}
+          {skill} that you mean.
         </p>
       </li>
     );
@@ -119,16 +120,19 @@ function Lesson({ step }) {
         {asked}
         <p className="banner banner-warning">
           Growwise has no checked note that answers this, so the tutor does not guess.
-          Look in the official documentation, or ask about one of the topics below.
+          Look in the official documentation, or ask about one of the covered topics
+          below.
         </p>
-        <details>
-          <summary>What the notes on {skill} cover</summary>
-          <ul>
-            {topics.map((topic) => (
-              <li key={topic}>{topic}</li>
-            ))}
-          </ul>
-        </details>
+        {topics.length > 0 && (
+          <details open>
+            <summary>What the notes on {skill} cover</summary>
+            <ul>
+              {topics.map((topic) => (
+                <li key={topic}>{topic}</li>
+              ))}
+            </ul>
+          </details>
+        )}
       </li>
     );
   }
@@ -180,7 +184,14 @@ function Lesson({ step }) {
 }
 
 /** A conversation with the Learning Agent about the job's skills. */
-export default function LearningChat({ steps, skills, firstSkillId, isBusy, onAsk }) {
+export default function LearningChat({
+  steps,
+  skills,
+  firstSkillId,
+  isBusy,
+  aiAvailable = true,
+  onAsk,
+}) {
   const [skillId, setSkillId] = useState(firstSkillId);
   const [question, setQuestion] = useState("");
   const turns = steps.filter((step) => step.action === "explain");
@@ -214,6 +225,12 @@ export default function LearningChat({ steps, skills, firstSkillId, isBusy, onAs
           {describeAgentError(last.error)} Try asking again.
         </p>
       )}
+      {!aiAvailable && (
+        <p className="banner banner-warning">
+          AI Tutor answers are disabled because the AI model is offline on the
+          server. Check the verified notes above or review the skill on your job page.
+        </p>
+      )}
       <form className="stack-form" onSubmit={ask}>
         <SkillSelect
           id="tutor-skill"
@@ -230,13 +247,18 @@ export default function LearningChat({ steps, skills, firstSkillId, isBusy, onAs
             maxLength={500}
             placeholder="For example: can you show me a simple example?"
             value={question}
+            disabled={!aiAvailable}
             onChange={(event) => setQuestion(event.target.value)}
           />
         </div>
         <button
           type="submit"
           className="btn-primary"
-          disabled={isBusy || (asked !== "" && asked.length < MIN_QUESTION_LENGTH)}
+          disabled={
+            !aiAvailable ||
+            isBusy ||
+            (asked !== "" && asked.length < MIN_QUESTION_LENGTH)
+          }
         >
           {asked ? "Ask the Tutor" : "Explain This Skill"}
         </button>

@@ -4,6 +4,7 @@ import {
   answerInterviewer,
   askInterviewer,
   askTutor,
+  getAiHealth,
   getWorkspace,
   startAgents,
 } from "../../services/agentService";
@@ -21,14 +22,16 @@ const POLL_MILLISECONDS = 2000;
 /** The four agents' work on one job. */
 export default function AgentWorkspace({ opportunityId }) {
   const [data, setData] = useState(null);
+  const [aiHealth, setAiHealth] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const load = useCallback(
     () =>
-      getWorkspace(opportunityId).then(
-        (loaded) => {
+      Promise.all([getWorkspace(opportunityId), getAiHealth()]).then(
+        ([loaded, health]) => {
           setData(loaded);
+          if (health !== null) setAiHealth(health);
           setErrorMessage("");
         },
         (error) =>
@@ -69,6 +72,7 @@ export default function AgentWorkspace({ opportunityId }) {
 
   const isBusy = isWorking || isSending;
   const isRunning = run?.status === "running";
+  const aiAvailable = aiHealth ? Boolean(aiHealth.available && aiHealth.model_available) : true;
   const findings = run && withOutput(run.steps, "analyse")[0];
   const plan = run && withOutput(run.steps, "plan")[0];
   const skills = findings?.output.facts.skills ?? [];
@@ -88,12 +92,19 @@ export default function AgentWorkspace({ opportunityId }) {
       <section className="card" aria-labelledby="agents-heading">
         <h2 id="agents-heading">Your Agents</h2>
         {!data && !errorMessage && <p>Loading...</p>}
+        {data && !aiAvailable && (
+          <p className="banner banner-warning" role="status">
+            The AI model is currently unavailable on this server. Your deterministic
+            opportunity breakdown and preparation plan remain available, while AI
+            summaries, AI Tutor answers, and AI-graded interview feedback are
+            disabled until the model is online.
+          </p>
+        )}
         {data && !run && (
           <p>
-            Four agents work one after another on this job. One reads your
-            requirements, one plans, one teaches and one interviews you. It takes a
-            few minutes, because the AI model runs on this server and not in the
-            cloud.
+            {aiAvailable
+              ? "Four agents work one after another on this job. One reads your requirements, one plans, one teaches and one interviews you. It takes a few minutes, because the AI model runs on this server and not in the cloud."
+              : "Growwise can still build your rules-based breakdown and preparation plan from your confirmed requirements and assessment evidence."}
           </p>
         )}
         {run && <AgentProgress run={run} />}
@@ -117,7 +128,15 @@ export default function AgentWorkspace({ opportunityId }) {
                 attempt(() => startAgents(opportunityId), "Could not start the agents.")
               }
             >
-              {isRunning ? "Working..." : run ? "Run Again" : "Start the Agents"}
+              {isRunning
+                ? "Working..."
+                : !aiAvailable
+                  ? run
+                    ? "Rebuild Breakdown & Plan"
+                    : "Build Breakdown & Plan"
+                  : run
+                    ? "Run Again"
+                    : "Start the Agents"}
             </button>
             <Link
               to={`/opportunities/${opportunityId}`}
@@ -144,6 +163,7 @@ export default function AgentWorkspace({ opportunityId }) {
             skills={skills}
             firstSkillId={firstSkillId}
             isBusy={isBusy}
+            aiAvailable={aiAvailable}
             onAsk={(skillId, question) =>
               attempt(
                 () => askTutor(opportunityId, skillId, question),
@@ -156,6 +176,7 @@ export default function AgentWorkspace({ opportunityId }) {
             skills={skills}
             firstSkillId={firstSkillId}
             isBusy={isBusy}
+            aiAvailable={aiAvailable}
             onAskMe={(skillId) =>
               attempt(
                 () => askInterviewer(opportunityId, skillId),

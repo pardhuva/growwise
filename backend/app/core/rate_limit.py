@@ -76,6 +76,14 @@ FIFTEEN_MINUTES = 15 * 60
 # Failed logins for one account from one address. Counting per address as well
 # means a stranger cannot lock a student out of their own account.
 login_failures = AttemptLimiter(limit=10, window_seconds=FIFTEEN_MINUTES)
+# Behind an opaque reverse proxy without TRUSTED_PROXY_IPS (such as Render),
+# connections from one user can rotate across multiple proxy peer IPs. Enforce a
+# per-account cap on unrecognized clients when proxy IPs are not configured so
+# proxy rotation cannot bypass brute-force throttling, while recognized
+# browsers (holding a signed known-client cookie for that account) use a
+# separate device-scoped limiter so strangers cannot lock them out.
+account_login_failures = AttemptLimiter(limit=10, window_seconds=FIFTEEN_MINUTES)
+known_client_login_failures = AttemptLimiter(limit=10, window_seconds=FIFTEEN_MINUTES)
 # All logins and registrations from one address. These are generous, because a
 # whole college can share one address.
 login_attempts = AttemptLimiter(limit=200, window_seconds=FIFTEEN_MINUTES)

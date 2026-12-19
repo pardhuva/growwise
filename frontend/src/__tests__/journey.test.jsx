@@ -142,7 +142,7 @@ describe("Dashboard", () => {
       "/a-page-that-does-not-exist"
     );
     const [first, second] = (
-      await screen.findAllByText(/1 of 5 requirements met/)
+      await screen.findAllByText(/1 of 5 skill checks met/)
     ).map((element) => element.closest("li"));
     expect(first).toHaveTextContent("3 not verified yet · 1 not covered by Growwise");
     expect(first).not.toHaveTextContent("Readiness");

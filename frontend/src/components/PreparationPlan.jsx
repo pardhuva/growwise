@@ -96,19 +96,24 @@ function Step({ step, hasTime, isUpdating, onToggle }) {
 }
 
 /** What to study for one job, in order. Changes with the student's evidence. */
-export default function PreparationPlan({ opportunityId }) {
-  const [plan, setPlan] = useState(null);
+export default function PreparationPlan({ opportunityId, initialPlan }) {
+  const [fetchedPlan, setFetchedPlan] = useState(null);
+  const [updatedPlan, setUpdatedPlan] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [toggleError, setToggleError] = useState("");
   const [updatingKey, setUpdatingKey] = useState(null);
+  const plan = updatedPlan ?? initialPlan ?? fetchedPlan;
   const sectionRef = useScrollToHash("plan", plan !== null);
 
   useEffect(() => {
+    if (initialPlan !== undefined) {
+      return undefined;
+    }
     const controller = new AbortController();
     let isCurrent = true;
     getPreparationPlan(opportunityId, { signal: controller.signal }).then(
       (loaded) => {
-        if (isCurrent) setPlan(loaded);
+        if (isCurrent) setFetchedPlan(loaded);
       },
       (error) => {
         if (!isCurrent || isRequestCanceled(error)) return;
@@ -119,7 +124,7 @@ export default function PreparationPlan({ opportunityId }) {
       isCurrent = false;
       controller.abort();
     };
-  }, [opportunityId]);
+  }, [opportunityId, initialPlan]);
 
   const handleToggle = async (taskKey, nextCompleted) => {
     setToggleError("");
@@ -130,9 +135,10 @@ export default function PreparationPlan({ opportunityId }) {
         taskKey,
         nextCompleted
       );
-      setPlan((current) => {
-        if (!current) return current;
-        const steps = current.steps.map((item) => {
+      setUpdatedPlan((current) => {
+        const base = current ?? initialPlan ?? fetchedPlan;
+        if (!base) return base;
+        const steps = base.steps.map((item) => {
           const itemKey = item.task_key || `study:${item.skill_id}`;
           if (itemKey !== taskKey) return item;
           return {
@@ -142,7 +148,7 @@ export default function PreparationPlan({ opportunityId }) {
           };
         });
         return {
-          ...current,
+          ...base,
           steps,
           completed_tasks_count: updated.completed_tasks_count,
           total_tasks_count: updated.total_tasks_count,

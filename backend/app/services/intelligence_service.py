@@ -304,6 +304,47 @@ def _score_evidence(
     )
 
 
+def _apply_score_to_state(
+    state: StudentSkillState,
+    all_events: list[LearningEvidence],
+    ref_now: datetime,
+) -> StudentSkillState:
+    """Compute and apply `StudentSkillState` metrics from all `LearningEvidence`."""
+    last_activity_at = (
+        max(_ensure_utc(ev.recorded_at) for ev in all_events)
+        if all_events
+        else None
+    )
+
+    score = _score_evidence(all_events, ref_now)
+    if score is None:
+        state.proficiency_score = None
+        state.proficiency_band = "untested"
+        state.confidence_score = 0.0
+        state.confidence_level = "low"
+        state.evidence_count = 0
+        state.graded_questions_count = 0
+        state.correct_questions_count = 0
+        state.evidence_units = 0.0
+        state.last_assessed_at = None
+        state.last_activity_at = last_activity_at
+        state.updated_at = ref_now
+        return state
+
+    state.proficiency_score = score.proficiency_score
+    state.proficiency_band = score.proficiency_band
+    state.confidence_score = score.confidence_score
+    state.confidence_level = score.confidence_level
+    state.evidence_count = score.session_count
+    state.graded_questions_count = score.graded_count
+    state.correct_questions_count = score.correct_count
+    state.evidence_units = score.evidence_units
+    state.last_assessed_at = score.last_assessed_at
+    state.last_activity_at = last_activity_at
+    state.updated_at = ref_now
+    return state
+
+
 def recompute_student_skill_state(
     db: Session,
     user_id: int,
@@ -336,39 +377,7 @@ def recompute_student_skill_state(
         state = StudentSkillState(user_id=user_id, skill_id=skill_id)
         db.add(state)
 
-    last_activity_at = (
-        max(_ensure_utc(ev.recorded_at) for ev in all_events)
-        if all_events
-        else None
-    )
-
-    score = _score_evidence(all_events, ref_now)
-    if score is None:
-        state.proficiency_score = None
-        state.proficiency_band = "untested"
-        state.confidence_score = 0.0
-        state.confidence_level = "low"
-        state.evidence_count = 0
-        state.graded_questions_count = 0
-        state.correct_questions_count = 0
-        state.evidence_units = 0.0
-        state.last_assessed_at = None
-        state.last_activity_at = last_activity_at
-        state.updated_at = ref_now
-        db.flush()
-        return state
-
-    state.proficiency_score = score.proficiency_score
-    state.proficiency_band = score.proficiency_band
-    state.confidence_score = score.confidence_score
-    state.confidence_level = score.confidence_level
-    state.evidence_count = score.session_count
-    state.graded_questions_count = score.graded_count
-    state.correct_questions_count = score.correct_count
-    state.evidence_units = score.evidence_units
-    state.last_assessed_at = score.last_assessed_at
-    state.last_activity_at = last_activity_at
-    state.updated_at = ref_now
+    _apply_score_to_state(state, all_events, ref_now)
     db.flush()
     return state
 
@@ -615,7 +624,12 @@ def record_learning_evidence(
     return updated_state
 
 
-def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
+def record_assessment_intelligence(
+    db: Session,
+    assessment: Assessment,
+    *,
+    pregraded: list[GradedQuestion] | None = None,
+) -> bool:
     """Sync a submitted Phase 3 assessment into Phase 4 intelligence idempotently.
 
     Returns True if new evidence was recorded, False if already synced or not submitted.
@@ -636,7 +650,11 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
     if already_recorded is not None:
         return False
 
-    graded = grade_assessment_evidence(db, assessment)
+    graded = (
+        pregraded
+        if pregraded is not None
+        else grade_assessment_evidence(db, assessment)
+    )
     if not graded:
         return False
 
@@ -651,14 +669,18 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
         "Targeted assessment" if assessment.focus_label else "Baseline assessment"
     )
     affected_skill_ids = sorted({item.skill_id for item in graded})
-    prior_states = {
-        st.skill_id: (st.proficiency_score, st.proficiency_band)
+    existing_states = {
+        st.skill_id: st
         for st in db.query(StudentSkillState)
         .filter(
             StudentSkillState.user_id == assessment.user_id,
             StudentSkillState.skill_id.in_(affected_skill_ids),
         )
         .all()
+    }
+    prior_states = {
+        skill_id: (st.proficiency_score, st.proficiency_band)
+        for skill_id, st in existing_states.items()
     }
 
     for (skill_id, topic_id), items in topic_slices.items():
@@ -701,52 +723,69 @@ def record_assessment_intelligence(db: Session, assessment: Assessment) -> bool:
 
     db.flush()
 
+    events_by_skill: dict[int, list[LearningEvidence]] = defaultdict(list)
+    for ev in (
+        db.query(LearningEvidence)
+        .options(selectinload(LearningEvidence.questions))
+        .filter(
+            LearningEvidence.user_id == assessment.user_id,
+            LearningEvidence.skill_id.in_(affected_skill_ids),
+        )
+        .order_by(LearningEvidence.recorded_at.asc(), LearningEvidence.id.asc())
+        .all()
+    ):
+        events_by_skill[ev.skill_id].append(ev)
+
+    existing_history_skills = {
+        row[0]
+        for row in db.query(SkillProgressHistory.skill_id)
+        .filter(
+            SkillProgressHistory.user_id == assessment.user_id,
+            SkillProgressHistory.source_type == "baseline_assessment",
+            SkillProgressHistory.source_id == assessment.id,
+            SkillProgressHistory.skill_id.in_(affected_skill_ids),
+        )
+        .all()
+    }
+
     for skill_id in affected_skill_ids:
         previous_score, previous_band = prior_states.get(skill_id, (None, "untested"))
+        state = existing_states.get(skill_id)
+        if state is None:
+            state = StudentSkillState(user_id=assessment.user_id, skill_id=skill_id)
+            db.add(state)
 
-        updated = recompute_student_skill_state(
-            db,
-            user_id=assessment.user_id,
-            skill_id=skill_id,
-            now=recorded_at,
-        )
+        updated = _apply_score_to_state(state, events_by_skill[skill_id], recorded_at)
 
         counted = [
             item
             for item in graded
             if item.skill_id == skill_id and item.counts_as_evidence
         ]
-        if counted and updated.proficiency_score is not None:
+        if (
+            counted
+            and updated.proficiency_score is not None
+            and skill_id not in existing_history_skills
+        ):
             s_correct = sum(1 for item in counted if item.is_correct)
-            existing_hist = (
-                db.query(SkillProgressHistory.id)
-                .filter(
-                    SkillProgressHistory.user_id == assessment.user_id,
-                    SkillProgressHistory.skill_id == skill_id,
-                    SkillProgressHistory.source_type == "baseline_assessment",
-                    SkillProgressHistory.source_id == assessment.id,
+            db.add(
+                SkillProgressHistory(
+                    user_id=assessment.user_id,
+                    skill_id=skill_id,
+                    source_type="baseline_assessment",
+                    source_id=assessment.id,
+                    previous_score=previous_score,
+                    new_score=updated.proficiency_score,
+                    previous_band=previous_band,
+                    new_band=updated.proficiency_band,
+                    confidence_after=updated.confidence_score,
+                    summary_reason=(
+                        f"{assessment_name} #{assessment.attempt_number}: "
+                        f"{s_correct}/{len(counted)} correct"
+                    ),
+                    recorded_at=recorded_at,
                 )
-                .first()
             )
-            if existing_hist is None:
-                db.add(
-                    SkillProgressHistory(
-                        user_id=assessment.user_id,
-                        skill_id=skill_id,
-                        source_type="baseline_assessment",
-                        source_id=assessment.id,
-                        previous_score=previous_score,
-                        new_score=updated.proficiency_score,
-                        previous_band=previous_band,
-                        new_band=updated.proficiency_band,
-                        confidence_after=updated.confidence_score,
-                        summary_reason=(
-                            f"{assessment_name} #{assessment.attempt_number}: "
-                            f"{s_correct}/{len(counted)} correct"
-                        ),
-                        recorded_at=recorded_at,
-                    )
-                )
 
     db.flush()
     return True

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { previewTargetedAssessment } from "../services/assessmentService";
 import { listSkills } from "../services/catalogService";
+import { getPreparationPlan } from "../services/journeyService";
 import {
   addRequirement,
   deleteRequirement,
@@ -197,10 +198,11 @@ export default function OpportunityReadiness({ opportunityId }) {
       getGapReport(opportunityId),
       previewTargetedAssessment(opportunityId),
       listSkills(),
+      getPreparationPlan(opportunityId),
     ])
-      .then(([report, preview, skills]) => {
+      .then(([report, preview, skills, plan]) => {
         if (!isCurrent) return;
-        setData({ report, preview, skills });
+        setData({ report, preview, skills, plan });
         setErrorMessage("");
       })
       .catch((error) => {
@@ -262,7 +264,7 @@ export default function OpportunityReadiness({ opportunityId }) {
     return error || <p role="status">Loading your readiness for this job...</p>;
   }
 
-  const { report, preview, skills } = data;
+  const { report, preview, skills, plan } = data;
   return (
     <>
       <section aria-labelledby="readiness-heading">
@@ -310,7 +312,11 @@ export default function OpportunityReadiness({ opportunityId }) {
         opportunityId={opportunityId}
         preview={preview}
       />
-      <PreparationPlan key={`plan-${version}`} opportunityId={opportunityId} />
+      <PreparationPlan
+        key={`plan-${version}`}
+        opportunityId={opportunityId}
+        initialPlan={plan}
+      />
     </>
   );
 }
