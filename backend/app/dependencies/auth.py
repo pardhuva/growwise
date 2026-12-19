@@ -25,8 +25,12 @@ def get_current_user(
 
     if token:
         payload = decode_access_token(token) or {}
-        # A token taken from a cookie would get around logging out.
-        sub = None if "session" in payload else payload.get("sub")
+        # A cookie session or device-recognition token must never work as a Bearer token.
+        sub = (
+            None
+            if ("session" in payload or "purpose" in payload)
+            else payload.get("sub")
+        )
     else:
         sub = read_session(db, request, response)
     if sub is None or isinstance(sub, bool):

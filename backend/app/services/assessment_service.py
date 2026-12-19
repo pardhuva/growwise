@@ -650,9 +650,8 @@ def submit_assessment_answers(
 
     try:
         db.flush()
-        evidence_by_skill = _summarize_evidence_by_skill(
-            grade_assessment_evidence(db, assessment)
-        )
+        graded = grade_assessment_evidence(db, assessment)
+        evidence_by_skill = _summarize_evidence_by_skill(graded)
         for skill_id, stats in skill_stats.items():
             evidence = evidence_by_skill[skill_id]
             db.add(
@@ -670,7 +669,7 @@ def submit_assessment_answers(
                 )
             )
         db.flush()
-        record_assessment_intelligence(db, assessment)
+        record_assessment_intelligence(db, assessment, pregraded=graded)
         db.commit()
     except IntegrityError as exc:
         db.rollback()

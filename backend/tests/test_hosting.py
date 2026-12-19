@@ -23,8 +23,8 @@ EMAIL = "asha@example.com"
 FROM_APP = {APP_HEADER: "1"}
 
 
-def _register(client: TestClient) -> None:
-    body = {"name": "Asha", "email": EMAIL, "password": PASSWORD}
+def _register(client: TestClient, email: str = EMAIL) -> None:
+    body = {"name": "Asha", "email": email, "password": PASSWORD}
     assert client.post("/auth/register", json=body).status_code == 201
 
 
@@ -682,4 +682,256 @@ def test_render_failsafe_empty_proxy_settings_use_tcp_peer_and_enforce_limits(
             },
         ).status_code
         == 429
+    )
+
+
+def test_render_rotating_proxy_peers_cannot_bypass_login_failure_limit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    _register(client)
+    monkeypatch.setattr(config.app_settings, "TRUSTED_PROXY_IPS", "")
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "")
+
+    for attempt in range(10):
+        proxy_client = TestClient(_with_peer(app, f"10.20.{attempt // 4}.{attempt % 4 + 1}"))
+        res = proxy_client.post(
+            "/auth/login",
+            data={"username": EMAIL, "password": "wrong-password"},
+        )
+        assert res.status_code == 401
+
+    eleventh = TestClient(_with_peer(app, "10.20.99.99"))
+    assert (
+        eleventh.post(
+            "/auth/login",
+            data={"username": EMAIL, "password": "wrong-password"},
+        ).status_code
+        == 429
+    )
+    # Unrelated account still succeeds cleanly.
+    assert (
+        eleventh.post(
+            "/auth/login",
+            data={"username": "other@example.com", "password": "wrong-password"},
+        ).status_code
+        == 401
+    )
+
+
+def test_recognized_student_browser_not_locked_out_by_attacker_flood(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from app.core.sessions import KNOWN_CLIENT_COOKIE
+
+    _register(client)
+    monkeypatch.setattr(config.app_settings, "TRUSTED_PROXY_IPS", "")
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "")
+
+    # Alice signs in from her real browser and logs out; browser retains known-client cookie.
+    alice_browser = TestClient(_with_peer(app, "10.30.0.1"))
+    login_res = alice_browser.post(
+        "/auth/session",
+        data={"username": EMAIL, "password": PASSWORD},
+    )
+    assert login_res.status_code == 200
+    known_cookie = login_res.cookies.get(KNOWN_CLIENT_COOKIE)
+    assert known_cookie
+    assert alice_browser.delete("/auth/session", headers={"X-Growwise-App": "1"}).status_code == 204
+
+    # Known-client cookie cannot authenticate as Bearer token or session cookie.
+    assert (
+        alice_browser.get(
+            "/auth/me", headers={"Authorization": f"Bearer {known_cookie}"}
+        ).status_code
+        == 401
+    )
+
+    # Attacker floods Alice's email across rotating Render proxy IPs without Alice's cookie.
+    for attempt in range(10):
+        attacker = TestClient(_with_peer(app, f"10.40.{attempt}.{attempt + 1}"))
+        assert (
+            attacker.post(
+                "/auth/session",
+                data={"username": EMAIL, "password": "wrong-password"},
+            ).status_code
+            == 401
+        )
+    attacker_blocked = TestClient(_with_peer(app, "10.40.99.99"))
+    assert (
+        attacker_blocked.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": PASSWORD},
+        ).status_code
+        == 429
+    )
+
+    # Another user's known-client cookie (Bob) or tampered cookie cannot bypass Alice's
+    # active account cap while unrecognized devices are throttled.
+    _register(client, email="bob@example.com")
+    bob_res = alice_browser.post(
+        "/auth/session",
+        data={"username": "bob@example.com", "password": PASSWORD},
+    )
+    assert bob_res.status_code == 200
+    bob_cookie = bob_res.cookies.get(KNOWN_CLIENT_COOKIE)
+    assert bob_cookie
+
+    bob_attacker = TestClient(_with_peer(app, "10.60.1.1"))
+    bob_attacker.cookies.set(KNOWN_CLIENT_COOKIE, bob_cookie)
+    assert (
+        bob_attacker.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": PASSWORD},
+        ).status_code
+        == 429
+    )
+
+    tampered = TestClient(_with_peer(app, "10.60.1.2"))
+    tampered.cookies.set(KNOWN_CLIENT_COOKIE, f"{known_cookie}tamper")
+    assert (
+        tampered.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": PASSWORD},
+        ).status_code
+        == 429
+    )
+
+    # Alice's recognized browser can still sign in cleanly even from a rotated proxy peer IP,
+    # and proving the password resets the unrecognized-device throttle.
+    alice_rotated = TestClient(_with_peer(app, "10.50.1.7"))
+    alice_rotated.cookies.set(KNOWN_CLIENT_COOKIE, known_cookie)
+    assert (
+        alice_rotated.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": PASSWORD},
+        ).status_code
+        == 200
+    )
+
+    # Even a stolen known-client cookie is rate-limited to 10 bad attempts for that cookie.
+    stolen = TestClient(_with_peer(app, "10.70.1.1"))
+    stolen.cookies.set(KNOWN_CLIENT_COOKIE, known_cookie)
+    for idx in range(10):
+        stolen_rotated = TestClient(_with_peer(app, f"10.70.{idx}.9"))
+        stolen_rotated.cookies.set(KNOWN_CLIENT_COOKIE, known_cookie)
+        assert (
+            stolen_rotated.post(
+                "/auth/session",
+                data={"username": EMAIL, "password": "wrong-password"},
+            ).status_code
+            == 401
+        )
+    stolen_final = TestClient(_with_peer(app, "10.70.99.99"))
+    stolen_final.cookies.set(KNOWN_CLIENT_COOKIE, known_cookie)
+    assert (
+        stolen_final.post(
+            "/auth/session",
+            data={"username": EMAIL, "password": PASSWORD},
+        ).status_code
+        == 429
+    )
+
+
+def test_first_time_login_after_registration_and_new_device_behavior(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from app.core.sessions import KNOWN_CLIENT_COOKIE
+
+    monkeypatch.setattr(config.app_settings, "TRUSTED_PROXY_IPS", "")
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "")
+
+    # 1. Fresh registration sets known-client recognition so first-time login in that
+    # browser stays immune to an attacker flooding the email right after signup.
+    student_browser = TestClient(_with_peer(app, "10.80.0.1"))
+    reg = student_browser.post(
+        "/auth/register",
+        json={"name": "First Login", "email": "first@example.com", "password": PASSWORD},
+    )
+    assert reg.status_code == 201
+    assert reg.cookies.get(KNOWN_CLIENT_COOKIE)
+
+    for attempt in range(10):
+        attacker = TestClient(_with_peer(app, f"10.81.{attempt}.{attempt + 1}"))
+        assert (
+            attacker.post(
+                "/auth/session",
+                data={"username": "first@example.com", "password": "wrong-password"},
+            ).status_code
+            == 401
+        )
+
+    # New unrecognized device is blocked during the active flood (fail-closed: never an oracle).
+    unrecognized_new_device = TestClient(_with_peer(app, "10.82.0.5"))
+    assert (
+        unrecognized_new_device.post(
+            "/auth/session",
+            data={"username": "first@example.com", "password": PASSWORD},
+        ).status_code
+        == 429
+    )
+
+    # The student's registering browser completes first-time login even via a rotated peer,
+    # and proving the password safely clears the unrecognized-device block for their new device.
+    student_rotated = TestClient(_with_peer(app, "10.80.9.9"))
+    student_rotated.cookies.set(
+        KNOWN_CLIENT_COOKIE, reg.cookies.get(KNOWN_CLIENT_COOKIE)
+    )
+    assert (
+        student_rotated.post(
+            "/auth/session",
+            data={"username": "first@example.com", "password": PASSWORD},
+        ).status_code
+        == 200
+    )
+    assert (
+        unrecognized_new_device.post(
+            "/auth/session",
+            data={"username": "first@example.com", "password": PASSWORD},
+        ).status_code
+        == 200
+    )
+
+
+def test_trusted_proxy_ip_prevents_new_device_lockout_by_external_attacker(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    _register(client, email="trusted@example.com")
+    monkeypatch.setattr(
+        config.app_settings,
+        "TRUSTED_PROXY_IPS",
+        "127.0.0.1,::1,10.0.0.0/8",
+    )
+    monkeypatch.setattr(config.app_settings, "CLIENT_IP_HEADER", "")
+
+    # Attacker from 203.0.113.50 exhausts limit on their own client IP.
+    for _ in range(10):
+        attacker = TestClient(_with_peer(app, "10.1.0.2"))
+        assert (
+            attacker.post(
+                "/auth/session",
+                data={"username": "trusted@example.com", "password": "wrong-password"},
+                headers={"X-Forwarded-For": "203.0.113.50, 10.1.0.2"},
+            ).status_code
+            == 401
+        )
+    assert (
+        TestClient(_with_peer(app, "10.1.0.3"))
+        .post(
+            "/auth/session",
+            data={"username": "trusted@example.com", "password": PASSWORD},
+            headers={"X-Forwarded-For": "203.0.113.50, 10.1.0.3"},
+        )
+        .status_code
+        == 429
+    )
+
+    # Legitimate new device from a different client IP logs in cleanly with zero cookies.
+    new_device = TestClient(_with_peer(app, "10.1.0.4"))
+    assert (
+        new_device.post(
+            "/auth/session",
+            data={"username": "trusted@example.com", "password": PASSWORD},
+            headers={"X-Forwarded-For": "198.51.100.44, 10.1.0.4"},
+        ).status_code
+        == 200
     )

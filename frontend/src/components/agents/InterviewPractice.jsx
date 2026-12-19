@@ -90,7 +90,7 @@ function Feedback({ step, asked }) {
   );
 }
 
-function Question({ asked, evaluation, isBusy, onAnswer }) {
+function Question({ asked, evaluation, isBusy, aiAvailable, onAnswer }) {
   const [answer, setAnswer] = useState("");
   const submit = (event) => {
     event.preventDefault();
@@ -124,12 +124,18 @@ function Question({ asked, evaluation, isBusy, onAnswer }) {
               rows={6}
               maxLength={3000}
               value={answer}
+              disabled={!aiAvailable}
               onChange={(event) => setAnswer(event.target.value)}
             />
             <span className="field-hint">
               Answer in 3 to 6 sentences, as you would in an interview.
             </span>
           </div>
+          {!aiAvailable && (
+            <p className="banner banner-warning">
+              AI interview grading is unavailable while the AI model is offline.
+            </p>
+          )}
           {evaluation?.status === "failed" && (
             <p className="banner banner-error" role="alert">
               {describeAgentError(evaluation.error)} Your answer was not judged. Try
@@ -144,7 +150,7 @@ function Question({ asked, evaluation, isBusy, onAnswer }) {
           <button
             type="submit"
             className="btn-primary"
-            disabled={isBusy || !answer.trim()}
+            disabled={!aiAvailable || isBusy || !answer.trim()}
           >
             Get Feedback
           </button>
@@ -160,6 +166,7 @@ export default function InterviewPractice({
   skills,
   firstSkillId,
   isBusy,
+  aiAvailable = true,
   onAskMe,
   onAnswer,
 }) {
@@ -186,6 +193,7 @@ export default function InterviewPractice({
           asked={current}
           evaluation={evaluations.get(current.id)}
           isBusy={isBusy}
+          aiAvailable={aiAvailable}
           onAnswer={onAnswer}
         />
       )}
@@ -195,6 +203,12 @@ export default function InterviewPractice({
       {asks.at(-1)?.status === "failed" && (
         <p className="banner banner-error" role="alert">
           {describeAgentError(asks.at(-1).error)} Ask for a question again.
+        </p>
+      )}
+      {!aiAvailable && (
+        <p className="banner banner-warning">
+          Mock interview question generation and feedback are unavailable while the AI
+          model is offline on the server.
         </p>
       )}
       <form
@@ -211,7 +225,11 @@ export default function InterviewPractice({
           value={skillId}
           onChange={setSkillId}
         />
-        <button type="submit" className="btn-secondary" disabled={isBusy}>
+        <button
+          type="submit"
+          className="btn-secondary"
+          disabled={!aiAvailable || isBusy}
+        >
           {current ? "Ask Me Another Question" : "Ask Me a Question"}
         </button>
       </form>

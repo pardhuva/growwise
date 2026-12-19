@@ -95,7 +95,7 @@ test("a new student goes from a job to a readiness report", async ({ page, conte
   await page.getByLabel("Application Status").selectOption("Preparing");
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByText(/of 2 requirements met/)).toBeVisible();
+  await expect(page.getByText(/of 2 skill checks met/)).toBeVisible();
   await expect(page.getByText("Preparing", { exact: true })).toBeVisible();
 
   // The resume check names what the job needs, and keeps nothing.

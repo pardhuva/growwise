@@ -8,6 +8,23 @@ function agentsUrl(opportunityId) {
 // The student's own day is sent, because the plan starts on it.
 const today = () => ({ params: { today: localToday() } });
 
+export async function getAiHealth() {
+  try {
+    const response = await api.get("/teaching/health");
+    return response.data;
+  } catch (error) {
+    if ([429, 502, 503, 504].includes(error?.response?.status)) {
+      return {
+        status: "unavailable",
+        available: false,
+        model: null,
+        model_available: false,
+      };
+    }
+    return null;
+  }
+}
+
 export async function getWorkspace(opportunityId) {
   const response = await api.get(agentsUrl(opportunityId), today());
   return response.data;

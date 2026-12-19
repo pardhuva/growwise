@@ -176,6 +176,14 @@ async function fakeApi(config) {
   const failure = failWith?.(key);
   if (failure) return reply(failure.status, { detail: failure.detail });
 
+  if (key === "get /teaching/health") {
+    return reply(200, {
+      status: "available",
+      available: true,
+      model: MODEL,
+      model_available: true,
+    });
+  }
   if (key === "get /opportunities") return reply(200, { items: jobs });
   if (key === "get /opportunities/7/plan") {
     return reply(200, {
@@ -587,5 +595,36 @@ describe("AI Preparation Workspace", () => {
     await waitFor(() =>
       expect(screen.getByRole("link", { name: "Add one first" })).toBeInTheDocument()
     );
+  });
+
+  it("detects unavailable AI upfront and disables AI-only tutor and interview actions", async () => {
+    failWith = (key) =>
+      key === "get /teaching/health" && {
+        status: 503,
+        detail: "Local AI service is unavailable.",
+      };
+    const [analysis, plan, learning, interview] = finishedSteps();
+    const down = { error: "unavailable", model: null };
+    workspace = runOf(
+      [
+        { ...analysis, ...down, status: "partial", output: { ...ANALYSIS, summary: null, focus: [] } },
+        { ...plan, ...down, status: "partial" },
+        { ...learning, ...down, status: "partial", output: lesson(null, null) },
+        { ...interview, ...down, status: "failed", output: null },
+      ],
+      "partial"
+    );
+    renderPage();
+
+    expect(
+      await screen.findByText(/currently unavailable on this server/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Rebuild Breakdown & Plan" })
+    ).toBeEnabled();
+    const tutor = within(await card("Learn With Your Tutor"));
+    expect(tutor.getByRole("button", { name: "Explain This Skill" })).toBeDisabled();
+    const mock = within(await card("Mock Interview"));
+    expect(mock.getByRole("button", { name: "Ask Me a Question" })).toBeDisabled();
   });
 });

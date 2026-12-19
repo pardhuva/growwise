@@ -1,12 +1,13 @@
-"""Coordinates the four agents, and records how each one ended.
+"""Coordinates the four agents via LangGraph, and records how each one ended.
 
-A run is a fixed sequence, so agents can never call each other in a loop:
+A run follows a compiled LangGraph StateGraph:
 
-    Opportunity Intelligence -> Planning -> Learning -> Interview
+    Opportunity Intelligence -> Planning -> [conditional: Learning -> Interview | skip]
 
-Each agent receives the checked output of the ones before it. Afterwards the
-student can ask the Learning Agent questions, and practise with the Interview
-Agent. Each of those is one more step, started only by the student.
+Each agent receives the checked output of the ones before it through typed
+shared state. Afterwards the student can ask the Learning Agent questions, and
+practise with the Interview Agent. Each of those is one more step, started only
+by the student.
 
 Every run ends in `_end_run`: after its last step, at the next start of the server, or
 when nothing happened for `STALE_AFTER`. An ended run or step never changes again.
@@ -44,9 +45,9 @@ from app.services.agents.contracts import (
     LearningTurn,
     OpportunityFacts,
     OpportunityInsights,
-    Plan,
     Skill,
 )
+from app.services.agents.graph import PipelineRuntime, run_workspace_pipeline
 from app.services.agents.model import ATTEMPTS, AgentError, AgentModel
 from app.services.agents.retrieval import add_references, get_retriever
 from app.services.llm_service import LLMService
@@ -383,61 +384,37 @@ def perform_run(
     open_session: Callable[[], Session],
     llm: LLMService,
 ) -> None:
-    """Run the four agents in order, in the background."""
+    """Run the four agents in order through the LangGraph StateGraph pipeline."""
     try:
         with open_session() as db:
             run = db.get(AgentRun, run_id)
             if run is None:
                 return
-            step_ids = [step.id for step in run.steps]
+            step_ids = tuple(step.id for step in run.steps[: len(PIPELINE)])
+            if len(step_ids) != len(PIPELINE):
+                return
             job = read_job_context(db, user_id, run.opportunity_id, today)
         model = AgentModel(
             llm,
             max_calls=PIPELINE_CALLS,
             seconds=PIPELINE_SECONDS,
         )
-        worker = _Worker(open_session, model)
-        analyse_id, plan_id, explain_id, ask_id = step_ids
-
-        insights = worker.run(
-            analyse_id, lambda: opportunity.run(job.opportunity, model)
-        ) or OpportunityInsights(facts=job.opportunity)
-        plan = worker.run(plan_id, lambda: planning.run(job.plan, insights, model))
-
-        skill = _first_skill(insights, plan)
-        if skill is None:
-            # No requirement is linked to a skill, so there is nothing to teach.
-            worker.skip(explain_id)
-            worker.skip(ask_id)
-            return
-        with open_session() as db:
-            sources = read_sources(db, user_id, skill)
-            practised = read_practised_questions(db, user_id)
-            previously_asked = read_asked_questions(db, user_id, skill.skill_id)
-        title = job.opportunity.title
-        worker.run(
-            explain_id,
-            lambda: learning.run(
-                add_references(
-                    LearningRequest(skill=skill, job_title=title, sources=sources),
-                    get_retriever(),
-                ),
-                model,
-            ),
+        runtime = PipelineRuntime(
+            worker=_Worker(open_session, model),
+            model=model,
+            open_session=open_session,
+            read_sources=read_sources,
+            read_practised_questions=read_practised_questions,
+            read_asked_questions=read_asked_questions,
+            add_references=add_references,
+            get_retriever=get_retriever,
         )
-        worker.run(
-            ask_id,
-            lambda: interview.next_question(
-                InterviewRequest(
-                    job_title=title,
-                    skill=skill,
-                    topic=skill.topics[len(previously_asked) % len(skill.topics)],
-                    notes=sources,
-                    previously_asked=previously_asked,
-                    practised=practised,
-                ),
-                model,
-            ),
+        run_workspace_pipeline(
+            run_id=run_id,
+            user_id=user_id,
+            job=job,
+            step_ids=step_ids,  # type: ignore[arg-type]
+            runtime=runtime,
         )
     except Exception as exc:
         logger.error(
@@ -446,16 +423,6 @@ def perform_run(
         )
     finally:
         _close_run(open_session, run_id, "error")
-
-
-def _first_skill(insights: OpportunityInsights, plan: Plan | None) -> Skill | None:
-    """Start with the plan's first skill, or the first one still to prove."""
-    skills = insights.facts.skills
-    planned = next((t.skill_id for t in plan.tasks if t.skill_id), None) if plan else None
-    return next(
-        (skill for skill in skills if skill.skill_id == planned),
-        skills[0] if skills else None,
-    )
 
 
 def _close_run(open_session: Callable[[], Session], run_id: int, error: str) -> None:

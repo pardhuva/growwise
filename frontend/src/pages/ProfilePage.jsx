@@ -103,22 +103,23 @@ export default function ProfilePage() {
     let isMounted = true;
 
     const loadInitialProfile = async () => {
-      let loadedFields = [];
       try {
-        loadedFields = await getCareerFields({ signal: controller.signal });
-      } catch (error) {
-        if (isRequestCanceled(error)) return;
-        // Career catalog is optional if unavailable
-      }
-      if (!isMounted) return;
-      setCareerFields(loadedFields);
-
-      try {
-        const data = await getMyProfile({
+        const fieldsPromise = getCareerFields({ signal: controller.signal }).catch(
+          (error) => {
+            if (isRequestCanceled(error)) throw error;
+            return [];
+          }
+        );
+        const profilePromise = getMyProfile({
           allowMissing: true,
           signal: controller.signal,
         });
+        const [loadedFields, data] = await Promise.all([
+          fieldsPromise,
+          profilePromise,
+        ]);
         if (!isMounted) return;
+        setCareerFields(loadedFields);
         if (!data) {
           setProfile(null);
           setFormData(EMPTY_FORM);

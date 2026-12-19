@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../App";
+import AssessmentQuestion from "../components/AssessmentQuestion";
 import { AuthProvider } from "../context/AuthProvider";
 import api from "../services/api";
 
@@ -498,5 +500,46 @@ describe("Growwise Phase 3 Assessment Flow", () => {
     expect(screen.getByText("Incorrect")).toBeInTheDocument();
     expect(screen.getByText("Skipped (blank)")).toBeInTheDocument();
     expect(screen.getByText(/depends declares di/i)).toBeInTheDocument();
+  });
+
+  it("lets students clear a selected multiple-choice answer back to unanswered", async () => {
+    const user = userEvent.setup();
+    const question = {
+      id: 99,
+      order_index: 1,
+      skill_name: "HTTP and REST APIs",
+      difficulty: "beginner",
+      is_repeat: false,
+      question_type: "mcq",
+      prompt: "Which method is idempotent?",
+      options: [
+        { key: "A", text: "POST" },
+        { key: "B", text: "PUT" },
+      ],
+    };
+
+    function Harness() {
+      const [answer, setAnswer] = useState("");
+      return (
+        <AssessmentQuestion
+          question={question}
+          total={1}
+          answer={answer}
+          takesFocus={false}
+          onAnswer={setAnswer}
+        />
+      );
+    }
+
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: /clear answer/i })).not.toBeInTheDocument();
+
+    const optionB = screen.getByRole("radio", { name: /PUT/i });
+    await user.click(optionB);
+    expect(optionB).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: /clear answer/i }));
+    expect(optionB).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: /clear answer/i })).not.toBeInTheDocument();
   });
 });

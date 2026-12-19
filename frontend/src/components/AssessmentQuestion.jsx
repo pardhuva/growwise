@@ -35,22 +35,35 @@ export default function AssessmentQuestion({
       </p>
 
       {isChoice ? (
-        <div className="options-list">
-          {question.options.map((option) => (
-            <label key={option.key} className="option-label">
-              <input
-                type="radio"
-                name={`question-${question.id}`}
-                value={option.key}
-                checked={answer === option.key}
-                onChange={(event) => onAnswer(event.target.value)}
-              />
-              <span>
-                <strong>{option.key}.</strong> <CodeText text={option.text} />
-              </span>
-            </label>
-          ))}
-        </div>
+        <>
+          <div className="options-list">
+            {question.options.map((option) => (
+              <label key={option.key} className="option-label">
+                <input
+                  type="radio"
+                  name={`question-${question.id}`}
+                  value={option.key}
+                  checked={answer === option.key}
+                  onChange={(event) => onAnswer(event.target.value)}
+                />
+                <span>
+                  <strong>{option.key}.</strong> <CodeText text={option.text} />
+                </span>
+              </label>
+            ))}
+          </div>
+          {answer && (
+            <div className="button-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => onAnswer("")}
+              >
+                Clear answer
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="form-field">
           <label htmlFor={`question-${question.id}`}>Your answer</label>
